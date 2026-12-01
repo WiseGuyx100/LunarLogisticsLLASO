@@ -72,8 +72,15 @@ public class ItemInspector : MonoBehaviour
                 shownItem = target;
                 ShowLabel(target);
                 if (ItemTracker.Instance != null) ItemTracker.Instance.MarkScanned(target);
-                AIHelper.Report("Scanned " + AIHelper.Describe(target));
                 audioSource.PlayOneShot(scanSound, scanVolume);
+
+                // Green check mark on the scanner screen
+                if (scannerToggle != null) scannerToggle.ShowScanSuccess("SCANNED", ItemNameOf(target));
+            }
+            else
+            {
+                // Nothing in front of the scanner: red X on the scanner screen
+                if (scannerToggle != null) scannerToggle.ShowScanFail("NO ITEM", "NOTHING SCANNED");
             }
         }
     }
@@ -84,6 +91,27 @@ public class ItemInspector : MonoBehaviour
         infoText.text = message;
         canvasGroup.alpha = 1f;
         audioSource.PlayOneShot(scanSound, scanVolume);
+        ShowOnScannerScreen(message);
+    }
+
+    // Copies the result of a store / scan message onto the scanner's own screen
+    void ShowOnScannerScreen(string message)
+    {
+        if (scannerToggle == null) return;
+
+        string m = message.ToUpper();
+
+        if (m.Contains("CANNOT STORE")) scannerToggle.ShowScanFail("SCAN FIRST", "PRESS Q / ZR");
+        else if (m.Contains("NOT STORED")) scannerToggle.ShowScanFail("NOT STORED", "NOT IN THE CARGO HOLD");
+        else if (m.Contains("WRONG ZONE")) scannerToggle.ShowScanFail("WRONG ZONE", "CHECK THE SCANNER INFO");
+        else if (m.Contains("LOCATION")) scannerToggle.ShowScanSuccess("STORED", "LOCATION SAVED");
+    }
+
+    // The name that shows under the check mark
+    string ItemNameOf(ItemInfo item)
+    {
+        ItemData d = InventoryDatabase.Instance != null ? InventoryDatabase.Instance.Get(item.itemId) : null;
+        return d != null ? d.itemName : item.itemId;
     }
 
     void ShowLabel(ItemInfo item)

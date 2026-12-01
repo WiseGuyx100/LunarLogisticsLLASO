@@ -42299,6 +42299,28 @@ MonoBehaviour:
   startEquipped: 0
   hideDistance: 0.6
   slideSpeed: 8
+  buildScreen: 1
+  resultSeconds: 2.5
+  idleColor: {r: 0, g: 0, b: 0, a: 1}
+  successColor: {r: 0.08627451, g: 0.6392157, b: 0.2901961, a: 1}
+  failColor: {r: 0.8627451, g: 0.14901961, b: 0.14901961, a: 1}
+  screenFit: 0.94
+  screenNudge: {x: 0, y: 0}
+  screenUpsideDown: 0
+  screenOnOppositeSide: 0
+  screenOnOppositeEnd: 0
+  autoPlaceInHand: 1
+  handPosition: {x: 0.13, y: -0.17, z: 0.45}
+  handRotation: {x: 28, y: 8, z: 0}
+  screenHeightMeters: 0.2
+  handSway: 1
+  handBob: 1
+  applyLook: 1
+  baseColor: {fileID: 2800000, guid: da1ba17b8b294451b661e0cb335a09cd, type: 3}
+  normalMap: {fileID: 2800000, guid: 5303580bfcd24e8998e49b3cf97af834, type: 3}
+  metallicSmooth: {fileID: 2800000, guid: 6bf2aa5c7976449882a27d948b510a8b, type: 3}
+  occlusion: {fileID: 2800000, guid: 2a6c39e2a4c9474aa0acd076010ef091, type: 3}
+  scannerMaterial: {fileID: 2100000, guid: 0db28da6a4174304aa12e6d3f39eb96b, type: 2}
 --- !u!1 &1193250478
 GameObject:
   m_ObjectHideFlags: 0
