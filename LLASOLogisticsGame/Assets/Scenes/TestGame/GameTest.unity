@@ -800,7 +800,8 @@ MonoBehaviour:
   playerController: {fileID: 1190437251}
   otherScriptsToDisable:
   - {fileID: 1190437251}
-  - {fileID: 0}
+  - {fileID: 404200172}
+  - {fileID: 1395355900}
   interactDistance: 3
   typeSpeed: 0.02
   moveTime: 1.2
