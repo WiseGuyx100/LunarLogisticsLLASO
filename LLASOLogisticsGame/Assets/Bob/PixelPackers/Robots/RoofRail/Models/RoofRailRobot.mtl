@@ -1,0 +1,75 @@
+newmtl PP_Armor
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Armor_BaseColor.png
+
+newmtl PP_Plate
+Ka 0 0 0
+Kd 0.930 0.940 0.970
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Plate_BaseColor.png
+
+newmtl PP_Purple
+Ka 0 0 0
+Kd 0.553 0.227 0.859
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Plate_BaseColor.png
+
+newmtl PP_Blue
+Ka 0 0 0
+Kd 0.106 0.318 0.875
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Plate_BaseColor.png
+
+newmtl PP_Metal
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Metal_BaseColor.png
+
+newmtl PP_Rail
+Ka 0 0 0
+Kd 0.520 0.550 0.620
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Metal_BaseColor.png
+
+newmtl PP_Rubber
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Rubber_BaseColor.png
+
+newmtl PP_Glow
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Glow_BaseColor.png
+Ke 1 1 1
+map_Ke ../Textures/PP_Glow_Emission.png
+
+newmtl PP_Lens
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Lens_BaseColor.png
+Ke 1 1 1
+map_Ke ../Textures/PP_Lens_Emission.png
+
+newmtl PP_Decal
+Ka 0 0 0
+Kd 1.000 1.000 1.000
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Decal_BaseColor.png
+Ke 1 1 1
+map_Ke ../Textures/PP_Decal_Emission.png

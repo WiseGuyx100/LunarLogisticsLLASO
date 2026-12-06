@@ -1,0 +1,60 @@
+newmtl PP_Hull
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_White
+Kd 0.920 0.930 0.960
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Metal
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Rubber
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Logo
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Panel
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Glass
+Kd 0.020 0.030 0.050
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_GlowCyan
+Kd 0.180 0.730 0.860
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Purple
+Kd 0.553 0.227 0.859
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
+newmtl PP_Blue
+Kd 0.106 0.318 0.875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+
