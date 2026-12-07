@@ -1,0 +1,6 @@
+newmtl PP_RailArm
+Ka 1 1 1
+Kd 1 1 1
+Ke 1 1 1
+map_Kd Textures/PP_RailArm_Albedo.png
+map_Ke Textures/PP_RailArm_Emission.png

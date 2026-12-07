@@ -1,0 +1,126 @@
+newmtl BRV_Body
+Kd 0.840 0.860 0.900
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_Body_Albedo.png
+map_Bump ../Textures/BRV_Body_Normal.png
+
+newmtl BRV_Trim
+Kd 0.070 0.080 0.110
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_AccentPurple
+Kd 0.553 0.227 0.859
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_AccentBlue
+Kd 0.106 0.318 0.875
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_GlowCyan
+Kd 0.176 0.725 0.863
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_Lens
+Kd 0.020 0.030 0.060
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_Logo
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_Logo_Albedo.png
+
+newmtl BRV_InfoPanel
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_InfoPanel_Albedo.png
+
+newmtl BRV_Sign
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_Sign_Albedo.png
+
+newmtl BRV_ScreenChecklist
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_ScreenChecklist_Albedo.png
+
+newmtl BRV_ScreenApproved
+Kd 1.000 1.000 1.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+map_Kd ../Textures/BRV_ScreenApproved_Albedo.png
+
+newmtl BRV_LightRed
+Kd 0.950 0.100 0.100
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_LightAmber
+Kd 1.000 0.650 0.050
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_LightGreen
+Kd 0.040 0.840 0.000
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2
+
+newmtl BRV_ScanBeam
+Kd 0.176 0.725 0.863
+Ka 0 0 0
+Ks 0.2 0.2 0.2
+Ns 40
+d 1.0
+illum 2

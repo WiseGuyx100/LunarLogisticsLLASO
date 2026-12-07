@@ -1,0 +1,28 @@
+newmtl PP_Atlas
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 60
+map_Kd Textures/PP_Atlas_Albedo.png
+map_Ke Textures/PP_Atlas_Emission.png
+
+newmtl PP_Screen
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 60
+map_Kd Textures/PP_Screen.png
+map_Ke Textures/PP_Screen.png
+
+newmtl PP_LogoPlate
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 60
+map_Kd Textures/PP_LogoPlate.png
+map_Ke Textures/PP_LogoPlate.png
+
+newmtl PP_ControlPanel
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 60
+map_Kd Textures/PP_ControlPanel.png
+map_Ke Textures/PP_ControlPanel.png
+

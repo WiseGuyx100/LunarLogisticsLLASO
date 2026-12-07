@@ -1,0 +1,28 @@
+newmtl PP_Shell
+Kd 1 1 1
+map_Kd ../Textures/PP_Shell_Albedo.png
+
+newmtl PP_Dark
+Kd 1 1 1
+map_Kd ../Textures/PP_Dark_Albedo.png
+
+newmtl PP_Accent
+Kd 1 1 1
+map_Kd ../Textures/PP_Accent_Albedo.png
+
+newmtl PP_Glow
+Kd 1 1 1
+map_Kd ../Textures/PP_Glow.png
+
+newmtl PP_Logo
+Kd 1 1 1
+map_Kd ../Textures/PP_Logo.png
+
+newmtl PP_Screen
+Kd 1 1 1
+map_Kd ../Textures/PP_Screen.png
+
+newmtl PP_Lens
+Kd 1 1 1
+map_Kd ../Textures/PP_Lens.png
+

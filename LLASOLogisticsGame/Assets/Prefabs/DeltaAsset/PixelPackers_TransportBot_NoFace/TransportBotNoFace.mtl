@@ -1,0 +1,10 @@
+newmtl PixelPackers_TransportBotNoFace
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.1 0.1 0.1
+Ke 1 1 1
+Ns 60
+d 1
+illum 2
+map_Kd TransportBotNoFace_Albedo.png
+map_Ke TransportBotNoFace_Emission.png

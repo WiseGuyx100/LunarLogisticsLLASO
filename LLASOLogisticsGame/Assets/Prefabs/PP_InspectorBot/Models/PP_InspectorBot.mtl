@@ -1,0 +1,56 @@
+newmtl PP_Body
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Body_BaseMap.png
+map_Bump ../Textures/PP_Body_Normal.png
+
+newmtl PP_Metal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Metal_BaseMap.png
+map_Bump ../Textures/PP_Metal_Normal.png
+
+newmtl PP_Rubber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Rubber_BaseMap.png
+map_Bump ../Textures/PP_Rubber_Normal.png
+
+newmtl PP_Trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Trim_BaseMap.png
+map_Bump ../Textures/PP_Trim_Normal.png
+
+newmtl PP_Glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Glass_BaseMap.png
+map_Bump ../Textures/PP_Glass_Normal.png
+
+newmtl PP_Glow
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Glow_BaseMap.png
+map_Bump ../Textures/PP_Glow_Normal.png
+
+newmtl PP_Decal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.3 0.3 0.3
+Ns 60
+map_Kd ../Textures/PP_Decal_BaseMap.png
+map_Bump ../Textures/PP_Decal_Normal.png
+
