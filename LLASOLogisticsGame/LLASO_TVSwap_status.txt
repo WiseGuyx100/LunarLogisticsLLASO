@@ -1,4 +1,4 @@
-LLASO TV swap run at 12/4/2026 12:53:34 AM
-sizes: old 1.792 new 1.354517
-found 1 'Television_Screen', swapped 1
+LLASO TV swap run at 12/7/2026 10:07:33 AM
+skip: already swapped under Room_Environment
+found 1 'Television_Screen', swapped 0
 scene saved: Assets/Scenes/TestGame/GameTest.unity
