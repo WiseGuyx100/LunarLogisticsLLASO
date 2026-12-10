@@ -39,8 +39,9 @@ public class DeltaBotRemoteControl : MonoBehaviour
     [Tooltip("How quickly it stops when you let go of W/S.")]
     public float braking = 9.0f;
     [Tooltip("Turn rate in degrees / second.")]
-    public float turnSpeed = 110f;
-    public float turnAcceleration = 500f;
+    public float turnSpeed = 90f;
+    [Tooltip("How quickly the turning speeds up. Lower = smoother, higher = snappier.")]
+    public float turnAcceleration = 300f;
     [Tooltip("Stops the robot skating sideways.")]
     public float sideGrip = 12f;
 
@@ -121,6 +122,8 @@ public class DeltaBotRemoteControl : MonoBehaviour
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         rb.centerOfMass = new Vector3(0f, 0.12f, 0f);                       // low centre of mass = no tipping
+        rb.maxDepenetrationVelocity = 1.5f;                                 // when it rolls into something, push apart SLOWLY (this stops the "jump")
+        rb.maxAngularVelocity = 4f;                                         // can never spin wildly (this stops the "360")
         rb.isKinematic = freezeWhenNotDriven;
 
         if (GetComponentInChildren<Collider>() == null) AddFallbackCollider();
@@ -166,7 +169,7 @@ public class DeltaBotRemoteControl : MonoBehaviour
     // ================================================================== public API
     public static void Select(DeltaBotRemoteControl bot) { Selected = bot; }
     public void EnterRemote() { if (!remote && !busy) StartCoroutine(EnterRoutine()); }
-    public void ExitRemote()  { if (remote && !busy) StartCoroutine(ExitRoutine()); }
+    public void ExitRemote() { if (remote && !busy) StartCoroutine(ExitRoutine()); }
     public void ToggleRemote() { if (remote) ExitRemote(); else EnterRemote(); }
 
     // ================================================================== per-frame
@@ -187,11 +190,15 @@ public class DeltaBotRemoteControl : MonoBehaviour
 
         Vector3 lv = transform.InverseTransformDirection(rb.linearVelocity);
         lv.z = Mathf.MoveTowards(lv.z, target, rate * dt);                  // uses the REAL speed, so no "wind-up" against walls
+        lv.z = Mathf.Clamp(lv.z, -maxReverseSpeed, maxForwardSpeed);        // SPEED LIMIT: a bump can never make it faster than top speed
         lv.x = Mathf.MoveTowards(lv.x, 0f, sideGrip * dt);
-        rb.linearVelocity = transform.TransformDirection(lv);               // y (gravity) untouched
+        lv.y = Mathf.Min(lv.y, 0.5f);                                       // bumps can't throw it into the air (falling is untouched)
+        rb.linearVelocity = transform.TransformDirection(lv);
 
         yawRate = Mathf.MoveTowards(yawRate, steer * turnSpeed, turnAcceleration * dt);
-        rb.MoveRotation(rb.rotation * Quaternion.Euler(0f, yawRate * dt, 0f));
+        // Turn by setting the spin speed (instead of teleporting the rotation). This resets any
+        // extra spin a collision added, so the robot can't do a surprise 360.
+        rb.angularVelocity = new Vector3(0f, yawRate * Mathf.Deg2Rad, 0f);
     }
 
     void LateUpdate()
