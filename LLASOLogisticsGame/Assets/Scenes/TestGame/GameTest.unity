@@ -890,6 +890,7 @@ MonoBehaviour:
   moveTime: 1.2
   fadeTime: 0.8
   bootToDesktopFade: 0.6
+  inputLocked: 0
 --- !u!1 &24539879
 GameObject:
   m_ObjectHideFlags: 0
@@ -16704,6 +16705,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d90ede3876298c4792344ca7d45a443, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RobotCameraApp
+  computerScreen: {fileID: 20874915}
   mainPanels: {fileID: 1567916387}
   robotApp: {fileID: 446167523}
   openButton: {fileID: 1323142727}
@@ -16722,11 +16724,18 @@ MonoBehaviour:
   - {fileID: 1220015041}
   - {fileID: 978167201}
   - {fileID: 1909578859}
+  robotControllers:
+  - {fileID: 0}
+  - {fileID: 502512306}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
   cameraTitle: {fileID: 2132785544}
   cameraText: {fileID: 1175761637}
   fadeOutTime: 0.4
   fadeInTime: 0.4
   startScale: 0.9
+  connectTime: 1.5
 --- !u!1 &453078500
 GameObject:
   m_ObjectHideFlags: 0
@@ -18951,6 +18960,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DeltaBotRemoteControl
   player: {fileID: 0}
+  allowToggleKey: 0
   unitName: DELTA-01
   teamName: PIXEL PACKERS
   teamLogo: {fileID: 0}
@@ -67400,6 +67410,7 @@ MonoBehaviour:
   moveTime: 1.2
   fadeTime: 0.8
   bootToDesktopFade: 0.6
+  inputLocked: 0
 --- !u!65 &1564034929
 BoxCollider:
   m_ObjectHideFlags: 0

@@ -37,6 +37,8 @@ public class ComputerScreen : MonoBehaviour
 
     bool isOn = false;
     bool isBusy = false;
+
+    public bool inputLocked = false;
     Vector3 oldCamPos;
     Quaternion oldCamRot;
     Coroutine bootRoutine;
@@ -62,7 +64,7 @@ public class ComputerScreen : MonoBehaviour
 
     void Update()
     {
-        if (isBusy) return;
+        if (isBusy || inputLocked) return;
 
         if (!isOn)
         {

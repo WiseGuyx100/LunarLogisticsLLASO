@@ -28,6 +28,13 @@ public class DeltaBotRemoteControl : MonoBehaviour
     [Tooltip("The player's root object. Leave empty to auto-find it (tag 'Player', or the first other CharacterController).")]
     public GameObject player;
 
+    [Header("Computer Link")]
+    [Tooltip("Untick this so the 0 key can only RELEASE control. The computer app starts control instead.")]
+    public bool allowToggleKey = true;
+
+    // The computer app checks this to know when you have left the robot
+    public bool IsControlled { get { return occupied; } }
+
     [Header("Identity and HUD")]
     public string unitName = "DELTA-01";
     public string teamName = "PIXEL PACKERS";
@@ -145,7 +152,7 @@ public class DeltaBotRemoteControl : MonoBehaviour
     void Update()
     {
         // Each key press is handled by exactly one robot, once per frame, so several robots cannot cancel each other out.
-        if (TogglePressed() && lastToggleFrame != Time.frameCount)
+        if (TogglePressed() && lastToggleFrame != Time.frameCount && (allowToggleKey || occupied))
         {
             if (controlled == null || controlled == this)
             {

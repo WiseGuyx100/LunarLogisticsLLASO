@@ -5,6 +5,9 @@ using UnityEngine.UI;
 
 public class RobotCameraApp : MonoBehaviour
 {
+    [Header("Computer")]
+    public ComputerScreen computerScreen;   // the ComputerScreen block
+
     [Header("Desktop pieces")]
     public GameObject mainPanels;   // the Main object
     public GameObject robotApp;     // the RobotApp object
@@ -15,9 +18,11 @@ public class RobotCameraApp : MonoBehaviour
     public CanvasGroup mainGroup;   // Canvas Group on Main
     public CanvasGroup appGroup;    // Canvas Group on RobotApp
 
-    [Header("Robots (same order as the buttons)")]
+    [Header("Robots (same order everywhere)")]
     public string[] robotNames = { "CHARLIE", "DELTA", "ECHO", "FOXTROT", "HOTEL" };
     public Button[] robotButtons;
+    [Tooltip("Leave a slot empty for robots that are not set up yet.")]
+    public DeltaBotRemoteControl[] robotControllers;
 
     [Header("Camera view")]
     public TMP_Text cameraTitle;
@@ -27,8 +32,10 @@ public class RobotCameraApp : MonoBehaviour
     public float fadeOutTime = 0.2f;
     public float fadeInTime = 0.3f;
     [Range(0.5f, 1f)] public float startScale = 0.95f;
+    public float connectTime = 1.5f;
 
     bool isAnimating = false;
+    bool isConnecting = false;
 
     void Awake()
     {
@@ -49,6 +56,9 @@ public class RobotCameraApp : MonoBehaviour
     {
         StopAllCoroutines();
         isAnimating = false;
+        isConnecting = false;
+
+        if (computerScreen != null) computerScreen.inputLocked = false;
 
         robotApp.SetActive(false);
         appGroup.alpha = 1f;
@@ -60,13 +70,13 @@ public class RobotCameraApp : MonoBehaviour
 
     void OpenApp()
     {
-        if (isAnimating) return;
+        if (isAnimating || isConnecting) return;
         StartCoroutine(OpenRoutine());
     }
 
     void CloseApp()
     {
-        if (isAnimating) return;
+        if (isAnimating || isConnecting) return;
         StartCoroutine(CloseRoutine());
     }
 
@@ -74,11 +84,9 @@ public class RobotCameraApp : MonoBehaviour
     {
         isAnimating = true;
 
-        // 1. Fade the main panels out
         yield return Animate(mainGroup, mainGroup.transform, 1f, 0f, 1f, 1f, fadeOutTime);
         mainPanels.SetActive(false);
 
-        // 2. Fade the app in while it grows a little
         ResetCameraView();
         appGroup.alpha = 0f;
         robotApp.transform.localScale = Vector3.one * startScale;
@@ -92,12 +100,10 @@ public class RobotCameraApp : MonoBehaviour
     {
         isAnimating = true;
 
-        // 1. Fade the app out while it shrinks a little
         yield return Animate(appGroup, robotApp.transform, 1f, 0f, 1f, startScale, fadeOutTime);
         robotApp.SetActive(false);
         robotApp.transform.localScale = Vector3.one;
 
-        // 2. Fade the main panels back in
         mainGroup.alpha = 0f;
         mainPanels.SetActive(true);
         yield return Animate(mainGroup, mainGroup.transform, 0f, 1f, 1f, 1f, fadeInTime);
@@ -105,7 +111,6 @@ public class RobotCameraApp : MonoBehaviour
         isAnimating = false;
     }
 
-    // Fades a group and scales its object at the same time
     IEnumerator Animate(CanvasGroup group, Transform target,
                         float fromAlpha, float toAlpha,
                         float fromScale, float toScale, float time)
@@ -131,7 +136,65 @@ public class RobotCameraApp : MonoBehaviour
 
     void ShowCamera(int index)
     {
-        cameraTitle.text = "[ CAMERA: " + robotNames[index] + " ]";
-        cameraText.text = "NO SIGNAL\n\nCAMERA CURRENTLY OFFLINE\n\n" + robotNames[index] + " IS NOT CONNECTED";
+        if (isAnimating || isConnecting) return;
+
+        bool hasController = robotControllers != null
+                             && index < robotControllers.Length
+                             && robotControllers[index] != null;
+
+        if (hasController)
+        {
+            StartCoroutine(ConnectRoutine(index));
+        }
+        else
+        {
+            cameraTitle.text = "[ CAMERA: " + robotNames[index] + " ]";
+            cameraText.text = "NO SIGNAL\n\nCAMERA CURRENTLY OFFLINE\n\n" + robotNames[index] + " IS NOT CONNECTED";
+        }
+    }
+
+    IEnumerator ConnectRoutine(int index)
+    {
+        isConnecting = true;
+        computerScreen.inputLocked = true;   // Esc is ignored from here on
+
+        DeltaBotRemoteControl robot = robotControllers[index];
+        string robotName = robotNames[index];
+        cameraTitle.text = "[ CAMERA: " + robotName + " ]";
+
+        // 1. "Connecting..." with moving dots
+        float timer = 0f;
+        while (timer < connectTime)
+        {
+            timer += Time.deltaTime;
+            int dots = Mathf.FloorToInt(timer * 3f) % 4;
+            cameraText.text = "ESTABLISHING LINK TO " + robotName + new string('.', dots);
+            yield return null;
+        }
+        cameraText.text = "LINK ESTABLISHED";
+        yield return new WaitForSeconds(0.4f);
+
+        // 2. Hide the computer and hand control to the robot
+        computerScreen.computerCanvasGroup.alpha = 0f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        robot.TakeControl();
+
+        // 3. Wait until the player presses 0 to leave the robot
+        yield return null;
+        while (robot != null && robot.IsControlled)
+        {
+            yield return null;
+        }
+
+        // 4. Back at the computer
+        computerScreen.computerCanvasGroup.alpha = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        computerScreen.inputLocked = false;
+
+        cameraTitle.text = "[ CAMERA ]";
+        cameraText.text = "LINK CLOSED\n\nSELECT A ROBOT FROM THE LIST";
+        isConnecting = false;
     }
 }
