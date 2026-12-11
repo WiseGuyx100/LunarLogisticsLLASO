@@ -18913,29 +18913,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: b8a225b7edf40a842a810a4dbd158e1c, type: 3}
   m_PrefabInstance: {fileID: 1974655805}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &502512304
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 502512302}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3c5c253f3c3a96a41bd090833b6ed651, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::DeltaBotRemoteControl
-  player: {fileID: 1190437248}
-  playerCamera: {fileID: 1395355898}
-  enterDistance: 3
-  exitDistance: 1.5
-  moveSpeed: 4
-  turnSpeed: 110
-  gravity: -20
-  wheelSpinSign: 1
-  cameraOffset: {x: 0, y: 2.2, z: -4}
-  cameraLookHeight: 0.6
-  cameraSmoothing: 8
 --- !u!143 &502512305
 CharacterController:
   m_ObjectHideFlags: 0
@@ -18961,6 +18938,38 @@ CharacterController:
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &502512306
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 502512302}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35edeadb7e7333d4daf9c086e48e480b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DeltaBotRemoteControl
+  player: {fileID: 0}
+  unitName: DELTA-01
+  teamName: PIXEL PACKERS
+  teamLogo: {fileID: 0}
+  primaryColor: {r: 0.176, g: 0.722, b: 0.878, a: 1}
+  accentColor: {r: 0.039, g: 0.839, b: 0, a: 1}
+  secondaryColor: {r: 0.553, g: 0.227, b: 0.859, a: 1}
+  tertiaryColor: {r: 0.106, g: 0.318, b: 0.875, a: 1}
+  maxSpeed: 4
+  speedSmoothTime: 0.3
+  maxTurnRate: 110
+  turnSmoothTime: 0.12
+  gravity: -20
+  wheelSpinSign: 1
+  fallbackCamOffset: {x: 0, y: 0.3, z: 0.2}
+  hideBodyWhileControlled: 1
+  fpvFieldOfView: 75
+  fpvNearClip: 0.05
+  maxLeanDeg: 4
+  maxPitchDeg: 2
 --- !u!1001 &502798506
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -83183,7 +83192,7 @@ PrefabInstance:
       addedObject: {fileID: 502512305}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: b8a225b7edf40a842a810a4dbd158e1c, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 502512304}
+      addedObject: {fileID: 502512306}
     - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: b8a225b7edf40a842a810a4dbd158e1c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1974655807}
