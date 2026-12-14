@@ -27330,6 +27330,12 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d601d2ab9886c5b4a9b3df04cf62d57f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2008079737}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d601d2ab9886c5b4a9b3df04cf62d57f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2008079736}
     - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: d601d2ab9886c5b4a9b3df04cf62d57f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 629006914}
@@ -84171,6 +84177,78 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6339609844189621713, guid: aa864a9c6a8030a4bad523e609cc33a6, type: 3}
   m_PrefabInstance: {fileID: 2007203541}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2008079734 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d601d2ab9886c5b4a9b3df04cf62d57f, type: 3}
+  m_PrefabInstance: {fileID: 670451462}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2008079736
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2008079734}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aedfd1c364f29634c9b92424ab53d5bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InspectorBotRemoteControl
+  player: {fileID: 0}
+  unitName: INSPECTOR-01
+  teamName: PIXEL PACKERS
+  roleLabel: INSPECTOR BOT
+  teamLogo: {fileID: 0}
+  primaryColor: {r: 0.176, g: 0.722, b: 0.878, a: 1}
+  accentColor: {r: 0.553, g: 0.227, b: 0.859, a: 1}
+  secondaryColor: {r: 0.039, g: 0.839, b: 0, a: 1}
+  tertiaryColor: {r: 0.106, g: 0.318, b: 0.875, a: 1}
+  maxSpeed: 3
+  speedSmoothTime: 0.3
+  maxTurnRate: 100
+  turnSmoothTime: 0.15
+  gravity: -20
+  wheelSpinSign: 1
+  colliderRadius: 0.5
+  colliderHeight: 1.25
+  camPoint: {x: 0, y: 1.1, z: 0.9}
+  hideBodyWhileControlled: 1
+  fpvFieldOfView: 70
+  fpvNearClip: 0.05
+  maxLeanDeg: 3
+  maxPitchDeg: 1.5
+  reticleStyle: 1
+  barStyle: 0
+  panelAlpha: 0.55
+  scanlineAlpha: 0.3
+  sweepSpeed: 0.45
+  bracketThickness: 1
+  textScale: 0.95
+--- !u!143 &2008079737
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2008079734}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 2
+  m_Radius: 0.5
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1001 &2009515541
 PrefabInstance:
   m_ObjectHideFlags: 0
