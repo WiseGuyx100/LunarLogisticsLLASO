@@ -22,7 +22,7 @@ using UnityEngine.InputSystem;
 #endif
 
 [RequireComponent(typeof(CharacterController))]
-public class DeltaBotRemoteControl : MonoBehaviour
+public class DeltaBotRemoteControl : MonoBehaviour, IComputerLinkRobot
 {
     [Header("Player")]
     [Tooltip("The player's root object. Leave empty to auto-find it (tag 'Player', or the first other CharacterController).")]

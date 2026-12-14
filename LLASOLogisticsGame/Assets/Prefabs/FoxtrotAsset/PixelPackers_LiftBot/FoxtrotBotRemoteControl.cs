@@ -24,11 +24,18 @@ using UnityEngine.InputSystem;
 #endif
 
 [RequireComponent(typeof(CharacterController))]
-public class FoxtrotBotRemoteControl : MonoBehaviour, IRemoteRobot
+public class FoxtrotBotRemoteControl : MonoBehaviour, IRemoteRobot, IComputerLinkRobot
 {
     [Header("Player")]
     [Tooltip("The player's root object. Leave empty to auto-find it (tag 'Player', or the first other CharacterController).")]
     public GameObject player;
+
+    [Header("Computer Link")]
+    [Tooltip("Untick this so the 0 key can only RELEASE control. The computer app starts control instead.")]
+    public bool allowToggleKey = true;
+
+    // The computer app checks this to know when you have left the robot
+    public bool IsControlled { get { return occupied; } }
 
     [Header("Identity and HUD")]
     public string unitName = "FOXTROT-01";
@@ -162,7 +169,7 @@ public class FoxtrotBotRemoteControl : MonoBehaviour, IRemoteRobot
     void Update()
     {
         // Each key press is handled by exactly one robot, once per frame, so several robots cannot cancel each other out.
-        if (TogglePressed() && RobotControlHub.LastToggleFrame != Time.frameCount)
+        if (TogglePressed() && RobotControlHub.LastToggleFrame != Time.frameCount && (allowToggleKey || occupied))
         {
             if (RobotControlHub.Controlled == null || RobotControlHub.Controlled == (IRemoteRobot)this)
             {

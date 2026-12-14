@@ -21,8 +21,8 @@ public class RobotCameraApp : MonoBehaviour
     [Header("Robots (same order everywhere)")]
     public string[] robotNames = { "CHARLIE", "DELTA", "ECHO", "FOXTROT", "HOTEL" };
     public Button[] robotButtons;
-    [Tooltip("Leave a slot empty for robots that are not set up yet.")]
-    public DeltaBotRemoteControl[] robotControllers;
+    [Tooltip("Drag each robot from the Hierarchy. Leave a slot empty for robots that are not set up yet.")]
+    public GameObject[] robotObjects;
 
     [Header("Camera view")]
     public TMP_Text cameraTitle;
@@ -134,17 +134,30 @@ public class RobotCameraApp : MonoBehaviour
         cameraText.text = "SELECT A ROBOT FROM THE LIST";
     }
 
+    // Finds the robot control script on the object in this slot (or null if there is none)
+    IComputerLinkRobot GetRobot(int index)
+    {
+        if (robotObjects == null || index >= robotObjects.Length) return null;
+        if (robotObjects[index] == null) return null;
+
+        IComputerLinkRobot robot = robotObjects[index].GetComponent<IComputerLinkRobot>();
+        if (robot == null)
+        {
+            Debug.LogWarning("RobotCameraApp: '" + robotObjects[index].name +
+                             "' has no robot control script with the computer link. Check that its script has IComputerLinkRobot added.");
+        }
+        return robot;
+    }
+
     void ShowCamera(int index)
     {
         if (isAnimating || isConnecting) return;
 
-        bool hasController = robotControllers != null
-                             && index < robotControllers.Length
-                             && robotControllers[index] != null;
+        IComputerLinkRobot robot = GetRobot(index);
 
-        if (hasController)
+        if (robot != null)
         {
-            StartCoroutine(ConnectRoutine(index));
+            StartCoroutine(ConnectRoutine(index, robot));
         }
         else
         {
@@ -153,12 +166,12 @@ public class RobotCameraApp : MonoBehaviour
         }
     }
 
-    IEnumerator ConnectRoutine(int index)
+    IEnumerator ConnectRoutine(int index, IComputerLinkRobot robot)
     {
         isConnecting = true;
         computerScreen.inputLocked = true;   // Esc is ignored from here on
 
-        DeltaBotRemoteControl robot = robotControllers[index];
+        GameObject robotObject = robotObjects[index];
         string robotName = robotNames[index];
         cameraTitle.text = "[ CAMERA: " + robotName + " ]";
 
@@ -182,7 +195,7 @@ public class RobotCameraApp : MonoBehaviour
 
         // 3. Wait until the player presses 0 to leave the robot
         yield return null;
-        while (robot != null && robot.IsControlled)
+        while (robotObject != null && robot.IsControlled)
         {
             yield return null;
         }

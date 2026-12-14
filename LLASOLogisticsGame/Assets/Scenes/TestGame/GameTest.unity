@@ -6874,6 +6874,79 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -5836728072050040443, guid: 774ee0424a4d6fb4889e20a26737d2e2, type: 3}
+--- !u!1 &193012285 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5914852788214857793, guid: 5333edb3aa4f010429020267cc0d308c, type: 3}
+  m_PrefabInstance: {fileID: 2064635878}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &193012288
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 193012285}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47482909324b3934d88904b65db89e58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EchoBotRemoteControl
+  player: {fileID: 0}
+  allowToggleKey: 0
+  unitName: ECHO-01
+  teamName: PIXEL PACKERS
+  roleLabel: TRANSPORT BOT
+  teamLogo: {fileID: 0}
+  primaryColor: {r: 0.176, g: 0.722, b: 0.878, a: 1}
+  accentColor: {r: 0.039, g: 0.839, b: 0, a: 1}
+  secondaryColor: {r: 0.553, g: 0.227, b: 0.859, a: 1}
+  tertiaryColor: {r: 0.106, g: 0.318, b: 0.875, a: 1}
+  maxSpeed: 4.5
+  speedSmoothTime: 0.2
+  maxTurnRate: 130
+  turnSmoothTime: 0.1
+  gravity: -20
+  wheelSpinSign: 1
+  colliderRadius: 0.45
+  colliderHeight: 0.9
+  camPoint: {x: 0, y: 0.37, z: 0.64}
+  hideBodyWhileControlled: 1
+  fpvFieldOfView: 75
+  fpvNearClip: 0.05
+  maxLeanDeg: 4
+  maxPitchDeg: 2
+  reticleStyle: 0
+  barStyle: 0
+  panelAlpha: 0.45
+  scanlineAlpha: 0.12
+  sweepSpeed: 0.15
+  bracketThickness: 1
+  textScale: 1
+--- !u!143 &193012289
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 193012285}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 2
+  m_Radius: 0.5
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &196903468
 GameObject:
   m_ObjectHideFlags: 0
@@ -7032,6 +7105,12 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7552607780593176371, guid: c64248fa6a64fc641ad520f2062ed969, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1696845671}
+    - targetCorrespondingSourceObject: {fileID: 7552607780593176371, guid: c64248fa6a64fc641ad520f2062ed969, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1696845670}
     - targetCorrespondingSourceObject: {fileID: 1224322920638514414, guid: c64248fa6a64fc641ad520f2062ed969, type: 3}
       insertIndex: -1
       addedObject: {fileID: 197069682}
@@ -16724,12 +16803,12 @@ MonoBehaviour:
   - {fileID: 1220015041}
   - {fileID: 978167201}
   - {fileID: 1909578859}
-  robotControllers:
-  - {fileID: 0}
-  - {fileID: 502512306}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  robotObjects:
+  - {fileID: 2008079734}
+  - {fileID: 502512302}
+  - {fileID: 193012285}
+  - {fileID: 1360435407}
+  - {fileID: 1696845667}
   cameraTitle: {fileID: 2132785544}
   cameraText: {fileID: 1175761637}
   fadeOutTime: 0.4
@@ -26424,6 +26503,12 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d2bffc90757ccfb45b9ebbc79e2ec22b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1360435410}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d2bffc90757ccfb45b9ebbc79e2ec22b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1360435409}
     - targetCorrespondingSourceObject: {fileID: 8164078558771037576, guid: d2bffc90757ccfb45b9ebbc79e2ec22b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 656079585}
@@ -58926,6 +59011,79 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1359316272}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1360435407 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d2bffc90757ccfb45b9ebbc79e2ec22b, type: 3}
+  m_PrefabInstance: {fileID: 656079583}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1360435409
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360435407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ec826d60ed8f9046ae364125e2a7075, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FoxtrotBotRemoteControl
+  player: {fileID: 0}
+  allowToggleKey: 0
+  unitName: FOXTROT-01
+  teamName: PIXEL PACKERS
+  roleLabel: LIFT BOT
+  teamLogo: {fileID: 0}
+  primaryColor: {r: 0.039, g: 0.839, b: 0, a: 1}
+  accentColor: {r: 0.176, g: 0.722, b: 0.878, a: 1}
+  secondaryColor: {r: 0.553, g: 0.227, b: 0.859, a: 1}
+  tertiaryColor: {r: 0.106, g: 0.318, b: 0.875, a: 1}
+  maxSpeed: 1.5
+  speedSmoothTime: 0.6
+  maxTurnRate: 55
+  turnSmoothTime: 0.35
+  gravity: -20
+  wheelSpinSign: 1
+  colliderRadius: 0.75
+  colliderHeight: 2.2
+  camPoint: {x: 0, y: 1.58, z: 0.58}
+  hideBodyWhileControlled: 1
+  fpvFieldOfView: 70
+  fpvNearClip: 0.05
+  maxLeanDeg: 2
+  maxPitchDeg: 1
+  reticleStyle: 0
+  barStyle: 1
+  panelAlpha: 0.65
+  scanlineAlpha: 0.22
+  sweepSpeed: 0.2
+  bracketThickness: 1.5
+  textScale: 1.05
+--- !u!143 &1360435410
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1360435407}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 2
+  m_Radius: 0.5
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1361443056
 GameObject:
   m_ObjectHideFlags: 0
@@ -72532,6 +72690,79 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1694187138}
   m_Mesh: {fileID: 4300000, guid: bcf71b5b78a87e347bb42549580688e9, type: 2}
+--- !u!1 &1696845667 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7552607780593176371, guid: c64248fa6a64fc641ad520f2062ed969, type: 3}
+  m_PrefabInstance: {fileID: 197069680}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1696845670
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1696845667}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fbbe93d544b326944946f6fb2d74e674, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HotelBotRemoteControl
+  player: {fileID: 0}
+  allowToggleKey: 0
+  unitName: HOTEL-01
+  teamName: PIXEL PACKERS
+  roleLabel: INSTALLER ROBOT
+  teamLogo: {fileID: 0}
+  primaryColor: {r: 0.553, g: 0.227, b: 0.859, a: 1}
+  accentColor: {r: 0.176, g: 0.722, b: 0.878, a: 1}
+  secondaryColor: {r: 0.039, g: 0.839, b: 0, a: 1}
+  tertiaryColor: {r: 0.106, g: 0.318, b: 0.875, a: 1}
+  maxSpeed: 2
+  speedSmoothTime: 0.45
+  maxTurnRate: 75
+  turnSmoothTime: 0.25
+  gravity: -20
+  wheelSpinSign: 1
+  colliderRadius: 0.45
+  colliderHeight: 1.66
+  camPoint: {x: 0, y: 0.68, z: 0.52}
+  hideBodyWhileControlled: 1
+  fpvFieldOfView: 80
+  fpvNearClip: 0.05
+  maxLeanDeg: 2
+  maxPitchDeg: 1
+  reticleStyle: 2
+  barStyle: 0
+  panelAlpha: 0.75
+  scanlineAlpha: 0.18
+  sweepSpeed: 0.08
+  bracketThickness: 2
+  textScale: 1.1
+--- !u!143 &1696845671
+CharacterController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1696845667}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Height: 2
+  m_Radius: 0.5
+  m_SlopeLimit: 45
+  m_StepOffset: 0.3
+  m_SkinWidth: 0.08
+  m_MinMoveDistance: 0.001
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1698367572
 GameObject:
   m_ObjectHideFlags: 0
@@ -84194,7 +84425,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aedfd1c364f29634c9b92424ab53d5bf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InspectorBotRemoteControl
-  player: {fileID: 0}
+  player: {fileID: 1190437248}
+  allowToggleKey: 0
   unitName: INSPECTOR-01
   teamName: PIXEL PACKERS
   roleLabel: INSPECTOR BOT
@@ -86701,6 +86933,12 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5914852788214857793, guid: 5333edb3aa4f010429020267cc0d308c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 193012289}
+    - targetCorrespondingSourceObject: {fileID: 5914852788214857793, guid: 5333edb3aa4f010429020267cc0d308c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 193012288}
     - targetCorrespondingSourceObject: {fileID: 7767226545106981356, guid: 5333edb3aa4f010429020267cc0d308c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2064635880}
