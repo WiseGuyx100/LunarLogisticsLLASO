@@ -424,8 +424,10 @@ def make_textures():
     d.line([(0, 34), (39, 34)], fill=(170, 178, 205), width=2)
     d.rectangle([33, 10, 35, 28], fill=STEEL)
     d.rectangle([33, 40, 35, 70], fill=STEEL)
-    d.rectangle([6, 44, 22, 56], fill=PURPLE)
-    shadow_text(d, (7, 45), "PP", 8, WHITE)
+    # a few fridge magnets (no logo)
+    d.rectangle([8, 46, 12, 50], fill=PURPLE)
+    d.rectangle([16, 52, 20, 56], fill=GREEN)
+    d.rectangle([11, 58, 15, 62], fill=(27, 81, 223))
     save(img, "fridge", 4)
     # snack vending machine
     img = Image.new("RGB", (64, 112), (30, 34, 70))
