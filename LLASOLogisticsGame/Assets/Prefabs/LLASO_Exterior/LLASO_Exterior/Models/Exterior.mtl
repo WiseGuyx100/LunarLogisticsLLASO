@@ -1,0 +1,509 @@
+newmtl m_asphalt
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_asphalt.png
+
+newmtl m_barb
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_barb.png
+
+newmtl m_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_black.png
+
+newmtl m_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_blue.png
+
+newmtl m_boom
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_boom.png
+
+newmtl m_box
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_box.png
+
+newmtl m_chainlink
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_chainlink.png
+
+newmtl m_checklist
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_checklist.png
+
+newmtl m_chrome
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_chrome.png
+
+newmtl m_cladding
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_cladding.png
+
+newmtl m_concrete
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_concrete.png
+
+newmtl m_curb
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_curb.png
+
+newmtl m_cyan
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_cyan.png
+
+newmtl m_deck
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_deck.png
+
+newmtl m_dock1
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dock1.png
+
+newmtl m_dock2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dock2.png
+
+newmtl m_dock3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dock3.png
+
+newmtl m_dock4
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dock4.png
+
+newmtl m_dumpster
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dumpster.png
+
+newmtl m_dumpster_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dumpster_blue.png
+
+newmtl m_floor_bay
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_floor_bay.png
+
+newmtl m_floor_dispatch
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_floor_dispatch.png
+
+newmtl m_floor_stop
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_floor_stop.png
+
+newmtl m_floor_walkway
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_floor_walkway.png
+
+newmtl m_galv
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_galv.png
+
+newmtl m_glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glass.png
+
+newmtl m_glow_amber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_amber.png
+
+newmtl m_glow_cyan
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_cyan.png
+
+newmtl m_glow_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_green.png
+
+newmtl m_glow_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_red.png
+
+newmtl m_glow_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_white.png
+
+newmtl m_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_green.png
+
+newmtl m_hazard
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_hazard.png
+
+newmtl m_hazard_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_hazard_red.png
+
+newmtl m_lightgrey
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_lightgrey.png
+
+newmtl m_metal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_metal.png
+
+newmtl m_mural
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_mural.png
+
+newmtl m_navy
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_navy.png
+
+newmtl m_neru_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_dark.png
+
+newmtl m_neru_face
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_face.png
+
+newmtl m_neru_hair
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_hair.png
+
+newmtl m_neru_hair_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_hair_dark.png
+
+newmtl m_neru_outfit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_outfit.png
+
+newmtl m_neru_phone
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_phone.png
+
+newmtl m_neru_screen
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_screen.png
+
+newmtl m_neru_skin
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_skin.png
+
+newmtl m_neru_trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_neru_trim.png
+
+newmtl m_orange
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_orange.png
+
+newmtl m_paint_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_paint_green.png
+
+newmtl m_paint_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_paint_white.png
+
+newmtl m_paint_yellow
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_paint_yellow.png
+
+newmtl m_patches
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_patches.png
+
+newmtl m_plate
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plate.png
+
+newmtl m_purple
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_purple.png
+
+newmtl m_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_red.png
+
+newmtl m_rubber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_rubber.png
+
+newmtl m_scr_booth
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_booth.png
+
+newmtl m_scr_guard
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_guard.png
+
+newmtl m_scr_kiosk
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_kiosk.png
+
+newmtl m_scr_status
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_status.png
+
+newmtl m_sign_auth
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_auth.png
+
+newmtl m_sign_backin
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_backin.png
+
+newmtl m_sign_break
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_break.png
+
+newmtl m_sign_checkin
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_checkin.png
+
+newmtl m_sign_control
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_control.png
+
+newmtl m_sign_dispatch
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_dispatch.png
+
+newmtl m_sign_exit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_exit.png
+
+newmtl m_sign_exit_gate
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_exit_gate.png
+
+newmtl m_sign_gate
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_gate.png
+
+newmtl m_sign_hardhat
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_hardhat.png
+
+newmtl m_sign_inspect
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_inspect.png
+
+newmtl m_sign_launch
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_launch.png
+
+newmtl m_sign_nopeds
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_nopeds.png
+
+newmtl m_sign_restricted
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_restricted.png
+
+newmtl m_sign_security
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_security.png
+
+newmtl m_sign_speed
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_speed.png
+
+newmtl m_sign_stop
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sign_stop.png
+
+newmtl m_slats
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_slats.png
+
+newmtl m_steel_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_steel_dark.png
+
+newmtl m_trailer_rear
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_trailer_rear.png
+
+newmtl m_trailer_side
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_trailer_side.png
+
+newmtl m_wallpanel
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_wallpanel.png
+
+newmtl m_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_white.png
+
+newmtl m_wood
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_wood.png
+
+newmtl m_yellow
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_yellow.png
