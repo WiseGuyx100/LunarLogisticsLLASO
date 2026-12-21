@@ -1,0 +1,623 @@
+newmtl m_aed
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_aed.png
+
+newmtl m_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_black.png
+
+newmtl m_blind
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_blind.png
+
+newmtl m_button_label
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_button_label.png
+
+newmtl m_chrome
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_chrome.png
+
+newmtl m_clipboard_board
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_clipboard_board.png
+
+newmtl m_clipboard_paper
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_clipboard_paper.png
+
+newmtl m_coffee
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_coffee.png
+
+newmtl m_coffee_liquid
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_coffee_liquid.png
+
+newmtl m_credenza
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_credenza.png
+
+newmtl m_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dark.png
+
+newmtl m_desk_skirt
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_desk_skirt.png
+
+newmtl m_desk_top
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_desk_top.png
+
+newmtl m_dome
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_dome.png
+
+newmtl m_door_in
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_door_in.png
+
+newmtl m_door_out
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_door_out.png
+
+newmtl m_fabric_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_fabric_dark.png
+
+newmtl m_fabric_purple
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_fabric_purple.png
+
+newmtl m_fabric_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_fabric_white.png
+
+newmtl m_firstaid
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_firstaid.png
+
+newmtl m_flag_nasa
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_flag_nasa.png
+
+newmtl m_flag_us
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_flag_us.png
+
+newmtl m_glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glass.png
+
+newmtl m_glow_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_blue.png
+
+newmtl m_glow_chargepad
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_chargepad.png
+
+newmtl m_glow_cyan
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_cyan.png
+
+newmtl m_glow_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_green.png
+
+newmtl m_glow_purple
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_purple.png
+
+newmtl m_glow_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_red.png
+
+newmtl m_glow_warm
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_glow_warm.png
+
+newmtl m_gold
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_gold.png
+
+newmtl m_hazard
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_hazard.png
+
+newmtl m_headset
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_headset.png
+
+newmtl m_headset_cup
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_headset_cup.png
+
+newmtl m_keyboard
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_keyboard.png
+
+newmtl m_lamp
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_lamp.png
+
+newmtl m_leaf
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_leaf.png
+
+newmtl m_logbook
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_logbook.png
+
+newmtl m_logo
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_logo.png
+
+newmtl m_metal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_metal.png
+
+newmtl m_mousepad
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_mousepad.png
+
+newmtl m_mug_purple
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_mug_purple.png
+
+newmtl m_mug_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_mug_white.png
+
+newmtl m_paper
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_paper.png
+
+newmtl m_pen_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pen_black.png
+
+newmtl m_pen_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pen_blue.png
+
+newmtl m_pen_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pen_green.png
+
+newmtl m_pen_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pen_red.png
+
+newmtl m_phone
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_phone.png
+
+newmtl m_phone_sign
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_phone_sign.png
+
+newmtl m_pillow_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pillow_blue.png
+
+newmtl m_pillow_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_pillow_green.png
+
+newmtl m_plan_facility
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plan_facility.png
+
+newmtl m_plan_habitat
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plan_habitat.png
+
+newmtl m_plush_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_dark.png
+
+newmtl m_plush_face
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_face.png
+
+newmtl m_plush_hair
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_hair.png
+
+newmtl m_plush_hair_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_hair_dark.png
+
+newmtl m_plush_outfit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_outfit.png
+
+newmtl m_plush_skin
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_skin.png
+
+newmtl m_plush_trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_plush_trim.png
+
+newmtl m_printer
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_printer.png
+
+newmtl m_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_red.png
+
+newmtl m_regolith
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_regolith.png
+
+newmtl m_rolled_plan
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_rolled_plan.png
+
+newmtl m_rug
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_rug.png
+
+newmtl m_scr_badge
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_badge.png
+
+newmtl m_scr_clock_earth
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_clock_earth.png
+
+newmtl m_scr_clock_lunar
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_clock_lunar.png
+
+newmtl m_scr_news_00
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_00.png
+
+newmtl m_scr_news_01
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_01.png
+
+newmtl m_scr_news_02
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_02.png
+
+newmtl m_scr_news_03
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_03.png
+
+newmtl m_scr_news_04
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_04.png
+
+newmtl m_scr_news_05
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_05.png
+
+newmtl m_scr_news_06
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_06.png
+
+newmtl m_scr_news_07
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_07.png
+
+newmtl m_scr_news_08
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_08.png
+
+newmtl m_scr_news_09
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_09.png
+
+newmtl m_scr_news_10
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_10.png
+
+newmtl m_scr_news_11
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_11.png
+
+newmtl m_scr_news_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_12.png
+
+newmtl m_scr_news_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_13.png
+
+newmtl m_scr_news_14
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_14.png
+
+newmtl m_scr_news_15
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_15.png
+
+newmtl m_scr_news_16
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_16.png
+
+newmtl m_scr_news_17
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_news_17.png
+
+newmtl m_scr_phone
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_phone.png
+
+newmtl m_scr_side_left
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_side_left.png
+
+newmtl m_scr_side_right
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_side_right.png
+
+newmtl m_scr_thermostat
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_thermostat.png
+
+newmtl m_scr_weather_00
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_weather_00.png
+
+newmtl m_scr_weather_01
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_weather_01.png
+
+newmtl m_scr_weather_02
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_scr_weather_02.png
+
+newmtl m_screen_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_screen_black.png
+
+newmtl m_sticky_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sticky_green.png
+
+newmtl m_sticky_pink
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sticky_pink.png
+
+newmtl m_sticky_yellow
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_sticky_yellow.png
+
+newmtl m_switch
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_switch.png
+
+newmtl m_vent
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_vent.png
+
+newmtl m_vent_wall
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_vent_wall.png
+
+newmtl m_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_white.png
+
+newmtl m_white_gloss
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_white_gloss.png
+
+newmtl m_yellow
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_yellow.png
