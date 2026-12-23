@@ -1,0 +1,793 @@
+# LLASO town materials. Colours come from ../Textures.
+
+newmtl m_aisle
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_aisle.png
+
+newmtl m_asphalt_lot
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_asphalt_lot.png
+
+newmtl m_asphalt_road
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_asphalt_road.png
+
+newmtl m_awning_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_awning_blue.png
+
+newmtl m_awning_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_awning_green.png
+
+newmtl m_awning_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_awning_red.png
+
+newmtl m_back_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_black.png
+
+newmtl m_back_carpet
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_carpet.png
+
+newmtl m_back_carpet2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_carpet2.png
+
+newmtl m_back_carpet3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_carpet3.png
+
+newmtl m_back_ceiling
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_ceiling.png
+
+newmtl m_back_ceiling2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_ceiling2.png
+
+newmtl m_back_ceiling3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_ceiling3.png
+
+newmtl m_back_lamp
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_lamp.png
+
+newmtl m_back_skirt
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_skirt.png
+
+newmtl m_back_wall
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_wall.png
+
+newmtl m_back_wall2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_wall2.png
+
+newmtl m_back_wall3
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_back_wall3.png
+
+newmtl m_brick
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_brick.png
+
+newmtl m_brick_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_brick_dark.png
+
+newmtl m_brick_tan
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_brick_tan.png
+
+newmtl m_brick_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_brick_white.png
+
+newmtl m_canvas_moon
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_canvas_moon.png
+
+newmtl m_concrete_wall
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_concrete_wall.png
+
+newmtl m_corrugated
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_corrugated.png
+
+newmtl m_doors_glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_doors_glass.png
+
+newmtl m_doors_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_doors_red.png
+
+newmtl m_flag_llaso
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_flag_llaso.png
+
+newmtl m_flag_us
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_flag_us.png
+
+newmtl m_forest
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_forest.png
+
+newmtl m_frontdoor
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_frontdoor.png
+
+newmtl m_garage
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_garage.png
+
+newmtl m_grass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_grass.png
+
+newmtl m_leafy
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_leafy.png
+
+newmtl m_leafy_gold
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_leafy_gold.png
+
+newmtl m_mulch
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_mulch.png
+
+newmtl m_mural_brush
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_mural_brush.png
+
+newmtl m_palette
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_palette.png
+
+newmtl m_pavers
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_pavers.png
+
+newmtl m_pine
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_pine.png
+
+newmtl m_plush_face
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_plush_face.png
+
+newmtl m_pond
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_pond.png
+
+newmtl m_poster_moon
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_poster_moon.png
+
+newmtl m_roof_flat
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_roof_flat.png
+
+newmtl m_shingle_brown
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shingle_brown.png
+
+newmtl m_shingle_grey
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shingle_grey.png
+
+newmtl m_shingle_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shingle_red.png
+
+newmtl m_shop_arcade
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_arcade.png
+
+newmtl m_shop_art
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_art.png
+
+newmtl m_shop_book
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_book.png
+
+newmtl m_shop_diner
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_diner.png
+
+newmtl m_shop_food
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_food.png
+
+newmtl m_shop_mart
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_mart.png
+
+newmtl m_shop_tj
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_tj.png
+
+newmtl m_shop_wash
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_shop_wash.png
+
+newmtl m_sidewalk
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sidewalk.png
+
+newmtl m_siding_blue_w
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_siding_blue_w.png
+
+newmtl m_siding_rose_w
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_siding_rose_w.png
+
+newmtl m_siding_sage_w
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_siding_sage_w.png
+
+newmtl m_siding_white_w
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_siding_white_w.png
+
+newmtl m_siding_yellow_w
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_siding_yellow_w.png
+
+newmtl m_sign_arcade
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_arcade.png
+
+newmtl m_sign_artist
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_artist.png
+
+newmtl m_sign_books
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_books.png
+
+newmtl m_sign_bus
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_bus.png
+
+newmtl m_sign_cafe
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_cafe.png
+
+newmtl m_sign_diner
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_diner.png
+
+newmtl m_sign_donut
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_donut.png
+
+newmtl m_sign_flowers
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_flowers.png
+
+newmtl m_sign_garden
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_garden.png
+
+newmtl m_sign_gas
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_gas.png
+
+newmtl m_sign_hdbadge
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_hdbadge.png
+
+newmtl m_sign_homedepot
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_homedepot.png
+
+newmtl m_sign_llaso
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_llaso.png
+
+newmtl m_sign_llaso2
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_llaso2.png
+
+newmtl m_sign_moonpie
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_moonpie.png
+
+newmtl m_sign_prices
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_prices.png
+
+newmtl m_sign_pro
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_pro.png
+
+newmtl m_sign_st_apollo
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_st_apollo.png
+
+newmtl m_sign_st_crater
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_st_crater.png
+
+newmtl m_sign_st_luna
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_st_luna.png
+
+newmtl m_sign_st_orbit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_st_orbit.png
+
+newmtl m_sign_st_tranq
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_st_tranq.png
+
+newmtl m_sign_stop
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_stop.png
+
+newmtl m_sign_tank
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_tank.png
+
+newmtl m_sign_tjmaxx
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_tjmaxx.png
+
+newmtl m_sign_wash
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_sign_wash.png
+
+newmtl m_stucco_beige
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_stucco_beige.png
+
+newmtl m_stucco_cream
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_stucco_cream.png
+
+newmtl m_stucco_grey
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_stucco_grey.png
+
+newmtl m_stucco_grim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_stucco_grim.png
+
+newmtl m_tower_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_tower_blue.png
+
+newmtl m_tower_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_tower_dark.png
+
+newmtl m_tower_warm
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_tower_warm.png
+
+newmtl m_win_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_win_dark.png
+
+newmtl m_win_lit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_win_lit.png
+
+newmtl m_win_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_win_white.png
+
+newmtl m_win_white_b
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_win_white_b.png
+
+newmtl m_win_wide
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd ../Textures/tex_win_wide.png
