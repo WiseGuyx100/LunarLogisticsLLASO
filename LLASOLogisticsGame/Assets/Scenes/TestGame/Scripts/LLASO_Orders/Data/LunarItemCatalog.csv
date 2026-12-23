@@ -1,0 +1,117 @@
+Id,Category,Name,Mass,Volume,Storage,Temperature,RequiredZone,Access,Qty,MissionDay,Fragility,Hazard,Container,PowerW,Handler,LengthCm,WidthCm,HeightCm,Section,ReplacesId,Contents,Group,Price,PriceBasis
+FOOD-01,Food,Breakfast Container,5.5,0.0143,Shelf,Ambient,FOOD,High,4,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Scrambled eggs; granola with blueberries; vegetable quiche; sausage. MAY CONTAIN NUTS,Food,280,Store price
+FOOD-02,Food,Meat and Fish Container,5.5,0.0143,Shelf,Ambient,FOOD,High,5,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Ready-to-heat pouches: beef brisket; chicken; salmon,Food,380,Store price
+FOOD-03,Food,Rehydratable Meat Container,5.5,0.0143,Shelf,Ambient,FOOD,High,2,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Freeze-dried entrees. Add hot water,Food,400,Store price
+FOOD-04,Food,Side Dish Container,5.5,0.0143,Shelf,Ambient,FOOD,High,4,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Macaroni and cheese; rice; couscous with nuts. CONTAINS NUTS,Food,260,Store price
+FOOD-05,Food,Vegetable and Soup Container,5.5,0.0143,Shelf,Ambient,FOOD,High,4,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Broccoli au gratin; green beans; squash; soups,Food,260,Store price
+FOOD-06,Food,Fruit and Nut Container,5.5,0.0143,Shelf,Ambient,FOOD,High,3,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Dried fruit; mango salad; almonds; cashews. CONTAINS NUTS: keep apart for allergies,Food,240,Store price
+FOOD-07,Food,Dessert and Snack Container,5.5,0.0143,Shelf,Ambient,FOOD,High,2,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Cookies; pudding; cobbler; chocolate; candy-coated almonds. CONTAINS NUTS,Food,200,Store price
+FOOD-08,Food,Drink Powder Container,5.5,0.0143,Shelf,Ambient,FOOD,High,2,1-14,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-01,Coffee; tea; cocoa; lemonade; breakfast drinks; straws,Food,180,Store price
+FOOD-09,Food,Nutrition Bar Container,2.75,0.00715,Shelf,Ambient,FOOD,High,2,1-14,Robust,None,0.5 CTB,0,-,30.5,18.9,12.4,Red,FOOD-01,Snack and meal bars. MAY CONTAIN NUTS,Food,110,Store price
+FOOD-10,Food,Tortilla and Flatbread Container,2.75,0.00715,Shelf,Ambient,FOOD,High,2,1-14,Robust,None,0.5 CTB,0,-,30.5,18.9,12.4,Red,FOOD-01,Tortillas and wheat flatbread (no crumbs),Food,45,Store price
+FOOD-11,Food,Condiment Container,2.75,0.00715,Shelf,Ambient,FOOD,High,1,1-14,Robust,None,0.5 CTB,0,-,30.5,18.9,12.4,Red,FOOD-01,Hot sauce; mustard; peanut butter; honey; jam. CONTAINS NUTS,Food,60,Store price
+FOOD-12,Food,Spacewalk Day Food Pack,0.55,0.00142,Shelf,Ambient,FOOD,High,8,3;6;9;12,Robust,None,0.5 CTB,0,-,18.5,12.4,6.2,Red,FOOD-02,Extra calories for one astronaut on one spacewalk day,Food,45,Store price
+FOOD-13,Food,Reserve Food Container,5.5,0.0143,Shelf,Ambient,FOOD,Emergency,4,ALL,Robust,None,1.0 CTB,0,-,37.8,30.5,12.4,Red,FOOD-03,Mixed shelf-stable meals. Only opened if the ride home is late,Food,330,Store price
+FOOD-14,Food,Fresh Food Kit,2.0,0.00515,ColdLocker,Chilled,FOOD,High,2,1-3,Fragile,None,0.5 CTB,0,-,22.6,15.1,15.1,Blue,(new),Fresh fruit and vegetables. Eat first,Food,35,Store price
+WATER-01,Water,Water Container - Crew,22.92,0.02618,Floor,Ambient,WATER,High,9,1-14,Robust,None,M02 Bag (3 carriers),0,-,34,35,22,Red,WATER-01,One CWC-I soft tank: 21.7 kg water + 1.22 kg tank,Water and Gas,8000,Estimate
+WATER-02,Water,Water Container - EVA and System,22.92,0.02618,Floor,Ambient,WATER,Medium,17,3-12,Robust,None,M02 Bag (3 carriers),0,-,34,35,22,Red,WATER-02,One CWC-I soft tank: 21.7 kg water + 1.22 kg tank,Water and Gas,8000,Estimate
+WATER-03,Water,Water Container - Reserve,22.92,0.02618,Floor,Ambient,WATER,Emergency,2,ALL,Robust,None,M02 Bag (3 carriers),0,-,34,35,22,Red,(new),One CWC-I soft tank: 21.7 kg water + 1.22 kg tank,Water and Gas,8000,Estimate
+GAS-01,Gas,Oxygen Tank - Crew,89.3,0.17385,Floor,Ambient,GAS,High,2,1-14,Robust,Pressurized,M01 Bag,0,-,47,47,78.7,Red,GAS-01,One high-pressure tank: 35.6 kg oxygen + 53.7 kg tank,Water and Gas,250000,Estimate
+GAS-02,Gas,Oxygen Tank - EVA and System,89.3,0.17385,Floor,Ambient,GAS,Medium,3,3-12,Robust,Pressurized,M01 Bag,0,-,47,47,78.7,Red,GAS-02,One high-pressure tank: 35.6 kg oxygen + 53.7 kg tank,Water and Gas,250000,Estimate
+GAS-03,Gas,Nitrogen Tank,84.9,0.17385,Floor,Ambient,GAS,Medium,4,1-14,Robust,Pressurized,M01 Bag,0,-,47,47,78.7,Red,GAS-03,One high-pressure tank: 31.2 kg nitrogen + 53.7 kg tank,Water and Gas,250000,Estimate
+CLOTH-01,Clothing,Men's Underwear Pack,0.77,0.00454,Shelf,Ambient,CREW,Medium,2,1,Robust,None,0.5 CTB,0,-,25.3,18.9,9.5,Red,CREW-01,7 pairs,Clothing and Personal,60,Store price
+CLOTH-02,Clothing,Women's Underwear Pack,1.33,0.00784,Shelf,Ambient,CREW,Medium,2,1,Robust,None,0.5 CTB,0,-,30.3,22.7,11.4,Red,CREW-01,7 pairs,Clothing and Personal,70,Store price
+CLOTH-03,Clothing,Sports Bra Pack,0.32,0.00188,Shelf,Ambient,CREW,Medium,2,1,Robust,None,0.5 CTB,0,-,18.8,14.1,7.1,Red,CREW-01,2 sports bras,Clothing and Personal,90,Store price
+CLOTH-04,Clothing,Sock Pack,0.22,0.00129,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,16.6,12.5,6.2,Red,CREW-01,2 pairs,Clothing and Personal,35,Store price
+CLOTH-05,Clothing,T-Shirt Pack,0.62,0.00364,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,23.5,17.6,8.8,Red,CREW-01,2 T-shirts,Clothing and Personal,50,Store price
+CLOTH-06,Clothing,Polo Shirt,0.68,0.00401,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,24.2,18.2,9.1,Red,CREW-01,1 polo shirt,Clothing and Personal,55,Store price
+CLOTH-07,Clothing,Pants,0.79,0.00468,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,25.5,19.1,9.6,Red,CREW-01,1 pair of pants,Clothing and Personal,90,Store price
+CLOTH-08,Clothing,Crew Shoes,0.84,0.00494,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,26.5,17.6,10.6,Red,CREW-01,1 pair,Clothing and Personal,140,Store price
+CLOTH-09,Clothing,Sleep Set,0.12,0.00071,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,13.6,10.2,5.1,Red,CREW-01,Sleep top; sleep bottom; eye cover,Clothing and Personal,60,Store price
+CLOTH-10,Clothing,Exercise Clothing Pack,1.2,0.00709,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,29.3,22.0,11.0,Red,CREW-01,2 shorts; 3 shirts; 2 pairs of socks,Clothing and Personal,190,Store price
+HYG-01,Hygiene,Oral Care Pack,0.27,0.00146,Shelf,Ambient,CREW,High,4,1,Robust,None,0.5 CTB,0,-,16.3,10.9,8.2,Red,CREW-02,Toothbrush; toothpaste; floss,Hygiene and Waste,15,Store price
+HYG-02,Hygiene,Grooming Kit,1.03,0.00555,Shelf,Ambient,CREW,High,4,1,Fragile,None,0.5 CTB,0,-,25.5,17.0,12.8,Red,CREW-02,Hygiene container; hairbrush; comb; hair ties; nail clippers; tweezers; mirror,Hygiene and Waste,60,Store price
+HYG-03,Hygiene,Hair and Body Wash Pack,0.87,0.00469,Shelf,Ambient,CREW,High,4,1,Robust,None,0.5 CTB,0,-,24.1,16.1,12.1,Red,CREW-02,Shampoo; conditioner; 2 soaps; 2 no-rinse bath pouches; 2 cotton swab packs,Hygiene and Waste,35,Store price
+HYG-04,Hygiene,Skin Care Pack,0.6,0.00324,Shelf,Ambient,CREW,High,4,1,Robust,None,0.5 CTB,0,-,21.3,14.2,10.7,Red,CREW-02,Deodorant; lotion; hand cream; lip balm,Hygiene and Waste,35,Store price
+HYG-05,Hygiene,Shaving Pack,0.18,0.00096,Shelf,Ambient,CREW,High,4,1,Robust,Sharp,0.5 CTB,0,-,14.3,9.5,7.1,Red,CREW-02,Shave cream; razor; 2 cartridges,Hygiene and Waste,25,Store price
+HYG-06,Hygiene,Electric Razor,0.16,0.00086,Shelf,Ambient,CREW,High,2,1,Robust,None,0.5 CTB,0,-,13.7,9.1,6.9,Red,CREW-02,1 electric razor,Hygiene and Waste,130,Store price
+HYG-07,Hygiene,Feminine Hygiene Pack,0.71,0.00381,Shelf,Ambient,CREW,High,2,1,Robust,None,0.5 CTB,0,-,22.5,15.0,11.3,Red,CREW-02,30-day supply,Hygiene and Waste,15,Store price
+HYG-08,Hygiene,Sickness and Disposal Bag Pack,0.28,0.00151,Shelf,Ambient,CREW,High,4,1,Robust,None,0.5 CTB,0,-,16.5,11.0,8.3,Red,CREW-02,4 sickness bags; 2 hygiene disposal bags,Hygiene and Waste,20,Store price
+HYG-09,Hygiene,Wipes and Gloves Pack,1.4,0.0075,Shelf,Ambient,CREW,High,8,1-14,Robust,None,0.5 CTB,0,-,28.3,18.8,14.1,Red,CREW-02,Wet wipes; dry wipes; gloves (1 crew for 7 days),Hygiene and Waste,60,Store price
+HYG-10,Hygiene,Bath Towel Pack,0.4,0.00214,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,18.6,12.4,9.3,Red,CREW-03,2 towels; 2 washcloths,Hygiene and Waste,50,Store price
+HYG-11,Hygiene,Hand Towel Pack,0.97,0.00522,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,25.0,16.7,12.5,Red,CREW-03,7 hygiene towels,Hygiene and Waste,45,Store price
+CREW-01,Personal,Personal Item Bag,3.0,0.01281,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,33.7,22.5,16.9,Red,CREW-04,Family photos; keepsakes; own clothes,Clothing and Personal,200,Store price
+CREW-02,Personal,Recreation Kit,2.0,0.00847,Shelf,Ambient,CREW,Medium,4,1,Fragile,None,0.5 CTB,0,-,29.4,19.6,14.7,Red,CREW-04,Games; books; headphones; music,Clothing and Personal,250,Store price
+CREW-03,Personal,Crew Tablet Kit,1.5,0.00639,Shelf,Ambient,CREW,Medium,4,1,Fragile,None,0.5 CTB,0,-,26.8,17.8,13.4,Red,CREW-04,Tablet; charger; case,Clothing and Personal,900,Store price
+CREW-04,Personal,Paper and Pen Kit,1.0,0.00427,Shelf,Ambient,CREW,Medium,4,1,Robust,None,0.5 CTB,0,-,23.4,15.6,11.7,Red,CREW-04,Notebooks; pens; printed procedures; labels,Clothing and Personal,40,Store price
+MED-01,Medical,Convenience Medication Pack,0.63,0.00337,Shelf,Ambient,MEDICAL,High,2,1-14,Fragile,Medication,0.5 CTB,0,-,21.7,14.4,10.8,Red,MED-01,Pain relievers; allergy tablets; stomach tablets,Medical and Safety,40,Store price
+MED-02,Medical,Oral Medication Pack,0.63,0.00337,Shelf,Ambient,MEDICAL,High,2,1-14,Fragile,Medication,0.5 CTB,0,-,21.7,14.4,10.8,Red,MED-01,Antibiotics; nausea tablets; other prescriptions,Medical and Safety,180,Store price
+MED-03,Medical,Minor Treatment Pack,0.63,0.00337,Shelf,Ambient,MEDICAL,High,2,1-14,Fragile,None,0.5 CTB,0,-,21.7,14.4,10.8,Red,MED-01,Bandages; burn dressings; elastic wraps; finger splint,Medical and Safety,75,Store price
+MED-04,Medical,Medical Supply Pack,0.63,0.00337,Shelf,Ambient,MEDICAL,High,2,1-14,Fragile,Sharp,0.5 CTB,0,-,21.7,14.4,10.8,Red,MED-01,Gauze; tape; nitrile gloves; antiseptic wipes; syringes,Medical and Safety,60,Store price
+MED-05,Medical,First Aid and Trauma Kit,3.0,0.0161,Shelf,Ambient,MEDICAL,Emergency,1,ALL,Fragile,Sharp,1.0 CTB,0,-,36.4,24.3,18.2,Red,(new),Pressure dressings; tourniquet; splints; shears; burn dressing; emergency blanket,Medical and Safety,350,Store price
+MED-06,Medical,Medical Diagnostic Pack,2.0,0.01072,Shelf,Ambient,MEDICAL,Medium,1,1,VeryFragile,None,0.5 CTB,0,-,31.8,21.2,15.9,Red,(new),Thermometer; blood pressure cuff; oximeter; stethoscope,Medical and Safety,450,Store price
+MED-07,Medical,Chilled Medication Pack,0.5,0.00269,ColdLocker,Chilled,MEDICAL,High,1,1-14,Fragile,Medication,0.5 CTB,0,-,20.1,13.4,10.0,Blue,(new),Medicine that must stay cold,Medical and Safety,300,Store price
+WASTE-01,Waste,Trash Bag Pack,0.42,0.00227,Shelf,Ambient,WASTE,High,4,1-14,Robust,None,0.5 CTB,0,-,17.2,11.5,11.5,Red,WASTE-01,Trash bags for 1 crew for 14 days,Hygiene and Waste,20,Store price
+WASTE-02,Waste,Toilet Canister Pack,1.61,0.00862,Shelf,Ambient,WASTE,High,8,1-14,Robust,None,0.5 CTB,0,-,26.9,17.9,17.9,Red,WASTE-01,Solid waste canisters for 1 crew for 7 days,Hygiene and Waste,1500,Estimate
+WASTE-03,Waste,Urine Filter Pack,0.56,0.003,Shelf,Ambient,WASTE,High,4,1-14,Robust,Corrosive,0.5 CTB,0,-,18.9,12.6,12.6,Red,WASTE-01,Urine prefilters for 1 crew for 14 days,Hygiene and Waste,900,Estimate
+WASTE-04,Waste,Backup Toilet Bag Pack,0.34,0.00183,Shelf,Ambient,WASTE,Emergency,4,ALL,Robust,None,0.5 CTB,0,-,16.0,10.7,10.7,Red,WASTE-02,Collection bags for 1 crew for 2 days,Hygiene and Waste,250,Estimate
+EMER-01,Emergency,LiOH CO2 Scrubber Canister,1.75,0.00313,Shelf,Ambient,EMERGENCY,Emergency,8,ALL,Robust,Corrosive,0.5 CTB,0,-,12.5,12.5,20.0,Red,EMER-01,Cleans the air for 1 crew for 1 day if the main system fails,Medical and Safety,4000,Estimate
+EMER-02,Emergency,Portable Breathing Apparatus,4.0,0.01333,Shelf,Ambient,EMERGENCY,Emergency,4,ALL,Fragile,Pressurized,0.5 CTB,0,-,31.1,20.7,20.7,Red,(new),Face mask; hose; small oxygen bottle,Medical and Safety,12000,Estimate
+EVA-01,EVA,Spacesuit,177,0.3168,Floor,Ambient,EVA,High,2,3,Fragile,Pressurized,Suit Rack,0,-,60,48,110,Red,EVA-01,One xEMU-class suit with its backpack,Spacewalk,20000000,Published
+EVA-02,EVA,Suit Battery Pack,14,0.02511,Rack,Ambient,EVA,High,8,3;6;9;12,Robust,Flammable,1.0 CTB,0,-,42.2,28.2,21.1,Red,EVA-02,Battery for one suit for one spacewalk,Spacewalk,250000,Estimate
+EVA-03,EVA,Suit Drink Bag,0.5,0.0009,Rack,Ambient,EVA,High,8,3;6;9;12,Robust,None,0.5 CTB,0,-,13.9,9.3,7.0,Red,EVA-02,In-suit drinking water bag,Spacewalk,400,Estimate
+EVA-04,EVA,Absorbent Garment Pack,0.5,0.0009,Rack,Ambient,EVA,High,8,3;6;9;12,Robust,None,0.5 CTB,0,-,13.9,9.3,7.0,Red,EVA-02,Garments for one spacewalk,Spacewalk,150,Estimate
+EVA-05,EVA,Suit Oxygen Refill Hose Kit,12,0.0216,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,None,1.0 CTB,0,-,40.1,26.8,20.1,Red,EVA-02,Hoses and connectors for refilling suits,Spacewalk,90000,Estimate
+EVA-06,EVA,Cooling Garment,4,0.00719,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,27.8,18.6,13.9,Red,EVA-02,Water-cooled underlayer for the suit,Spacewalk,60000,Estimate
+EVA-07,EVA,Communications Cap,1,0.0018,Rack,Ambient,EVA,Medium,4,3;6;9;12,Fragile,None,0.5 CTB,0,-,17.5,11.7,8.8,Red,EVA-02,Headset cap with microphones,Spacewalk,15000,Estimate
+EVA-08,EVA,Glove Pair Spare,2.5,0.0045,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,23.8,15.9,11.9,Red,EVA-04,One pair of suit gloves,Spacewalk,100000,Estimate
+EVA-09,EVA,Dust Cleaning Kit,5,0.009,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,30.0,20.0,15.0,Red,EVA-04,Brushes; wipes; dust tape; bags,Spacewalk,2500,Estimate
+EVA-10,EVA,Dust Cover Set,8,0.01437,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,35.1,23.4,17.5,Red,EVA-04,Boot covers and suit overgarment,Spacewalk,45000,Estimate
+EVA-11,EVA,Suit Backpack Spare Module,24,0.04314,Rack,Ambient,EVA,Medium,4,3;6;9;12,Fragile,None,3.0 CTB,0,-,50.6,33.7,25.3,Red,EVA-03,Fan; pump; valve block,Spacewalk,1500000,Estimate
+EVA-12,EVA,Helmet Visor Spare,5,0.009,Rack,Ambient,EVA,Medium,2,3;6;9;12,VeryFragile,None,0.5 CTB,0,-,30.0,20.0,15.0,Red,EVA-03,Outer sun visor,Spacewalk,120000,Estimate
+EVA-13,EVA,Helmet Light and Battery Set,3,0.00539,Rack,Ambient,EVA,Medium,4,3;6;9;12,Fragile,Flammable,0.5 CTB,0,-,25.3,16.9,12.6,Red,EVA-03,Lights; batteries; clips,Spacewalk,40000,Estimate
+EVA-14,EVA,Suit Seal and Grease Kit,4,0.00719,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,27.8,18.6,13.9,Red,EVA-03,Rings; seals; grease; wipes,Spacewalk,6000,Estimate
+EVA-15,EVA,Suit Water Filter,3,0.00539,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,25.3,16.9,12.6,Red,EVA-03,Filter for the cooling water loop,Spacewalk,8000,Estimate
+EVA-16,EVA,Tether and Strap Kit,6,0.01075,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,None,0.5 CTB,0,-,31.9,21.2,15.9,Red,EVA-05,Tethers; hooks; straps,Spacewalk,12000,Estimate
+EVA-17,EVA,Geology Hammer,1.3,0.00237,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,Sharp,0.5 CTB,0,-,39,16,3.8,Red,EVA-05,Apollo 14-17 type,Spacewalk,6000,Estimate
+EVA-18,EVA,Adjustable Scoop,0.59,0.00206,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,None,0.5 CTB,0,-,35.4,11.4,5.1,Red,EVA-05,Large adjustable-angle scoop,Spacewalk,9000,Estimate
+EVA-19,EVA,Sample Tongs,0.23,0.0048,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,None,4.0 CTB,0,-,80,12,5,Red,EVA-05,32-inch tongs,Spacewalk,8000,Estimate
+EVA-20,EVA,Lunar Rake,1.5,0.01581,Rack,Ambient,EVA,Medium,1,3;6;9;12,Robust,None,3.0 CTB,0,-,51.7,29.4,10.4,Red,EVA-05,Rake head with short handle,Spacewalk,15000,Estimate
+EVA-21,EVA,Tool Extension Handle,0.82,0.00589,Rack,Ambient,EVA,Medium,2,3;6;9;12,Robust,None,4.0 CTB,0,-,76,15.5,5,Red,EVA-05,Fits the scoop; rake; hammer,Spacewalk,7500,Estimate
+EVA-22,EVA,Gnomon,0.27,0.00339,Rack,Ambient,EVA,Medium,1,3;6;9;12,Fragile,None,3.0 CTB,0,-,53,8,8,Red,EVA-05,Color and scale marker for photos,Spacewalk,10000,Estimate
+EVA-23,EVA,Sample Bag Dispenser,0.441,0.0019,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,0.5 CTB,0,-,20,19,5,Red,EVA-05,20 numbered sample bags,Spacewalk,2000,Estimate
+EVA-24,EVA,Sample Collection Bag,0.762,0.01386,Rack,Ambient,EVA,Medium,4,3;6;9;12,Robust,None,1.0 CTB,0,-,42,22,15,Red,EVA-05,Big bag that carries the small ones,Spacewalk,4000,Estimate
+MAINT-01,Maintenance,HEPA Air Filter,1.5,0.00269,Rack,Ambient,MAINT,Low,4,ANY,Robust,None,0.5 CTB,0,-,22.1,22.1,5.5,Red,MAINT-01,One cabin air filter,Maintenance,3500,Estimate
+MAINT-02,Maintenance,CO2 Removal Bed,15,0.02687,Rack,Ambient,MAINT,Low,1,ANY,Fragile,None,1.0 CTB,0,-,43.2,28.8,21.6,Red,MAINT-01,Swap-in bed for the main air scrubber,Maintenance,750000,Estimate
+MAINT-03,Maintenance,Water Pump,10,0.018,Rack,Ambient,MAINT,Low,1,ANY,Fragile,None,1.0 CTB,0,-,37.8,25.2,18.9,Red,MAINT-01,Swap-in pump for the water system,Maintenance,350000,Estimate
+MAINT-04,Maintenance,Hose and Valve Set,5,0.009,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,30.0,20.0,15.0,Red,MAINT-01,Hoses; check valves; clamps,Maintenance,15000,Estimate
+MAINT-05,Maintenance,Gas Sensor,1.5,0.00269,Rack,Ambient,MAINT,Low,2,ANY,VeryFragile,None,0.5 CTB,0,-,20.1,13.4,10.0,Red,MAINT-01,Hydrogen; oxygen; CO2 sensor,Maintenance,40000,Estimate
+MAINT-06,Maintenance,Cable Kit,4,0.00719,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,27.8,18.6,13.9,Red,MAINT-02,Power and data cables,Maintenance,8000,Estimate
+MAINT-07,Maintenance,Fuse and Breaker Box,2,0.00357,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,22.1,14.7,11.0,Red,MAINT-02,Fuses; breakers; relays,Maintenance,6000,Estimate
+MAINT-08,Maintenance,Connector Kit,2,0.00357,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,22.1,14.7,11.0,Red,MAINT-02,Plugs; sockets; adapters,Maintenance,5000,Estimate
+MAINT-09,Maintenance,LED Light Panel,1,0.0018,Rack,Ambient,MAINT,Low,2,ANY,Fragile,None,0.5 CTB,0,-,17.5,11.7,8.8,Red,MAINT-02,One cabin light,Maintenance,30000,Estimate
+MAINT-10,Maintenance,Circuit Card Set,2.5,0.0045,Rack,Ambient,MAINT,Low,2,ANY,VeryFragile,None,0.5 CTB,0,-,23.8,15.9,11.9,Red,MAINT-02,Spare computer and control cards,Maintenance,120000,Estimate
+MAINT-11,Maintenance,Hand Tool Roll,5,0.009,Rack,Ambient,MAINT,Medium,2,ANY,Robust,Sharp,0.5 CTB,0,-,30.0,20.0,15.0,Red,MAINT-03,Wrenches; screwdrivers; pliers; cutters,Maintenance,700,Store price
+MAINT-12,Maintenance,Power Driver,3,0.00539,Rack,Ambient,MAINT,Medium,1,ANY,Robust,Flammable,0.5 CTB,0,-,25.3,16.9,12.6,Red,MAINT-03,Cordless driver and bits,Maintenance,450,Store price
+MAINT-13,Maintenance,Multimeter Kit,2,0.00357,Rack,Ambient,MAINT,Medium,1,ANY,Fragile,None,0.5 CTB,0,-,22.1,14.7,11.0,Red,MAINT-03,Meter and probes,Maintenance,600,Store price
+MAINT-14,Maintenance,Fastener Box,2.5,0.0045,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,23.8,15.9,11.9,Red,MAINT-04,Bolts; nuts; washers; clips,Maintenance,300,Store price
+MAINT-15,Maintenance,Seal and O-Ring Box,2,0.00357,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,22.1,14.7,11.0,Red,MAINT-04,Seals and O-rings by size,Maintenance,900,Store price
+MAINT-16,Maintenance,Lubricant Kit,1.5,0.00269,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,20.1,13.4,10.0,Red,MAINT-04,Greases and dry lube,Maintenance,350,Store price
+MAINT-17,Maintenance,Tape and Sealant Kit,1,0.0018,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,0.5 CTB,0,-,17.5,11.7,8.8,Red,MAINT-04,Tapes; patches; leak sealant,Maintenance,250,Store price
+POWER-01,Power,Spare Battery Pack,6,0.01075,Rack,Ambient,MAINT,Medium,3,ANY,Robust,Flammable,0.5 CTB,0,-,31.9,21.2,15.9,Red,POWER-01,Rechargeable pack for tools and lights,Maintenance,20000,Estimate
+FAB-01,Fabrication,3D Printer Filament Spool,1,0.00178,Rack,Ambient,MAINT,Low,10,ANY,Robust,None,0.5 CTB,0,-,17.2,17.2,6.0,Red,FAB-01,One 1 kg spool,Maintenance,250,Store price
+FAB-02,Fabrication,Sheet Stock Pack,4.5,0.0081,Rack,Ambient,MAINT,Low,2,ANY,Robust,None,1.0 CTB,0,-,37.0,29.6,7.4,Red,FAB-01,Plastic and metal sheets,Maintenance,600,Store price
+SCI-01,Science,Handheld Moon Camera,2,0.00357,Locker,Ambient,SCIENCE,Medium,2,2,VeryFragile,None,0.5 CTB,0,-,22.1,14.7,11.0,Red,SCI-01,Camera in its thermal cover,Science,25000,Estimate
+SCI-02,Science,Lens and Battery Kit,1.5,0.00269,Locker,Ambient,SCIENCE,Medium,2,2,VeryFragile,Flammable,0.5 CTB,0,-,20.1,13.4,10.0,Red,SCI-01,2 lenses; batteries; cards,Science,4700,Store price
+SCI-03,Science,Environment Sensor Station,10,0.018,Locker,Ambient,SCIENCE,Medium,1,2,VeryFragile,None,1.0 CTB,0,-,37.8,25.2,18.9,Red,SCI-01,Radiation; temperature; dust sensors,Science,1500000,Estimate
+SCI-04,Science,Surface Instrument Package,14,0.02511,Locker,Ambient,SCIENCE,Medium,1,3,VeryFragile,None,1.0 CTB,0,-,42.2,28.2,21.1,Red,SCI-01,Instrument the crew sets up outside,Science,5000000,Estimate
+SCI-05,Science,Microscope,4,0.00719,Locker,Ambient,SCIENCE,Medium,1,2,VeryFragile,None,0.5 CTB,0,-,27.8,18.6,13.9,Red,SCI-01,Bench microscope,Science,1100,Store price
+SCI-06,Science,Calibration Target Kit,3,0.00539,Locker,Ambient,SCIENCE,Medium,2,2,Fragile,None,0.5 CTB,0,-,25.3,16.9,12.6,Red,SCI-03,Color cards; test weights; reference samples,Science,8000,Estimate
+SCI-07,Science,Test Meter Case,5,0.009,Locker,Ambient,SCIENCE,Medium,2,2,VeryFragile,None,0.5 CTB,0,-,30.0,20.0,15.0,Red,SCI-03,Signal and pressure testers,Science,9000,Store price
+SCI-08,Science,Rock Box,6.7,0.0288,Locker,Ambient,SCIENCE,Medium,2,4;7;10,Robust,None,1.0 CTB,0,-,48,30,20,Red,SCI-02,Sealed sample return box (Apollo type),Science,75000,Estimate
+SCI-09,Science,Drive Tube Pack,1.2,0.0043,Locker,Ambient,SCIENCE,Medium,2,4;7;10,Robust,None,1.0 CTB,0,-,43,10,10,Red,SCI-02,4 core sample tubes,Science,20000,Estimate
+SCI-10,Science,Padded Sample Bag Pack,1.1,0.00315,Locker,Ambient,SCIENCE,Medium,2,4;7;10,Robust,None,0.5 CTB,0,-,21,15,10,Red,SCI-02,5 padded bags for delicate rocks,Science,1500,Estimate
+SCI-11,Science,Biology Experiment Box,4,0.00719,ColdLocker,Chilled,SCIENCE,Medium,2,6;12,Fragile,Biohazard,0.5 CTB,0,-,27.8,18.6,13.9,Blue,SCI-04,Living samples. Keep cold,Science,35000,Estimate
+SCI-12,Science,Frozen Sample Tray,5,0.009,ColdLocker,Frozen,SCIENCE,Medium,2,6;12,Fragile,Biohazard,0.5 CTB,0,-,30.0,20.0,15.0,Blue,SCI-04,Empty and full sample vials,Science,2500,Estimate
+SCI-13,Science,Ice Brick Pack,2,0.00357,ColdLocker,Chilled,SCIENCE,Medium,4,6;12,Robust,None,0.5 CTB,0,-,22.1,14.7,11.0,Blue,SCI-04,Reusable +4 C cold packs. Keep chilled items cold,Science,600,Store price
+COLD-01,Cold,Powered Cold Locker,30,0.07691,Rack,Ambient,SCIENCE,Medium,2,1,Robust,None,Rack Slot (Middeck size),75,-,54.4,51.6,27.4,Red,COLD-01,Polar-class freezer. Needs 75 W,Science,900000,Estimate

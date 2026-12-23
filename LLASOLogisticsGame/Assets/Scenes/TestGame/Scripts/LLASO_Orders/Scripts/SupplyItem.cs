@@ -1,0 +1,157 @@
+using UnityEngine;
+
+namespace LLASO.Orders
+{
+    // An ordered supply in the world. The object itself (size, collider, weight) always comes from the catalog.
+    // The model is only what it looks like, so it can be swapped without touching anything else:
+    //   1. Resources/ItemModels/<item id>               for one item, for example FOOD-01.fbx or a FOOD-01 prefab
+    //   2. Resources/ItemModels/<first part of the id>  for a whole family, for example FOOD.fbx
+    //   3. Resources/ItemModels_Placeholder/<item id>   the simple models that come with this pack
+    // Whatever size or pivot the model has, it is centred and scaled to the item's real size.
+    public class SupplyItem : MonoBehaviour
+    {
+        public string id;
+        public string itemName;
+        public bool cold;               // belongs in the blue section
+        public bool fragile;
+        public Vector3 size;            // width, height, length in metres
+
+        public Rigidbody Body { get; private set; }
+
+        // FirstPersonPickup switches gravity off for as long as the player holds something.
+        public bool Held { get { return !Body.useGravity; } }
+
+        Vector3 joinedFrom;             // where it was when it was put back on a belt
+        Quaternion joinedTurn;
+        float joining;                  // 1 to 0 while it slides to the middle
+
+        public static SupplyItem Create(Supply supply, Transform parent)
+        {
+            GameObject g = new GameObject(supply.itemName);
+            g.transform.SetParent(parent, false);
+
+            SupplyItem item = g.AddComponent<SupplyItem>();
+            item.id = supply.id;
+            item.itemName = supply.itemName;
+            item.cold = supply.cold;
+            item.fragile = supply.fragile;
+            item.size = supply.size;
+            g.AddComponent<ItemInfo>().itemId = SupplyScanData.Register(supply);        // makes it a thing the player can carry and scan
+
+            BoxCollider box = g.AddComponent<BoxCollider>();
+            box.size = supply.size;
+            box.center = new Vector3(0f, supply.size.y / 2f, 0f);
+
+            item.Body = g.AddComponent<Rigidbody>();
+            item.Body.mass = Mathf.Max(0.1f, supply.mass);
+            item.Body.isKinematic = true;               // the belt moves it, physics can't knock it off
+            item.Body.interpolation = RigidbodyInterpolation.Interpolate;
+
+            AddModel(g.transform, supply);
+            return item;
+        }
+
+        // From the belt to the player's hands, or to normal physics.
+        public void LeaveBelt()
+        {
+            Body.isKinematic = false;
+        }
+
+        public void JoinBelt()
+        {
+            joinedFrom = transform.position;
+            joinedTurn = transform.rotation;
+            joining = 1f;
+            Body.linearVelocity = Vector3.zero;
+            Body.angularVelocity = Vector3.zero;
+            Body.isKinematic = true;
+        }
+
+        public void Ride(Vector3 position, Quaternion turn, float dt)
+        {
+            if (joining > 0f)
+            {
+                joining = Mathf.Max(0f, joining - dt / 0.3f);
+                float k = Mathf.SmoothStep(0f, 1f, joining);
+                position = Vector3.Lerp(position, joinedFrom, k);
+                turn = Quaternion.Slerp(turn, joinedTurn, k);
+            }
+            Body.MovePosition(position);
+            Body.MoveRotation(turn);
+        }
+
+        static void AddModel(Transform root, Supply supply)
+        {
+            GameObject source = Resources.Load<GameObject>("ItemModels/" + supply.id);
+            if (source == null) source = Resources.Load<GameObject>("ItemModels/" + supply.id.Split('-')[0]);
+            if (source == null) source = Resources.Load<GameObject>("ItemModels_Placeholder/" + supply.id);
+
+            GameObject model = source != null ? Instantiate(source) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+            model.name = "Model";
+            foreach (Joint j in model.GetComponentsInChildren<Joint>()) Destroy(j);
+            foreach (Rigidbody rb in model.GetComponentsInChildren<Rigidbody>())
+            {
+                rb.isKinematic = true;          // Destroy only happens at the end of the frame, it must not fall until then
+                Destroy(rb);
+            }
+            foreach (Collider c in model.GetComponentsInChildren<Collider>()) c.enabled = false;
+            Fit(root, model.transform, supply.size);
+        }
+
+        // Turns the model the way it fits best, scales it evenly and stands it on the middle of the item's floor.
+        static void Fit(Transform root, Transform model, Vector3 size)
+        {
+            Transform holder = new GameObject("Fit").transform;
+            model.position = Vector3.zero;
+            model.SetParent(holder, true);
+
+            Quaternion best = Quaternion.identity;
+            float bestScale = 0f;
+            foreach (Quaternion turn in Turns)
+            {
+                holder.rotation = turn;
+                Vector3 s = ModelBounds(holder).size;
+                float scale = Mathf.Min(size.x / Mathf.Max(s.x, 0.0001f), size.y / Mathf.Max(s.y, 0.0001f), size.z / Mathf.Max(s.z, 0.0001f));
+                if (scale <= bestScale * 1.05f) continue;       // turn it only when that clearly helps
+                bestScale = scale;
+                best = turn;
+            }
+            holder.rotation = best;
+            holder.localScale = Vector3.one * bestScale;
+            Bounds b = ModelBounds(holder);
+            Vector3 offset = new Vector3(-b.center.x, -b.min.y, -b.center.z);
+
+            holder.SetParent(root, false);
+            holder.localPosition = offset;
+            holder.localRotation = best;
+        }
+
+        // upright first, then lying down (tall things such as gas tanks travel on their side)
+        static readonly Quaternion[] Turns =
+        {
+            Quaternion.identity, Quaternion.Euler(0f, 90f, 0f), Quaternion.Euler(90f, 0f, 0f), Quaternion.Euler(0f, 90f, 90f),
+        };
+
+        // Measured from the corners of every mesh, so it is exact at any angle and doesn't wait for a frame.
+        static Bounds ModelBounds(Transform model)
+        {
+            Bounds all = new Bounds();
+            bool first = true;
+            foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+            {
+                if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
+                Bounds b = r.localBounds;
+                Matrix4x4 m = r.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
+                    corner = m.MultiplyPoint3x4(corner);
+                    if (first) all = new Bounds(corner, Vector3.zero);
+                    else all.Encapsulate(corner);
+                    first = false;
+                }
+            }
+            return all;
+        }
+    }
+}

@@ -1,0 +1,10 @@
+Put better item models in this folder and they replace the simple ones by themselves.
+
+Name the file after the item id (the Id column in Data/LunarItemCatalog.csv):
+
+    FOOD-01.fbx     only the Breakfast Container
+    FOOD.fbx        every food item that has no model of its own
+
+A prefab or an .obj works the same way. The model is turned, scaled and centred to the
+item's real size, so its own size and pivot don't matter. Its colliders and physics are
+ignored: the belts only look at the sizes in the catalog. Delete the file to go back.
