@@ -3,7 +3,7 @@
 Every supply stops under Alpha. The player says what it is until Alpha has learned it, then Alpha does it alone.
 
 ## Install
-1. Drag `LLASO_Sorting_v4.unitypackage` into Unity's Project window and click **Import**. It also updates `LLASO_Orders` and
+1. Drag `LLASO_Sorting_v5.unitypackage` into Unity's Project window and click **Import**. It also updates `LLASO_Orders` and
    `LLASO_Manifest` where they are.
 2. Open **GameTest** and run **LLASO > Build Sorting Station**.
 3. Save the scene, press Play, order something.

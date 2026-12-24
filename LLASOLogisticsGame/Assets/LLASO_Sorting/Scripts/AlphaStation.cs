@@ -15,9 +15,9 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 3;
+        public const int Version = 5;
 
-        [Header("VERSION 3. These fill in by themselves.")]
+        [Header("VERSION 5 (Dec 23, 2026). These fill in by themselves.")]
         public TextAsset catalog;
         public TMP_FontAsset font;
         public Transform alpha;
