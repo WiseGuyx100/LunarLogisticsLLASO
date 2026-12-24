@@ -38,8 +38,9 @@ namespace LLASO.Packing
         }
 
         // Room for one more. First without touching the rest; when that fails everything is laid out again, big things first.
+        // "tidy" = false leaves that second try out: with dozens of things in there it takes too long for one frame.
         // "result" has the spots of the old things in the same order, then the new one.
-        public static bool Add(Vector3 bag, List<Spot> now, List<Vector3> sizes, Vector3 item, List<Spot> result)
+        public static bool Add(Vector3 bag, List<Spot> now, List<Vector3> sizes, Vector3 item, List<Spot> result, bool tidy = true)
         {
             result.Clear();
             float volume = item.x * item.y * item.z;
@@ -53,7 +54,7 @@ namespace LLASO.Packing
                 result.Add(spot);
                 return true;
             }
-            if (sizes.Count == 0) return false;
+            if (sizes.Count == 0 || !tidy) return false;
 
             var all = new List<Vector3>(sizes);
             all.Add(item);

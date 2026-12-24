@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LLASO.Carts;
 using LLASO.Manifest;
 using LLASO.OpenArea;
 using LLASO.Orders;
@@ -20,9 +21,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 1;
+        public const int Version = 2;
 
-        [Header("LOADING VERSION 1 (December 24, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 2 (December 24, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -149,6 +150,20 @@ namespace LLASO.Loading
             r.transform.SetPositionAndRotation(grid.transform.TransformPoint(Rails.Place(r.Spot, r.Lane, r.At)), grid.transform.rotation * Quaternion.Euler(0f, 90f, 0f));
         }
 
+        // How far away the rack is that the player looks at. Infinite when it is none.
+        public float Distance(Ray view)
+        {
+            float nearest = float.PositiveInfinity;
+            foreach (CargoRack r in racks)
+            {
+                float d;
+                int s;
+                Rigidbody b;
+                if (r.Hit(view, out d, out s, out b) && d <= reach) nearest = Mathf.Min(nearest, d);
+            }
+            return nearest;
+        }
+
         CargoRack AtSpot(int spot) { return racks.Find(r => r.Spot == spot); }
 
         static bool IsParked(CargoRack r) { return r.Lane != null && r.Spot < 0; }
@@ -206,7 +221,7 @@ namespace LLASO.Loading
 
         bool CanUse()
         {
-            return View() != null && (focus == null || !focus.InUse) && RobotControlHub.Controlled == null && !AIHelper.IsChatOpen &&
+            return !CartStation.IsPushing && View() != null && (focus == null || !focus.InUse) && RobotControlHub.Controlled == null && !AIHelper.IsChatOpen &&
                    (PackingStation.Instance == null || !PackingStation.Instance.IsOpen);
         }
 
@@ -222,7 +237,7 @@ namespace LLASO.Loading
             Camera cam = View();
             Ray view = new Ray(cam.transform.position, cam.transform.forward);
 
-            float distance = reach;
+            float distance = Mathf.Min(reach, CartStation.Distance(view));
             foreach (CargoRack r in racks)
             {
                 float d;

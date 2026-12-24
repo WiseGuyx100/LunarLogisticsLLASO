@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LLASO.Carts;
 using LLASO.Manifest;
 using LLASO.Orders;
 using TMPro;
@@ -18,9 +19,9 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 4;
+        public const int Version = 5;
 
-        [Header("PACKING VERSION 4 (December 24, 2026). Filled in by LLASO > Build Packing Station.")]
+        [Header("PACKING VERSION 5 (December 24, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
         [Tooltip("The closed CTB models, from 1U to 6U.")]
         public GameObject[] closedModels = new GameObject[5];
@@ -72,11 +73,13 @@ namespace LLASO.Packing
 
         public IReadOnlyList<CtbBag> Bags { get { return bags; } }
         public bool IsOpen { get { return open; } }
+        public bool HasE { get { return action != Do.Nothing || waiting != Do.Nothing || open; } }     // the next E is for this station
 
         void Awake()
         {
             Instance = this;
             ManifestCounts.Packing = true;
+            if (GetComponent<HeavyCarry>() == null) gameObject.AddComponent<HeavyCarry>();
         }
 
         void Start()
@@ -154,7 +157,7 @@ namespace LLASO.Packing
             item = null;
             prompt = "";
             Camera cam = View();
-            if (cam == null || (focus != null && focus.InUse) || RobotControlHub.Controlled != null || AIHelper.IsChatOpen) return;
+            if (cam == null || (focus != null && focus.InUse) || RobotControlHub.Controlled != null || AIHelper.IsChatOpen || CartStation.IsPushing) return;
             Ray view = new Ray(cam.transform.position, cam.transform.forward);
 
             ItemInfo held = inspector != null ? inspector.heldItem : null;
@@ -184,6 +187,7 @@ namespace LLASO.Packing
                 action = item != null ? Do.Take : bag.Count > 0 ? Do.Close : Do.Return;
                 prompt = item != null ? "Take out " + item.itemName : (bag.Count > 0 ? "Close the " : "Put away the ") + Name(bag);
             }
+            if (CartStation.Distance(view) < distance) { action = Do.Nothing; bag = null; return; }      // a cart stands in front of it
             // Something loose in front of it: E picks that up.
             RaycastHit near;
             if (action != Do.Nothing && Physics.Raycast(view, out near, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
@@ -199,6 +203,7 @@ namespace LLASO.Packing
             float distance;
             SupplyItem hit;
             Aim(view, out bag, out distance, out hit);
+            if (CartStation.Distance(view) < distance) { bag = null; return; }
             if (bag == null)                                // or holds it right over the bag, whatever they look at
                 foreach (Bench b in benches)
                     if (b.bag != null && !b.bag.Busy && b.bag.Below(supply.Body.worldCenterOfMass)) bag = b.bag;

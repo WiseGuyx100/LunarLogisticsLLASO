@@ -10,6 +10,7 @@ namespace LLASO.Orders
         public float s, half, wide;     // distance along the track, half its own length and half its width (metres)
         public bool cold;               // picks the way at the sorter
         public bool passed;             // may go past "stopAt"
+        public float exitAt = float.PositiveInfinity;   // on the last track: stops here, until something takes it off (the carts)
         public SupplyItem item;
     }
 
@@ -34,6 +35,14 @@ namespace LLASO.Orders
             this.points = points;
             at = new float[points.Length];
             for (int i = 1; i < points.Length; i++) at[i] = at[i - 1] + Vector3.Distance(points[i - 1], points[i]);
+        }
+
+        // Makes the last stretch longer, or shorter.
+        public void EndAt(float length)
+        {
+            int last = points.Length - 1;
+            points[last] = points[last - 1] + (points[last] - points[last - 1]).normalized * (length - at[last - 1]);
+            at[last] = length;
         }
 
         public void LeadsTo(BeltTrack next)
@@ -172,6 +181,7 @@ namespace LLASO.Orders
                     float limit = i > 0 ? Behind(t.loads[i - 1], 0f, load) : FrontLimit(t, load);
                     if (load.s + load.half <= t.gate) limit = Mathf.Min(limit, t.gate - load.half);
                     if (!load.passed && load.s <= t.stopAt) limit = Mathf.Min(limit, t.stopAt);
+                    if (t.into.Count == 0) limit = Mathf.Min(limit, load.exitAt);
                     load.s = Mathf.Max(load.s, Mathf.Min(load.s + speed * dt, limit));
 
                     BeltTrack next = t.NextFor(load);

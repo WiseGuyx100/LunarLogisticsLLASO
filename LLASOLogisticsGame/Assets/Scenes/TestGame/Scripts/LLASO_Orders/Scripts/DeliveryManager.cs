@@ -60,6 +60,16 @@ namespace LLASO.Orders
         float nextCount;
         int orderedCount, inspectedCount, storedCount;
 
+        // Where a kind of supply leaves the belt, when it is sorted into carts (LLASO_Carts).
+        public class Exit
+        {
+            public bool cold;               // on the blue side of the sorter
+            public float at;                // metres from the middle of the sorter
+        }
+
+        System.Func<Supply, Exit> exits;
+        System.Func<SupplyItem, bool> takeOff;
+
         public bool Ready { get { return docks.Count > 0 && truckPrefab != null; } }
         public bool CanOrder { get { return Ready && waiting.Count < maxWaitingOrders; } }
 
@@ -193,11 +203,21 @@ namespace LLASO.Orders
         void Spawn(Dock dock, Parcel parcel, float s)
         {
             Supply supply = parcel.supply;
-            BeltLoad load = new BeltLoad { half = supply.size.z / 2f, wide = supply.size.x / 2f, cold = supply.cold, item = SupplyItem.Create(supply, dock.items, parcel.damaged) };
+            BeltLoad load = NewLoad(SupplyItem.Create(supply, dock.items, parcel.damaged));
             line.Put(dock.lane.track, load, s);
             Vector3 position, forward;
             line.Pose(load, out position, out forward);
             load.item.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+        }
+
+        BeltLoad NewLoad(SupplyItem item)
+        {
+            BeltLoad load = new BeltLoad { half = item.size.z / 2f, wide = item.size.x / 2f, cold = item.cold, item = item, passed = item.inspected };
+            Exit exit = exits != null ? exits(item.Supply) : null;
+            if (exit == null) return load;
+            load.cold = exit.cold;
+            load.exitAt = exit.at;
+            return load;
         }
 
         bool Unloaded(Dock dock)
@@ -229,6 +249,8 @@ namespace LLASO.Orders
                 RefreshBoard();
             }
 
+            TakeOff(layout.red);
+            TakeOff(layout.cold);
             foreach (BeltTrack track in line.Tracks) Move(track);
             if (Time.time >= nextCount)
             {
@@ -256,8 +278,14 @@ namespace LLASO.Orders
         public bool PutBack(SupplyItem item)
         {
             if (docks.Count == 0) return false;
-            BeltLoad load = new BeltLoad { half = item.size.z / 2f, wide = item.size.x / 2f, cold = item.cold, item = item, passed = item.inspected };
+            BeltLoad load = NewLoad(item);
             if (!line.TryJoin(load, item.transform.position)) return false;
+            bool afterAlpha = load.track == layout.red || load.track == layout.cold;
+            if (exits != null && afterAlpha && (!item.inspected || load.track != (load.cold ? layout.cold : layout.red)))
+            {
+                line.Remove(load);                      // Alpha hasn't seen it, or its cart is on the other side
+                return false;
+            }
             item.JoinBelt();
             offBelt.Remove(item);
             return true;
@@ -342,6 +370,33 @@ namespace LLASO.Orders
                 yield return null;
             }
             if (item != null) Destroy(item.gameObject);
+        }
+
+        // ---------------------------------------------------------------- sorting into carts (LLASO_Carts)
+
+        // From now on everything rides to an exit of its own behind the sorter. "take" is asked about each supply that stands at
+        // its exit, and says true when it has taken it. Until then it waits there.
+        public void SortInto(float beltLength, System.Func<Supply, Exit> exitOf, System.Func<SupplyItem, bool> take)
+        {
+            exits = exitOf;
+            takeOff = take;
+            layout.red.EndAt(beltLength);
+            layout.cold.EndAt(beltLength);
+        }
+
+        // A point on the belt behind the sorter, "s" metres from the sorter's middle.
+        public Vector3 BehindSorter(bool coldSide, float s) { return (coldSide ? layout.cold : layout.red).Point(s); }
+
+        void TakeOff(BeltTrack track)
+        {
+            if (takeOff == null) return;
+            for (int i = track.loads.Count - 1; i >= 0; i--)
+            {
+                BeltLoad load = track.loads[i];
+                if (load.item == null || load.s < load.exitAt - 0.002f || !takeOff(load.item)) continue;
+                track.loads.RemoveAt(i);
+                offBelt.Add(load.item);
+            }
         }
 
         // ---------------------------------------------------------------- pickups

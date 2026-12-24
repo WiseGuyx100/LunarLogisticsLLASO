@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LLASO.Carts;
 using LLASO.Orders;
 using TMPro;
 using UnityEngine;
@@ -15,9 +16,9 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 6;
+        public const int Version = 7;
 
-        [Header("VERSION 6 (December 24, 2026). These fill in by themselves.")]
+        [Header("VERSION 7 (December 24, 2026). These fill in by themselves.")]
         public TextAsset catalog;
         public TMP_FontAsset font;
         public Transform alpha;
@@ -45,6 +46,7 @@ namespace LLASO.Sorting
         ItemStage stage;
         ItemInspector inspector;
         SortingLessons lessons;
+        CartStation carts;          // where the sorted supplies go
         readonly List<Behaviour> lookedAway = new List<Behaviour>();
         ComputerScreen[] computers;
 
@@ -90,6 +92,7 @@ namespace LLASO.Sorting
             if (alpha == null) Debug.LogWarning("Alpha isn't standing at the belts, so it has no monitor and no scan light. Its screen still opens with E at the belts.");
             if (desktopButton != null) desktopButton.onClick.AddListener(() => Open(true));
             deliveries.StartInspecting();
+            carts = CartStation.StartUp(gameObject, deliveries, font);
             ready = true;
             Say("Ready.", Tone.Normal);
             Debug.Log("Alpha: sorting station version " + Version + " is running. Robot: " + (alpha != null ? alpha.name : "not found") + ".");
@@ -162,12 +165,22 @@ namespace LLASO.Sorting
             }
             else if (step == Step.Answered)
             {
+                if (!item.damaged && carts != null && !carts.HasRoom(item))
+                {
+                    string wait = carts.FullCart(item);
+                    if (says != wait) Say(wait, Tone.Question);
+                    return;                                 // it stays here until the player takes the full cart away
+                }
                 SupplyItem done = item;
                 item = null;
                 step = Step.Empty;
                 if (stage != null) stage.Show(null);
                 if (done.damaged) deliveries.SendBack();
-                else deliveries.PassInspection();
+                else
+                {
+                    deliveries.PassInspection();
+                    if (carts != null) carts.Expect(done);
+                }
                 Say("Next one, please.", Tone.Normal);
             }
         }
@@ -216,7 +229,7 @@ namespace LLASO.Sorting
         {
             why = null;
             Camera cam = View();
-            if (cam == null || (focus != null && focus.InUse) || RobotControlHub.Controlled != null || AIHelper.IsChatOpen) return false;
+            if (cam == null || (focus != null && focus.InUse) || RobotControlHub.Controlled != null || AIHelper.IsChatOpen || CartStation.IsPushing) return false;
             Vector3 eye = cam.transform.position, forward = cam.transform.forward;
             Ray ray = new Ray(eye, forward);
             float distance;
@@ -225,6 +238,7 @@ namespace LLASO.Sorting
             to.y = middle.y = forward.y = 0f;
             bool near = to.magnitude <= reach && Vector3.Dot(forward.normalized, middle.normalized) > 0.7f;
             if (!aimed && !near) return false;
+            if (CartStation.Distance(ray) < (aimed ? distance : float.PositiveInfinity)) return false;       // that E is for the cart
 
             if (inspector != null && inspector.heldItem != null)
             {
