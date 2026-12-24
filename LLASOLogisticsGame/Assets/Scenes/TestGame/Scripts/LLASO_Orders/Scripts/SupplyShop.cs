@@ -238,6 +238,13 @@ namespace LLASO.Orders
             fundsText.text = useBudget ? "FUNDS: " + Dollars(budget) : "FUNDS: UNLIMITED";
         }
 
+        // For a damaged supply that went back.
+        public void Refund(Supply s)
+        {
+            if (useBudget) budget += s.price;
+            if (isActiveAndEnabled) RefreshOrder();
+        }
+
         void Purchase()
         {
             DeliveryManager deliveries = DeliveryManager.Instance;

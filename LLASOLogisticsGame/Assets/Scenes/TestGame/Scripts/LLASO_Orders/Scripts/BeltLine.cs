@@ -9,6 +9,7 @@ namespace LLASO.Orders
         public BeltTrack track, from;   // where it is, and the track it came from
         public float s, half, wide;     // distance along the track, half its own length and half its width (metres)
         public bool cold;               // picks the way at the sorter
+        public bool passed;             // may go past "stopAt"
         public SupplyItem item;
     }
 
@@ -19,6 +20,7 @@ namespace LLASO.Orders
         public readonly List<BeltTrack> into = new List<BeltTrack>();    // the track after this one (at the sorter: red, then cold)
         public readonly List<BeltTrack> feeds = new List<BeltTrack>();   // the tracks that end where this one starts
         public float gate = float.PositiveInfinity;                      // loads wait in front of this distance (closed truck door)
+        public float stopAt = float.PositiveInfinity;                    // the middle of a load stops here until it has passed (Alpha)
         public BeltTrack lastServed;                                     // whose turn it was at the merge
 
         readonly Vector3[] points;
@@ -169,6 +171,7 @@ namespace LLASO.Orders
                     BeltLoad load = t.loads[i];
                     float limit = i > 0 ? Behind(t.loads[i - 1], 0f, load) : FrontLimit(t, load);
                     if (load.s + load.half <= t.gate) limit = Mathf.Min(limit, t.gate - load.half);
+                    if (!load.passed && load.s <= t.stopAt) limit = Mathf.Min(limit, t.stopAt);
                     load.s = Mathf.Max(load.s, Mathf.Min(load.s + speed * dt, limit));
 
                     BeltTrack next = t.NextFor(load);

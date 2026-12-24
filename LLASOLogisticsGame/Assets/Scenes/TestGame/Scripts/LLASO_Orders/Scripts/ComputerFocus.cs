@@ -35,6 +35,8 @@ namespace LLASO.Orders
         float oldFar;
         bool blind;
 
+        public bool InUse { get { return current != null; } }
+
         void Start()
         {
             foreach (GameObject root in gameObject.scene.GetRootGameObjects())
@@ -89,18 +91,7 @@ namespace LLASO.Orders
             screenSeen = false;
             startedAt = Time.time;
 
-            foreach (MonoBehaviour tool in tools)
-            {
-                if (tool == null || !tool.enabled) continue;
-                TabletToggle tablet = tool as TabletToggle;
-                if (tablet != null)
-                {
-                    tablet.SetOut(false);
-                    if (tablet.tablet != null) tablet.tablet.SetActive(false);
-                }
-                tool.enabled = false;
-                switchedOff.Add(tool);
-            }
+            ToolsOff();
 
             canvas = c.computerUI.GetComponentInParent<Canvas>(true);
             if (canvas != null)
@@ -118,15 +109,37 @@ namespace LLASO.Orders
             view.farClipPlane = Mathf.Min(oldFar, ShortView);
         }
 
+        // Also used by other full screens, such as Alpha's. Always call ToolsOn afterwards.
+        public void ToolsOff()
+        {
+            foreach (MonoBehaviour tool in tools)
+            {
+                if (tool == null || !tool.enabled) continue;
+                TabletToggle tablet = tool as TabletToggle;
+                if (tablet != null)
+                {
+                    tablet.SetOut(false);
+                    if (tablet.tablet != null) tablet.tablet.SetActive(false);
+                }
+                tool.enabled = false;
+                switchedOff.Add(tool);
+            }
+        }
+
+        public void ToolsOn()
+        {
+            foreach (MonoBehaviour tool in switchedOff)
+                if (tool != null) tool.enabled = true;
+            switchedOff.Clear();
+        }
+
         void End()
         {
             if (current == null) return;
             SetBlind(false);
             if (view != null) view.farClipPlane = oldFar;
             if (canvas != null) canvas.sortingOrder = oldOrder;
-            foreach (MonoBehaviour tool in switchedOff)
-                if (tool != null) tool.enabled = true;
-            switchedOff.Clear();
+            ToolsOn();
             current = null;
         }
 

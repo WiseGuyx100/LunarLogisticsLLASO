@@ -25,6 +25,10 @@ namespace LLASO.Orders
         [Tooltip("Orders that may wait while all four docks are busy.")]
         public int maxWaitingOrders = 4;
 
+        [Header("Inspection (only used while the sorting station is in the scene)")]
+        [Tooltip("How many of the supplies arrive damaged. 0.1 = one in ten.")]
+        [Range(0f, 1f)] public float damagedShare = 0.1f;
+
         const float SlotReach = 0.6f;           // a supply this close to a rack slot counts as stored
 
         class Dock
@@ -151,7 +155,7 @@ namespace LLASO.Orders
 
         void Spawn(Dock dock, Supply supply, float s)
         {
-            BeltLoad load = new BeltLoad { half = supply.size.z / 2f, wide = supply.size.x / 2f, cold = supply.cold, item = SupplyItem.Create(supply, dock.items) };
+            BeltLoad load = new BeltLoad { half = supply.size.z / 2f, wide = supply.size.x / 2f, cold = supply.cold, item = SupplyItem.Create(supply, dock.items, Inspecting && Random.value < damagedShare) };
             line.Put(dock.lane.track, load, s);
             Vector3 position, forward;
             line.Pose(load, out position, out forward);
@@ -214,7 +218,7 @@ namespace LLASO.Orders
         public bool PutBack(SupplyItem item)
         {
             if (docks.Count == 0) return false;
-            BeltLoad load = new BeltLoad { half = item.size.z / 2f, wide = item.size.x / 2f, cold = item.cold, item = item };
+            BeltLoad load = new BeltLoad { half = item.size.z / 2f, wide = item.size.x / 2f, cold = item.cold, item = item, passed = item.inspected };
             if (!line.TryJoin(load, item.transform.position)) return false;
             item.JoinBelt();
             offBelt.Remove(item);
@@ -236,6 +240,70 @@ namespace LLASO.Orders
         {
             foreach (KeyValuePair<Material, float> m in beltTiles)
                 m.Key.mainTextureOffset = new Vector2(0f, -Mathf.Repeat(Time.time * beltSpeed / m.Value, 1f));
+        }
+
+        // ---------------------------------------------------------------- inspection (LLASO_Sorting)
+
+        public bool Inspecting { get; private set; }
+
+        // Every supply stops in the middle of Alpha from now on, until PassInspection or SendBack is called.
+        public void StartInspecting()
+        {
+            if (layout == null) return;
+            Inspecting = true;
+            layout.trunk.stopAt = layout.trunk.Length / 2f;
+        }
+
+        public Vector3 InspectionPoint { get { return layout != null ? layout.trunk.Point(layout.trunk.Length / 2f) : transform.position; } }
+
+        // The supply that stands still under Alpha, or null.
+        public SupplyItem UnderAlpha()
+        {
+            BeltLoad load = Stopped();
+            return load != null ? load.item : null;
+        }
+
+        BeltLoad Stopped()
+        {
+            if (!Inspecting) return null;
+            foreach (BeltLoad load in layout.trunk.loads)
+                if (!load.passed && Mathf.Abs(load.s - layout.trunk.stopAt) < 0.002f) return load.item != null ? load : null;
+            return null;
+        }
+
+        // It is fine: on to the red or the cold pickup.
+        public void PassInspection()
+        {
+            BeltLoad load = Stopped();
+            if (load == null) return;
+            load.passed = true;
+            load.item.inspected = true;
+        }
+
+        // It is damaged: it goes back to the seller. The price is refunded, and it no longer counts as ordered.
+        public void SendBack()
+        {
+            BeltLoad load = Stopped();
+            if (load == null) return;
+            line.Remove(load);
+            SupplyItem item = load.item;
+            ordered[item.id] = Mathf.Max(0, Ordered(item.id) - 1);
+            orderedCount = Mathf.Max(0, orderedCount - 1);
+            SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
+            if (shop != null) shop.Refund(item.Supply);
+            StartCoroutine(Shrink(item));
+            RefreshBoard();
+        }
+
+        IEnumerator Shrink(SupplyItem item)
+        {
+            foreach (Collider c in item.GetComponents<Collider>()) c.enabled = false;       // too late to grab it
+            for (float t = 0f; t < 0.35f && item != null; t += Time.deltaTime)
+            {
+                item.transform.localScale = Vector3.one * Mathf.SmoothStep(1f, 0.01f, t / 0.35f);
+                yield return null;
+            }
+            if (item != null) Destroy(item.gameObject);
         }
 
         // ---------------------------------------------------------------- pickups

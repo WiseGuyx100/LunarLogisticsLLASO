@@ -15,6 +15,13 @@ namespace LLASO.Orders
         public bool cold;               // belongs in the blue section
         public bool fragile;
         public Vector3 size;            // width, height, length in metres
+        public bool damaged;            // arrived broken, and looks like it
+        public bool inspected;          // Alpha let it through
+
+        public Supply Supply { get; private set; }
+
+        // Only these count as loaded. Without the sorting station nothing has to be inspected.
+        public bool Approved { get { return inspected || DeliveryManager.Instance == null || !DeliveryManager.Instance.Inspecting; } }
 
         public Rigidbody Body { get; private set; }
 
@@ -25,12 +32,13 @@ namespace LLASO.Orders
         Quaternion joinedTurn;
         float joining;                  // 1 to 0 while it slides to the middle
 
-        public static SupplyItem Create(Supply supply, Transform parent)
+        public static SupplyItem Create(Supply supply, Transform parent, bool damaged = false)
         {
             GameObject g = new GameObject(supply.itemName);
             g.transform.SetParent(parent, false);
 
             SupplyItem item = g.AddComponent<SupplyItem>();
+            item.Supply = supply;
             item.id = supply.id;
             item.itemName = supply.itemName;
             item.cold = supply.cold;
@@ -48,6 +56,7 @@ namespace LLASO.Orders
             item.Body.interpolation = RigidbodyInterpolation.Interpolate;
 
             AddModel(g.transform, supply);
+            item.damaged = damaged && DamageMarks.Add(g.transform, supply.size);
             return item;
         }
 

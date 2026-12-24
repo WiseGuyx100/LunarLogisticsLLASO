@@ -26841,6 +26841,58 @@ Transform:
   - {fileID: 1721392501}
   m_Father: {fileID: 2123493437}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &199968822
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 199968824}
+  - component: {fileID: 199968823}
+  m_Layer: 0
+  m_Name: LLASO_Manifest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &199968823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 199968822}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e639deafaf46597f120498aaaeac7219, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Manifest.ManifestTablet
+  catalog: {fileID: 4900000, guid: a6f30c859fca2e44d931024ff16bc3a1, type: 3}
+  font: {fileID: 11400000, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
+  hideWhileReading:
+  - {fileID: 947570548}
+  readPosition: {x: 0, y: -0.004, z: 0.2}
+  readRotation: {x: 5, y: 0, z: 0}
+  raiseSpeed: 9
+  handBob: 1
+--- !u!4 &199968824
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 199968822}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &200323699
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -27789,6 +27841,7 @@ MonoBehaviour:
   beltSpeed: 0.8
   gapBetweenItems: 0.12
   maxWaitingOrders: 4
+  damagedShare: 0.1
 --- !u!4 &212301015
 Transform:
   m_ObjectHideFlags: 0
@@ -46461,7 +46514,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 361854839}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f728279b5ecd4df4bb01654183078cf1, type: 3}
   m_Name: 
@@ -74630,6 +74683,59 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2432090755550338912, guid: 83d6447861bb4e84ebaf5a221faec7f6, type: 3}
+--- !u!1 &592495139
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 592495141}
+  - component: {fileID: 592495140}
+  m_Layer: 0
+  m_Name: LLASO_Sorting
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &592495140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 592495139}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8151c9d931ca49dda003194a8a960867, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Sorting.AlphaStation
+  catalog: {fileID: 4900000, guid: a6f30c859fca2e44d931024ff16bc3a1, type: 3}
+  font: {fileID: 11400000, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
+  alpha: {fileID: 1139057037}
+  desktopButton: {fileID: 738653283}
+  rightInARow: 3
+  scanTime: 1
+  answerTime: 0.9
+  aloneTime: 0.4
+  reach: 3
+--- !u!4 &592495141
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 592495139}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &592914280
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -141450,7 +141556,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1071543159
 RectTransform:
   m_ObjectHideFlags: 0
@@ -150391,6 +150497,11 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2432090755550338912, guid: 4a50d8775965f8546a142b498ec6edb7, type: 3}
+--- !u!4 &1139057037 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1127639202860622036, guid: ce8eeabb76adc094697dfca18f90f61b, type: 3}
+  m_PrefabInstance: {fileID: 606669395}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1139123339
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -197911,7 +198022,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '[3] BUTTON ONE'
+  m_text: SORT WITH ALPHA
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
   m_sharedMaterial: {fileID: -6966675237645703662, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
@@ -285690,3 +285801,5 @@ SceneRoots:
   - {fileID: 160680870}
   - {fileID: 72414282}
   - {fileID: 212301015}
+  - {fileID: 199968824}
+  - {fileID: 592495141}

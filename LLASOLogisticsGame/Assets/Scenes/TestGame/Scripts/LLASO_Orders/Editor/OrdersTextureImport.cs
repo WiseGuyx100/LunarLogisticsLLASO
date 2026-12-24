@@ -9,7 +9,8 @@ namespace LLASO.Orders
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.Replace('\\', '/').Contains("/LLASO_Orders/Textures/")) return;
+            string path = assetPath.Replace('\\', '/');
+            if (!path.Contains("/LLASO_Orders/Textures/") && !path.EndsWith("/LLASO_Orders/Resources/DamageMarksPicture.png")) return;
             TextureImporter ti = (TextureImporter)assetImporter;
             ti.filterMode = FilterMode.Point;
             ti.textureCompression = TextureImporterCompression.Uncompressed;
