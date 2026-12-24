@@ -25,8 +25,17 @@ namespace LLASO.Orders
 
         public Rigidbody Body { get; private set; }
 
-        // FirstPersonPickup switches gravity off for as long as the player holds something.
-        public bool Held { get { return !Body.useGravity; } }
+        // FirstPersonPickup switches gravity off for as long as the player holds something. In a closed CTB it is held with the CTB.
+        public bool Held { get { return Packed ? Carrier != null && !Carrier.useGravity : !Body.useGravity; } }
+
+        // In a CTB (LLASO_Packing). It is still this object, but a child of the CTB, and switched off while the CTB is closed.
+        public bool Packed { get; private set; }
+        public int Day { get; private set; }                    // the mission day of that CTB, 0 when it is in none
+        public Rigidbody Carrier { get; set; }                  // the CTB, once it is closed
+        public Vector3 Place { get { return Carrier != null ? Carrier.position : transform.position; } }
+
+        Transform looseParent;
+        string scanId;
 
         Vector3 joinedFrom;             // where it was when it was put back on a belt
         Quaternion joinedTurn;
@@ -59,6 +68,41 @@ namespace LLASO.Orders
             item.damaged = damaged;
             if (damaged) DamageMarks.Add(g.transform, supply.size);
             return item;
+        }
+
+        public void GoIntoBag(Transform bag, int day)
+        {
+            Packed = true;
+            Day = day;
+            looseParent = transform.parent;
+            if (!Body.isKinematic) Body.linearVelocity = Body.angularVelocity = Vector3.zero;
+            Body.isKinematic = true;
+            Body.interpolation = RigidbodyInterpolation.None;
+            foreach (Collider c in GetComponents<Collider>()) c.enabled = false;
+            ItemInfo info = GetComponent<ItemInfo>();           // the CTB is the box now, or the cargo screens would count both
+            scanId = info.itemId;
+            StopGlow(info);
+            Destroy(info);
+            transform.SetParent(bag, true);
+        }
+
+        public void ComeOut()
+        {
+            Packed = false;
+            Day = 0;
+            Carrier = null;
+            transform.SetParent(looseParent, true);
+            gameObject.AddComponent<ItemInfo>().itemId = scanId;
+            foreach (Collider c in GetComponents<Collider>()) c.enabled = true;
+            Body.interpolation = RigidbodyInterpolation.Interpolate;
+            Body.useGravity = true;
+            Body.isKinematic = false;
+        }
+
+        // The tablet's find-glow would stay on a box that changes while it glows.
+        public static void StopGlow(ItemInfo info)
+        {
+            if (info != null && ItemTracker.Instance != null && ItemTracker.Instance.Highlighted == info) ItemTracker.Instance.ClearHighlight();
         }
 
         // From the belt to the player's hands, or to normal physics.
@@ -104,7 +148,11 @@ namespace LLASO.Orders
                 rb.isKinematic = true;          // Destroy only happens at the end of the frame, it must not fall until then
                 Destroy(rb);
             }
-            foreach (Collider c in model.GetComponentsInChildren<Collider>()) c.enabled = false;
+            foreach (Collider c in model.GetComponentsInChildren<Collider>())
+            {
+                c.enabled = false;
+                Destroy(c);                     // the player's hands measure every collider, also the ones that are off
+            }
             Fit(root, model.transform, supply.size);
         }
 

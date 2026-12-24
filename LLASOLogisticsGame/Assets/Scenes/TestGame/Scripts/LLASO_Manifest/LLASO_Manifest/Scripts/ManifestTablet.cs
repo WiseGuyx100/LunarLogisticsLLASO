@@ -39,8 +39,9 @@ namespace LLASO.Manifest
         float closedAt, nextCount;
 
         bool storedPage;
-        int group, storedRow;
-        int[] row;                  // the picked item, kept for every group
+        int day, storedRow;         // day is a place in counts.days
+        int[] row;                  // the picked item, kept for every day
+        int currentDay = -1;
         float nextRepeat;
         string notice;              // answer to F, until something else is picked
 
@@ -52,7 +53,7 @@ namespace LLASO.Manifest
             home = FindFirstObjectByType<TabletUI>();
             inspector = FindFirstObjectByType<ItemInspector>();
             counts = new ManifestCounts(catalog, FindFirstObjectByType<GridContainer>());
-            row = new int[counts.groups.Count];
+            row = new int[counts.days.Count];
             if (toggle == null || home == null || home.screenGroup == null || row.Length == 0)
             {
                 Debug.LogError("Manifest: the tablet or the item catalog is missing. Run LLASO > Build Manifest Tablet again.");
@@ -86,8 +87,19 @@ namespace LLASO.Manifest
             borrowed = reading = true;
             notice = null;
             ShowHome(false);
+            counts.Refresh();
+            GoToCurrentDay();
             Count();
-            AIHelper.Report("Opened the manifest on the tablet (" + counts.Loaded + " of " + counts.Needed + " needed items are in the cargo container)");
+            AIHelper.Report("Opened the manifest on the tablet (" + counts.Loaded + " of " + counts.Needed + " needed items are in the cargo container, " + (counts.DayToPack > 0 ? "day " + counts.DayToPack + " is being packed)" : counts.DayToLoad > 0 ? "day " + counts.DayToLoad + " is being loaded)" : "everything is loaded)"));
+        }
+
+        // Opens on the day to work on: the first one that isn't packed, or once all are, the last one that isn't loaded.
+        void GoToCurrentDay()
+        {
+            int now = counts.DayToPack > 0 ? counts.DayToPack : counts.DayToLoad;
+            if (now == currentDay) return;                      // still the same one: stay where the player was reading
+            currentDay = now;
+            if (now > 0) day = counts.days.FindIndex(d => d.day == now);
         }
 
         void Lower()
@@ -149,13 +161,13 @@ namespace LLASO.Manifest
             if (storedPage) step += side;
             else if (side != 0)
             {
-                group = (group + side + counts.groups.Count) % counts.groups.Count;
+                day = (day + side + counts.days.Count) % counts.days.Count;
                 changed = true;
             }
             if (step != 0)
             {
                 if (storedPage) storedRow = Mathf.Clamp(storedRow + step, 0, Mathf.Max(0, Stored().Count - 1));
-                else row[group] = Mathf.Clamp(row[group] + step, 0, counts.groups[group].lines.Count - 1);
+                else row[day] = Mathf.Clamp(row[day] + step, 0, counts.days[day].lines.Count - 1);
                 changed = true;
             }
             if (changed) notice = null;
@@ -191,19 +203,21 @@ namespace LLASO.Manifest
                 return;
             }
 
-            Supply supply = counts.groups[group].lines[row[group]].supply;
-            if (IsGlowing(supply.id)) { tracker.ClearHighlight(); return; }
-            SupplyItem item = counts.Nearest(supply.id, toggle.tablet.transform.position);
+            ManifestLine line = counts.days[day].lines[row[day]];
+            Supply supply = line.supply;
+            if (IsGlowing(line)) { tracker.ClearHighlight(); return; }
+            SupplyItem item = counts.Nearest(supply.id, line.day, toggle.tablet.transform.position);
             if (item == null) { notice = "There is none to find yet."; return; }
-            tracker.ToggleHighlight(item.GetComponent<ItemInfo>());
+            tracker.ToggleHighlight(item.GetComponentInParent<ItemInfo>(true));        // the CTB, when it is packed
             AIHelper.Report("Used Find on " + supply.itemName);
         }
 
-        static bool IsGlowing(string id)
+        static bool IsGlowing(ManifestLine line)
         {
             ItemInfo lit = ItemTracker.Instance != null ? ItemTracker.Instance.Highlighted : null;
-            SupplyItem item = lit != null ? lit.GetComponent<SupplyItem>() : null;
-            return item != null && item.id == id;
+            if (lit == null) return false;
+            foreach (SupplyItem item in lit.GetComponentsInChildren<SupplyItem>(true)) if (item.id == line.supply.id && (item.Day == 0 || item.Day == line.day)) return true;
+            return false;
         }
 
         // ---------------------------------------------------------------- showing it
@@ -230,21 +244,25 @@ namespace LLASO.Manifest
                 screen.DrawStored(stored, storedRow);
                 return;
             }
-            ManifestLine line = counts.groups[group].lines[row[group]];
-            screen.DrawChecklist(counts, group, row[group], notice ?? (IsGlowing(line.supply.id) ? "It is glowing now. Follow the light." : WhatToDo(line)));
+            ManifestLine line = counts.days[day].lines[row[day]];
+            screen.DrawChecklist(counts, day, row[day], notice ?? (IsGlowing(line) ? "It is glowing now. Follow the light." : WhatToDo(line, counts.DayToLoad)));
         }
 
-        // The one sentence that says what is still missing.
-        public static string WhatToDo(ManifestLine l)
+        // The one sentence that says what is still missing. "dayToLoad" is the day that has to go in the container now.
+        public static string WhatToDo(ManifestLine l, int dayToLoad)
         {
             if (l.Done) return "All loaded. Nothing left to do.";
-            int toOrder = l.Needed - l.ordered;
+            int toOrder = l.Needed - l.ordered, toSort = l.arrived - l.sorted, coming = l.Needed - l.arrived;
             if (toOrder > 0) return "Order " + toOrder + (l.ordered > 0 ? " more" : "") + " in the shop.";
-            int here = Mathf.Min(l.arrived, l.Needed) - l.loaded, ready = Mathf.Min(here, l.arrived - l.toSort - l.loaded);
-            if (here > 0 && ready <= 0) return here + (here == 1 ? " has" : " have") + " to go through Alpha first.";
-            here = ready;
-            if (here > 0) return "Bring " + here + (l.loaded > 0 ? " more" : "") + " to the cargo container.";
-            return (l.Needed - l.arrived) + " still on the way.";
+            int toPack = l.ToPack ? l.sorted - l.packed : 0;
+            CargoKind kind = CargoKind.Of(l.supply);
+            if (toPack > 0) return "Pack " + toPack + (l.packed > 0 ? " more" : "") + " in " + (kind.colorName == "orange" ? "an " : "a ") + kind.colorName + " CTB for day " + l.day + ".";
+            if (toSort > 0) return toSort + (toSort == 1 ? " has" : " have") + " to go through Alpha first.";
+            if (l.inOpenCtb > 0) return "Close the CTB with " + (l.inOpenCtb == 1 ? "it." : "them.");
+            if (coming > 0) return coming + " still on the way.";
+            if (l.day != dayToLoad) return "Ready. Day " + dayToLoad + " goes in the container first.";
+            if (l.ToPack) return "Bring the CTB to the cargo container.";
+            return "Bring " + (l.Needed - l.loaded) + (l.loaded > 0 ? " more" : "") + " to the cargo container.";
         }
     }
 }

@@ -16,32 +16,34 @@ namespace LLASO.Orders
         public static string Register(Supply s)
         {
             string id = Prefix + s.id;
-            InventoryDatabase database = InventoryDatabase.Instance;
-            if (database == null || database.Get(id) != null) return id;
-
-            var list = Items != null ? Items.GetValue(database) as Dictionary<string, ItemData> : null;
-            if (list == null)
-            {
-                Debug.LogWarning("Deliveries: InventoryDatabase changed, so the scanner can't show the details of ordered supplies.");
-                return id;
-            }
-            list[id] = new ItemData
+            if (InventoryDatabase.Instance == null || InventoryDatabase.Instance.Get(id) != null) return id;
+            Put(new ItemData
             {
                 id = id, category = s.category, itemName = s.itemName, mass = s.mass, volume = s.volume, storage = s.storage,
-                temperature = s.temperature, requiredZone = s.zone, access = s.access, qty = s.needed, missionDay = Days(s.missionDay),
+                temperature = s.temperature, requiredZone = s.zone, access = s.access, qty = s.needed, missionDay = Days(s),
                 fragility = s.fragility, hazard = s.hazard, container = s.container, powerW = s.powerW, handler = s.handler,
-            };
+            });
             return id;
+        }
+
+        // Adds one thing to the list, or replaces it. The packed CTBs use this too.
+        public static void Put(ItemData data)
+        {
+            if (InventoryDatabase.Instance == null) return;
+            var list = Items != null ? Items.GetValue(InventoryDatabase.Instance) as Dictionary<string, ItemData> : null;
+            if (list != null) list[data.id] = data;
+            else Debug.LogWarning("Deliveries: InventoryDatabase changed, so the scanner can't show the details of ordered supplies.");
         }
 
         // Written so that people can read it but ManifestManager doesn't take it for a loading day. Otherwise supplies would
         // show up between the packed boxes in the manifest and be counted twice.
-        static string Days(string days)
+        static string Days(Supply s)
         {
-            if (days == "ALL" || days == "ANY") return "any day";
-            if (days.Contains("-")) return days.Replace("-", " to ");
-            if (days.Contains(";")) return days.Replace(";", ", ");
-            return days + " only";
+            string text = "";
+            for (int d = 1; d <= MissionDays.Count; d++) if (s.days[d] > 0) text += (text != "" ? ", " : "") + d;
+            return text == "" ? "any day" : text.Contains(",") ? text : OnlyDay(text);
         }
+
+        public static string OnlyDay(object day) { return day + " only"; }
     }
 }

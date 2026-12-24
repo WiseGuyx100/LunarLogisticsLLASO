@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace LLASO.Orders
 {
     // The SUPPLY ORDERS app on the office computer. Uses the screen the team built for ShopApp: the list on the left first
-    // shows the groups, then the supplies in one group. + and - load the truck, PURCHASE sends it.
+    // shows the mission days and the groups, then the supplies for that day or in that group. + and - load the truck, PURCHASE sends it.
     // What is for sale comes from the item catalog (CSV).
     public class SupplyShop : MonoBehaviour
     {
@@ -49,6 +49,7 @@ namespace LLASO.Orders
         public float fadeInTime = 0.3f;
         [Range(0.5f, 1f)] public float startScale = 0.95f;
 
+        static readonly Color DayColor = new Color32(141, 58, 219, 255);
         static readonly Color Empty = new Color(0.1f, 0.2f, 0.15f);
         static readonly Color[] Colors =        // one per group, the same as on the labels of the models
         {
@@ -60,7 +61,9 @@ namespace LLASO.Orders
         readonly List<string> groups = new List<string>();
         readonly Dictionary<Supply, int> cart = new Dictionary<Supply, int>();
         readonly Dictionary<Supply, ShopItemButton> rows = new Dictionary<Supply, ShopItemButton>();
+        readonly Dictionary<string, int[]> packed = new Dictionary<string, int[]>();    // what already lies in a CTB, for every day
         Supply selected;
+        int day;                        // the day whose list is open, 0 in a group
         bool isAnimating;
 
         void Awake()
@@ -106,7 +109,15 @@ namespace LLASO.Orders
 
         void ShowGroups()
         {
+            day = 0;
             ClearList("CATALOG");
+            CountPacked();
+            for (int d = 1; d <= MissionDays.Count; d++)
+            {
+                int n = d, left = 0;
+                foreach (Supply s in supplies) left += Mathf.Max(0, s.days[n] - Ordered(s)[n]);
+                AddRow("DAY " + n + (left > 0 ? ": " + left + " TO ORDER" : ": ALL ORDERED"), DayColor, ">", () => ShowDay(n));
+            }
             foreach (string g in groups)
             {
                 string group = g;
@@ -115,8 +126,46 @@ namespace LLASO.Orders
             Select(null);
         }
 
+        void ShowDay(int which)
+        {
+            day = which;
+            ClearList("DAY " + which);
+            CountPacked();
+            AddRow("< ALL SUPPLIES", Empty, "", ShowGroups);
+            foreach (Supply s in supplies)
+            {
+                if (s.days[which] == 0) continue;
+                Supply supply = s;
+                rows[supply] = AddRow(supply.itemName, ColorOf(supply.group), "", () => Select(supply));
+                RefreshRow(supply);
+            }
+            Select(null);
+        }
+
+        // How many are ordered for each day. What is in the truck now counts too when "withTruck" is on.
+        int[] Ordered(Supply s, bool withTruck = false)
+        {
+            int[] have;
+            packed.TryGetValue(s.id, out have);
+            int total = DeliveryManager.Instance != null ? DeliveryManager.Instance.Ordered(s.id) : 0;
+            return MissionDays.Share(s, total + (withTruck ? InCart(s) : 0), have);
+        }
+
+        void CountPacked()
+        {
+            packed.Clear();
+            foreach (SupplyItem item in FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (item.Day == 0) continue;
+                int[] days;
+                if (!packed.TryGetValue(item.id, out days)) packed[item.id] = days = new int[MissionDays.Count + 1];
+                days[item.Day]++;
+            }
+        }
+
         void ShowGroup(string group)
         {
+            day = 0;
             ClearList(group);
             AddRow("< ALL SUPPLIES", Empty, "", ShowGroups);
             foreach (Supply s in supplies)
@@ -149,12 +198,19 @@ namespace LLASO.Orders
             return row;
         }
 
-        // The price, or how many are in the truck.
+        // The price, or how many are in the truck. In the list of a day: how many of that day's are ordered or in the truck.
         void RefreshRow(Supply s)
         {
             ShopItemButton row;
             if (!rows.TryGetValue(s, out row)) return;
             int n = InCart(s);
+            if (day > 0)
+            {
+                int have = Ordered(s, true)[day];
+                row.priceText.text = have + "/" + s.days[day];
+                row.priceText.color = have >= s.days[day] ? totalText.color : row.nameText.color;
+                return;
+            }
             row.priceText.text = n > 0 ? "x" + n : Short(s.price);
             row.priceText.color = n > 0 ? totalText.color : row.nameText.color;
         }
@@ -214,10 +270,16 @@ namespace LLASO.Orders
                 statusText.text = "THE TRUCK IS FULL";
                 return;
             }
+            int[] before = Ordered(selected, true);
             int n = Mathf.Max(0, InCart(selected) + amount);
             if (n > 0) cart[selected] = n;
             else cart.Remove(selected);
             statusText.text = selected.contents.ToUpper();
+            if (day > 0 && amount > 0)
+            {
+                int[] after = Ordered(selected, true);
+                for (int d = 1; d < day; d++) if (after[d] > before[d]) statusText.text = "THIS ONE GOES TO DAY " + d + ", WHICH STILL MISSES IT";
+            }
             RefreshRow(selected);
             RefreshOrder();
         }
@@ -232,7 +294,8 @@ namespace LLASO.Orders
             selectedNameText.text = has ? selected.itemName.ToUpper() : "NO ITEM SELECTED";
             selectedSwatch.color = has ? ColorOf(selected.group) : Empty;
             quantityText.text = has ? InCart(selected).ToString() : "-";
-            priceText.text = !has ? "" : Dollars(selected.price) + " EACH     NEEDED: " + selected.needed + "     ORDERED: " +
+            if (has && day > 0) priceText.text = Dollars(selected.price) + " EACH     DAY " + day + ": " + Ordered(selected)[day] + " OF " + selected.days[day] + " ORDERED";
+            else priceText.text = !has ? "" : Dollars(selected.price) + " EACH     NEEDED: " + selected.needed + "     ORDERED: " +
                              (DeliveryManager.Instance != null ? DeliveryManager.Instance.Ordered(selected.id) : 0);
             totalText.text = "TRUCK: " + CartCount() + "/" + maxItemsPerOrder + "     TOTAL: " + Dollars(CartPrice());
             fundsText.text = useBudget ? "FUNDS: " + Dollars(budget) : "FUNDS: UNLIMITED";
@@ -272,9 +335,9 @@ namespace LLASO.Orders
                 for (int i = 0; i < c.Value; i++) order.Add(c.Key);
             var sold = new List<Supply>(cart.Keys);
             cart.Clear();
-            foreach (Supply s in sold) RefreshRow(s);
 
             int dock = deliveries.PlaceOrder(order);
+            foreach (Supply s in sold) RefreshRow(s);
             RefreshOrder();
             statusText.text = "ORDER PLACED: " + order.Count + (order.Count == 1 ? " ITEM. " : " ITEMS. ") +
                               (dock > 0 ? "TRUCK ARRIVING AT DOCK " + dock : "WAITING FOR A FREE DOCK");

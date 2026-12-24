@@ -17,7 +17,7 @@ namespace LLASO.Orders
         public static void Add(Transform item, Vector3 size)
         {
             if (shader == null) shader = Resources.Load<Shader>("DamageMarks");
-            if (picture == null) picture = Resources.Load<Texture2D>("DamageMarksPicture");
+            if (picture == null) picture = LoadPicture();
             bool cracks = shader != null && shader.isSupported && picture != null;
             Dirty(item, cracks ? new Color(0.62f, 0.52f, 0.45f) : new Color(0.42f, 0.27f, 0.2f));      // without cracks it has to be clearer
             if (!cracks)
@@ -51,6 +51,19 @@ namespace LLASO.Orders
                 r.sharedMaterials = all;
                 r.shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        // The picture is a PNG inside a .bytes file, so no texture import settings can get in the way:
+        // as a normal .png Unity imported it as a cube map, and then it can't be loaded as a Texture2D.
+        static Texture2D LoadPicture()
+        {
+            TextAsset file = Resources.Load<TextAsset>("DamageMarksImage");
+            if (file == null) return null;
+            Texture2D t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "DamageMarks" };
+            if (!t.LoadImage(file.bytes)) return null;
+            t.filterMode = FilterMode.Point;
+            t.wrapMode = TextureWrapMode.Repeat;
+            return t;
         }
 
         // Copies of the materials, so the undamaged supplies keep their colors.

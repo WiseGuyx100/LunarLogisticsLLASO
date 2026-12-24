@@ -40,7 +40,7 @@ Shader "LLASO/DamageMarks"
                 float3 n = abs(i.normal);
                 float2 uv = n.y >= n.x && n.y >= n.z ? i.box.xz : (n.x >= n.z ? i.box.zy : i.box.xy);
                 fixed4 c = tex2D(_MainTex, uv + _MainTex_ST.zw);
-                clip(c.a - 0.5);
+                clip(c.a - 0.3);       // low, so thin cracks stay visible from a distance
                 return fixed4(c.rgb, 1.0);
             }
             ENDCG

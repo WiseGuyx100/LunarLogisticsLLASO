@@ -8064,6 +8064,59 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -2432090755550338912, guid: 139f13a24160c444e87872e83386fa04, type: 3}
+--- !u!1 &62177366
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 62177368}
+  - component: {fileID: 62177367}
+  m_Layer: 0
+  m_Name: LLASO_Packing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &62177367
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 62177366}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f8ac8272a39f3a9b9181c7cdb052001, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Packing.PackingStation
+  font: {fileID: 11400000, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
+  closedModels:
+  - {fileID: 1870832164402641992, guid: e7981d5ba2ecde44a918d164fd601ad7, type: 3}
+  - {fileID: 2274154793471959068, guid: bc40ccf92d5b4ff4581bfc7e2b801b81, type: 3}
+  - {fileID: 9093738336890203270, guid: ad1fcf8ac31904b4ea5bc3bdf35978be, type: 3}
+  - {fileID: 3999945610326172389, guid: 0caabac77ef2d96409729a174ecc62e0, type: 3}
+  - {fileID: 6805986711417948593, guid: 3d388b312889bb845910482713fad117, type: 3}
+  reach: 2.6
+  onBench: {x: -0.1, y: 0.92, z: 0}
+--- !u!4 &62177368
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 62177366}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &62220683
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -285803,3 +285856,4 @@ SceneRoots:
   - {fileID: 212301015}
   - {fileID: 199968824}
   - {fileID: 592495141}
+  - {fileID: 62177368}

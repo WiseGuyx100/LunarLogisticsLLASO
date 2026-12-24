@@ -17,31 +17,37 @@ The keys are the same as before, plus up and down.
 | Key | Controller | What |
 |---|---|---|
 | M | + | Lift the tablet, put it away |
-| [ and ] | L and R | Previous, next group |
+| [ and ] | L and R | Previous, next day |
 | Up, Down or mouse wheel | D-pad | Pick an item. While a box is held, the arrows and the D-pad turn the box instead. |
 | F | Y | Make the picked item glow through walls: the nearest one that isn't loaded yet |
 | Tab | - | Switch between the checklist and the stored items (the old tracker) |
 
 Key 2 still opens the tablet's own home screen.
 
+## The mission days
+The checklist has one page for every mission day. Order and pack from day 1 up. Then load from day 14 down, so that day 1 ends
+up closest to the door. The tablet opens on the day to work on, and tells which day goes in the container next. It only tells:
+loading in another order still counts.
+
+Which items belong to which day is in the `Days` column of the shop's `LunarItemCatalog.csv`: `1:4 8:4` means 4 for day 1 and
+4 for day 8. The numbers should add up to `Qty`; whatever is missing goes to day 1. The shop, the tablet and the CTB screen all
+follow that column.
+
+Two of the same item are the same thing. What is ordered or arrives goes to the earliest day that still misses one, until it is
+packed in a CTB, which has a day of its own. Water, gas, suits and cold lockers have no CTB: once loaded they count from day 14 down.
+
 ## What the columns count
 | Column | Counts |
 |---|---|
-| Needed | `Qty` in the shop's `LunarItemCatalog.csv` |
+| Needed | For this day: `Days` in the shop's `LunarItemCatalog.csv` |
 | Ordered | Ordered in the shop |
 | Arrived | Off the truck |
-| Packed | "-" until packing CTBs is in the game |
-| Loaded | Put down inside the cargo container (`CargoGrid`) |
+| Packed | In a CTB for this day. "-" for things that don't go in one, and while `LLASO_Packing` isn't in the scene |
+| Loaded | Put down inside the cargo container (`CargoGrid`). What belongs in a CTB only counts in a closed one |
 
 A number gets a green block once it reaches the needed amount. Spares never count towards the total of 379.
 Only shop supplies are listed. The 70 boxes that were already packed belong to the old plan, so they aren't on the checklist,
 but they still show up under stored items after they are stored with T.
-
-## For the packing step
-```csharp
-LLASO.Manifest.ManifestCounts.PackedSource = id => 3;     // item id ("FOOD-01") in, how many are packed out
-```
-Set it in `Awake` or `Start`. The Packed column fills in by itself.
 
 ## Good to know
 - The AI helper still describes the old manifest, because that text is inside `AIHelper.cs` (`gameRules`).

@@ -1,102 +1,159 @@
-using System;
 using System.Collections.Generic;
 using LLASO.Orders;
 using UnityEngine;
 
 namespace LLASO.Manifest
 {
-    // One item of the mission and how far it has come.
+    // One item on one day of the mission, and how far it has come.
     public class ManifestLine
     {
         public Supply supply;
-        public int ordered, arrived, packed, loaded;
-        public int toSort;          // arrived, but not through Alpha yet
+        public int day;
+        public int ordered, arrived, sorted, packed, loaded;
+        public int inOpenCtb;       // packed, but that CTB isn't closed yet
 
-        public int Needed { get { return supply.needed; } }
+        public int Needed { get { return supply.days[day]; } }
+        public bool ToPack { get { return ManifestCounts.Packing && supply.NeedsCtb; } }
         public bool Done { get { return loaded >= Needed; } }
-        public int LoadedOfNeeded { get { return Mathf.Min(loaded, Needed); } }     // spares don't make up for something else
+        public int Ready { get { return ToPack ? packed - inOpenCtb : sorted; } }       // could go in the container now, or is there already
     }
 
-    public class ManifestGroup
+    public class ManifestDay
     {
-        public string name;
+        public int day;
         public readonly List<ManifestLine> lines = new List<ManifestLine>();
-        public int needed, loaded;
+        public int needed, ready, loaded;
+
+        public bool Ready { get { return ready >= needed; } }
+        public bool Loaded { get { return loaded >= needed; } }
     }
 
-    // Counts every item of the shop's catalog. Nothing is remembered between two counts, so it can't drift away from
-    // what is really lying around in the game.
+    // Counts every item of the shop's catalog, day by day. Nothing is remembered between two counts, so it can't drift away
+    // from what is really lying around in the game.
     //   ordered = ordered in the shop
     //   arrived = off the truck
-    //   packed  = in a CTB. Packing isn't in the game yet; it reports its numbers through PackedSource.
-    //   loaded  = put down inside the cargo container (CargoGrid), after Alpha let it through
+    //   packed  = in a CTB for this day
+    //   loaded  = put down inside the cargo container (CargoGrid), after Alpha let it through. What belongs in a CTB only
+    //             counts in a closed one.
+    // A CTB has a day of its own. Everything else goes to the earliest day that still misses one. Only what is loaded without
+    // a CTB (water, gas, suits) is counted from day 14 down, because the last day is loaded first.
     public class ManifestCounts
     {
-        // The packing step sets this: item id in, number of packed ones out. Until then the tablet shows "-".
-        public static Func<string, int> PackedSource;
+        // The packing station (LLASO_Packing) sets this. Without it nothing has to be packed, and the tablet shows "-".
+        public static bool Packing;
 
-        public readonly List<ManifestGroup> groups = new List<ManifestGroup>();
+        // The same item on all days together.
+        class Kind
+        {
+            public Supply supply;
+            public readonly ManifestLine[] lines = new ManifestLine[MissionDays.Count + 1];
+            public int arrived, sorted, loadedLoose;
+            public int[] packed, open, loaded;
+
+            public void Clear()
+            {
+                arrived = sorted = loadedLoose = 0;
+                packed = new int[MissionDays.Count + 1];
+                open = new int[MissionDays.Count + 1];
+                loaded = new int[MissionDays.Count + 1];
+            }
+        }
+
+        public readonly List<ManifestDay> days = new List<ManifestDay>();
         public int Needed { get; private set; }
         public int Loaded { get; private set; }
 
-        readonly Dictionary<string, ManifestLine> byId = new Dictionary<string, ManifestLine>();
+        // Packing goes from day 1 up, loading from day 14 down. 0 = nothing left to do.
+        public int DayToPack { get { ManifestDay d = days.Find(x => !x.Ready); return d != null ? d.day : 0; } }
+        public int DayToLoad { get { ManifestDay d = days.FindLast(x => !x.Loaded); return d != null ? d.day : 0; } }
+
+        readonly Dictionary<string, Kind> byId = new Dictionary<string, Kind>();
         readonly GridContainer container;
 
         public ManifestCounts(TextAsset catalog, GridContainer container)
         {
             this.container = container;
+            for (int d = 1; d <= MissionDays.Count; d++) days.Add(new ManifestDay { day = d });
             foreach (Supply s in SupplyCatalog.Read(catalog))
             {
                 if (s.needed <= 0) continue;
-                ManifestGroup group = groups.Find(g => g.name == s.group);
-                if (group == null) groups.Add(group = new ManifestGroup { name = s.group });
-                ManifestLine line = new ManifestLine { supply = s };
-                group.lines.Add(line);
-                group.needed += s.needed;
+                Kind kind = byId[s.id] = new Kind { supply = s };
                 Needed += s.needed;
-                byId[s.id] = line;
+                foreach (ManifestDay d in days)
+                {
+                    if (s.days[d.day] == 0) continue;
+                    d.lines.Add(kind.lines[d.day] = new ManifestLine { supply = s, day = d.day });
+                    d.needed += s.days[d.day];
+                }
             }
+            days.RemoveAll(d => d.lines.Count == 0);
         }
 
         public void Refresh()
         {
-            DeliveryManager deliveries = DeliveryManager.Instance;
-            foreach (ManifestLine line in byId.Values)
+            foreach (Kind k in byId.Values) k.Clear();
+            List<Collider> trucks = Trucks();               // supplies in a closed CTB are switched off, so those are included
+            foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                line.ordered = deliveries != null ? deliveries.Ordered(line.supply.id) : 0;
-                line.packed = PackedSource != null ? PackedSource(line.supply.id) : 0;
-                line.arrived = line.loaded = line.toSort = 0;
+                Kind k;
+                if (!byId.TryGetValue(item.id, out k) || InTruck(item, trucks)) continue;
+                k.arrived++;
+                if (item.Approved) k.sorted++;
+                if (item.Day > 0)
+                {
+                    k.packed[item.Day]++;
+                    if (item.Carrier == null) k.open[item.Day]++;
+                    if (IsLoaded(item)) k.loaded[item.Day]++;
+                }
+                else if (IsLoaded(item)) k.loadedLoose++;
             }
 
-            List<Collider> trucks = Trucks();
-            foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsSortMode.None))
+            DeliveryManager deliveries = DeliveryManager.Instance;
+            foreach (Kind k in byId.Values)
             {
-                ManifestLine line;
-                if (!byId.TryGetValue(item.id, out line) || InTruck(item, trucks)) continue;
-                line.arrived++;
-                if (!item.Approved) line.toSort++;
-                else if (IsLoaded(item)) line.loaded++;
+                Supply s = k.supply;
+                int[] loaded = MissionDays.ShareFromTheEnd(s, k.loadedLoose, k.loaded);
+                var have = new int[MissionDays.Count + 1];                              // these belong to a day already
+                for (int d = 1; d < have.Length; d++) have[d] = Mathf.Max(k.packed[d], loaded[d]);
+                int[] sorted = MissionDays.Share(s, k.sorted, have);
+                int[] arrived = MissionDays.Share(s, k.arrived, sorted);
+                int[] ordered = MissionDays.Share(s, deliveries != null ? deliveries.Ordered(s.id) : 0, arrived);
+                foreach (ManifestLine l in k.lines)
+                {
+                    if (l == null) continue;
+                    l.ordered = ordered[l.day];
+                    l.arrived = arrived[l.day];
+                    l.sorted = sorted[l.day];
+                    l.packed = k.packed[l.day];
+                    l.inOpenCtb = k.open[l.day];
+                    l.loaded = loaded[l.day];
+                }
             }
 
             Loaded = 0;
-            foreach (ManifestGroup g in groups)
+            foreach (ManifestDay d in days)
             {
-                g.loaded = 0;
-                foreach (ManifestLine line in g.lines) g.loaded += line.LoadedOfNeeded;
-                Loaded += g.loaded;
+                d.ready = d.loaded = 0;
+                foreach (ManifestLine l in d.lines)
+                {
+                    d.ready += Mathf.Min(l.Ready, l.Needed);
+                    d.loaded += Mathf.Min(l.loaded, l.Needed);      // spares don't make up for something else
+                }
+                Loaded += d.loaded;
             }
         }
 
-        // The closest one that still has to be loaded, or else the closest loaded one. Null when none has arrived.
-        public SupplyItem Nearest(string id, Vector3 from)
+        // The closest one that is packed for this day or not packed yet. If there is none, one that is loaded or for another day.
+        // Null when none has arrived.
+        public SupplyItem Nearest(string id, int day, Vector3 from)
         {
             List<Collider> trucks = Trucks();
             SupplyItem best = null;
             float bestScore = float.PositiveInfinity;
-            foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsSortMode.None))
+            foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (item.id != id || InTruck(item, trucks)) continue;
-                float score = Vector3.Distance(item.transform.position, from) + (IsLoaded(item) ? 100000f : 0f);
+                float score = Vector3.Distance(item.transform.position, from) + (IsLoaded(item) ? 100000f : 0f) + (item.Day > 0 && item.Day != day ? 1000000f : 0f);
                 if (score >= bestScore) continue;
                 bestScore = score;
                 best = item;
@@ -106,7 +163,8 @@ namespace LLASO.Manifest
 
         bool IsLoaded(SupplyItem item)
         {
-            return container != null && item.Approved && !item.Held && container.IsInside(item.transform.position);
+            if (container == null || !item.Approved || item.Held || !container.IsInside(item.Place)) return false;
+            return !Packing || !item.Supply.NeedsCtb || item.Carrier != null;
         }
 
         static List<Collider> Trucks()
@@ -126,6 +184,6 @@ namespace LLASO.Manifest
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() { PackedSource = null; }
+        static void ResetOnPlay() { Packing = false; }
     }
 }

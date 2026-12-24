@@ -380,7 +380,7 @@ namespace LLASO.Orders
             {
                 SupplyItem item = offBelt[i];
                 if (item == null) offBelt.RemoveAt(i);
-                else if (!item.Held && OnRack(item.transform.position)) n++;
+                else if (!item.Held && OnRack(item.Place)) n++;
             }
             if (n == storedCount) return;
             storedCount = n;

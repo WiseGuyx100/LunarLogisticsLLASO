@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LLASO.Orders;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +11,7 @@ namespace LLASO.Manifest
     public class ManifestScreen
     {
         const int Rows = 9, StoredRows = 12;
-        const float Rail = 470f, TableX = 494f, RowH = 62f, RowGap = 4f, ColumnW = 134f, FirstColumn = 706f;
+        const float Rail = 470f, TableX = 494f, RowH = 62f, RowGap = 4f, ColumnW = 134f, FirstColumn = 706f, BarX = 152f, BarW = 176f;
 
         static readonly Color Purple = new Color32(141, 58, 219, 255);      // the Pixel Packers colors
         static readonly Color Blue = new Color32(27, 81, 223, 255);
@@ -23,22 +24,22 @@ namespace LLASO.Manifest
         static readonly Color Warning = new Color32(255, 128, 120, 255);
         static readonly string[] Columns = { "NEEDED", "ORDERED", "ARRIVED", "PACKED", "LOADED" };
 
-        class GroupTab { public Image back, bar; public TextMeshProUGUI name, count; }
-        class Row { public GameObject root; public Image back; public TextMeshProUGUI name; public Image[] block; public TextMeshProUGUI[] number; }
+        class DayTab { public Image back, ready, loaded; public TextMeshProUGUI name, count; }
+        class Row { public GameObject root; public Image back, kind; public TextMeshProUGUI name; public Image[] block; public TextMeshProUGUI[] number; }
         class StoredRow { public GameObject root; public Image back; public TextMeshProUGUI name, place, state; }
 
         readonly TMP_FontAsset font;
         readonly GameObject root, checklist, stored;
         readonly Image[] tabBack = new Image[2];
         readonly TextMeshProUGUI[] tabText = new TextMeshProUGUI[2];
-        readonly TextMeshProUGUI total, itemName, itemPlace, itemContents, itemToDo, storedEmpty, storedMore, keys;
+        readonly TextMeshProUGUI total, listTitle, itemName, itemPlace, itemContents, itemToDo, storedEmpty, storedMore, keys;
         readonly Image totalBar, scrollThumb;
         readonly GameObject scroll;
-        readonly List<GroupTab> groups = new List<GroupTab>();
+        readonly List<DayTab> days = new List<DayTab>();
         readonly Row[] rows = new Row[Rows];
         readonly StoredRow[] storedRows = new StoredRow[StoredRows];
-        readonly Transform groupParent;
-        int firstRow, firstStored, shownGroup = -1;
+        readonly Transform dayParent;
+        int firstRow, firstStored, shownDay = -1;
 
         public ManifestScreen(RectTransform like, TMP_FontAsset font)
         {
@@ -70,16 +71,17 @@ namespace LLASO.Manifest
             // ---- checklist
             checklist = Page("Checklist", r, h);
             Transform c = checklist.transform;
-            groupParent = c;
-            Text("Item", c, TableX + 22f, 226f, 500f, 56f, "ITEM", 42f, Soft);
+            dayParent = c;
+            listTitle = Text("Item", c, TableX + 22f, 226f, 660f, 56f, "", 48f, Color.white);
             for (int i = 0; i < Columns.Length; i++)
-                Text(Columns[i], c, TableX + FirstColumn + i * ColumnW, 226f, ColumnW, 56f, Columns[i], 40f, i == 3 ? Faint : Soft, TextAlignmentOptions.Center);
+                Text(Columns[i], c, TableX + FirstColumn + i * ColumnW, 226f, ColumnW, 56f, Columns[i], 40f, i == 3 && !ManifestCounts.Packing ? Faint : Soft, TextAlignmentOptions.Center);
             for (int i = 0; i < Rows; i++)
             {
                 Row w = rows[i] = new Row { block = new Image[Columns.Length], number = new TextMeshProUGUI[Columns.Length] };
                 w.back = Box("Row", c, TableX, 286f + i * (RowH + RowGap), 1386f, RowH, Panel);
                 w.root = w.back.gameObject;
-                w.name = Text("Name", w.root.transform, 22f, 0f, FirstColumn - 30f, RowH, "", 48f, Color.white);
+                w.kind = Box("Kind", w.root.transform, 0f, 0f, 16f, RowH, Soft);
+                w.name = Text("Name", w.root.transform, 32f, 0f, FirstColumn - 40f, RowH, "", 48f, Color.white);
                 for (int k = 0; k < Columns.Length; k++)
                 {
                     w.block[k] = Box("Block", w.root.transform, FirstColumn + k * ColumnW + 24f, 8f, ColumnW - 48f, RowH - 16f, Green);
@@ -136,26 +138,28 @@ namespace LLASO.Manifest
             checklist.SetActive(!storedPage);
             stored.SetActive(storedPage);
             Set(keys, storedPage ? "Up / Down  item      F  find it      Tab  checklist      M  close"
-                                 : "[  ]  group      Up / Down  item      F  find it      Tab  stored items      M  close");
+                                 : "[  ]  day      Up / Down  item      F  find it      Tab  stored items      M  close");
         }
 
-        public void DrawChecklist(ManifestCounts counts, int group, int picked, string toDo)
+        public void DrawChecklist(ManifestCounts counts, int day, int picked, string toDo)
         {
-            for (int i = 0; i < counts.groups.Count; i++)
+            for (int i = 0; i < counts.days.Count; i++)
             {
-                if (i == groups.Count) groups.Add(MakeGroup(i, counts.groups.Count));
-                ManifestGroup g = counts.groups[i];
-                GroupTab t = groups[i];
-                bool done = g.loaded >= g.needed;
-                t.back.color = i == group ? Blue : Panel;
-                Set(t.name, g.name);
-                Set(t.count, done ? "DONE" : g.loaded + "/" + g.needed);
-                t.count.color = done ? Green : i == group ? Color.white : Soft;
-                Width(t.bar, 414f * Share(g.loaded, g.needed));
+                if (i == days.Count) days.Add(MakeDay(i, counts.days.Count));
+                ManifestDay d = counts.days[i];
+                DayTab t = days[i];
+                t.back.color = i == day ? Blue : Panel;
+                Set(t.name, "DAY " + d.day);
+                Set(t.count, d.Loaded ? "LOADED" : d.Ready ? "READY" : d.ready + "/" + d.needed);
+                t.count.color = i == day ? Color.white : d.Ready || d.Loaded ? Green : Soft;
+                Width(t.ready, BarW * Share(d.ready, d.needed));
+                Width(t.loaded, BarW * Share(d.loaded, d.needed));
             }
 
-            List<ManifestLine> lines = counts.groups[group].lines;
-            if (group != shownGroup) { shownGroup = group; firstRow = 0; }
+            ManifestDay shown = counts.days[day];
+            List<ManifestLine> lines = shown.lines;
+            Set(listTitle, "DAY " + shown.day + ", " + shown.needed + (shown.needed == 1 ? " ITEM" : " ITEMS"));
+            if (day != shownDay) { shownDay = day; firstRow = 0; }
             firstRow = Scroll(firstRow, picked, Rows, lines.Count);
             for (int i = 0; i < Rows; i++)
             {
@@ -179,12 +183,13 @@ namespace LLASO.Manifest
         void DrawRow(Row w, ManifestLine l, bool picked)
         {
             w.back.color = picked ? Blue : Panel;
+            w.kind.color = CargoKind.Of(l.supply).color;         // the color of its CTB
             Set(w.name, l.supply.itemName);
             Set(w.number[0], l.Needed.ToString());
             w.block[0].enabled = false;
             Step(w, 1, l.ordered, l.Needed, picked);
             Step(w, 2, l.arrived, l.Needed, picked);
-            if (ManifestCounts.PackedSource != null) Step(w, 3, l.packed, l.Needed, picked);
+            if (l.ToPack) Step(w, 3, l.packed, l.Needed, picked);
             else
             {
                 w.block[3].enabled = false;
@@ -239,18 +244,21 @@ namespace LLASO.Manifest
 
         static void Width(Image bar, float w) { bar.rectTransform.sizeDelta = new Vector2(w, bar.rectTransform.sizeDelta.y); }
 
-        GroupTab MakeGroup(int i, int count)
+        // The bar fills up twice: light while things get ready to load, then green while they are loaded.
+        DayTab MakeDay(int i, int count)
         {
-            float bottom = 292f + Rows * (RowH + RowGap) - RowGap + 187f, step = (bottom - 226f) / count;
-            Image back = Box("Group", groupParent, 0f, 226f + i * step, Rail, step - 6f, Panel);
-            float h = step - 6f;
-            Box("Bar", back.transform, 28f, h - 22f, 414f, 10f, Black);
-            return new GroupTab
+            float bottom = 292f + Rows * (RowH + RowGap) - RowGap + 187f, step = (bottom - 226f) / count, h = step - 5f;
+            Image back = Box("Day", dayParent, 0f, 226f + i * step, Rail, h, Panel);
+            Transform t = back.transform;
+            float y = (h - 14f) / 2f;
+            Box("Bar", t, BarX, y, BarW, 14f, Black);
+            return new DayTab
             {
                 back = back,
-                name = Text("Name", back.transform, 28f, 6f, 340f, h - 30f, "", 40f, Color.white),
-                count = Text("Count", back.transform, 312f, 6f, 130f, h - 30f, "", 40f, Soft, TextAlignmentOptions.MidlineRight),
-                bar = Box("Fill", back.transform, 28f, h - 22f, 0f, 10f, Green),
+                name = Text("Name", t, 28f, 0f, 130f, h, "", 44f, Color.white),
+                ready = Box("Ready", t, BarX, y, 0f, 14f, Soft),
+                loaded = Box("Loaded", t, BarX, y, 0f, 14f, Green),
+                count = Text("Count", t, 332f, 0f, 122f, h, "", 40f, Soft, TextAlignmentOptions.MidlineRight),
             };
         }
 
