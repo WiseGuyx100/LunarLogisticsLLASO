@@ -16917,7 +16917,7 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: 100
-  m_PreferredHeight: -1
+  m_PreferredHeight: 80
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
@@ -27754,6 +27754,55 @@ Transform:
   m_Children:
   - {fileID: 1234760866}
   m_Father: {fileID: 1256453333}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &212301013
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 212301015}
+  - component: {fileID: 212301014}
+  m_Layer: 0
+  m_Name: LLASO_Orders
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &212301014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 212301013}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09b47fe1de884b94498bd1d527f00fbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Orders.DeliveryManager
+  truckPrefab: {fileID: 4348875289062879273, guid: 2918f7b98ae91b7489e5e239107ea22d, type: 3}
+  warehouseName: LLASO_Warehouse_Playable
+  beltSpeed: 0.8
+  gapBetweenItems: 0.12
+  maxWaitingOrders: 4
+--- !u!4 &212301015
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 212301013}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &213165281
 GameObject:
@@ -58157,44 +58206,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 450862398}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 09337774633d0c148aefc2ccefb521c2, type: 3}
+  m_Script: {fileID: 11500000, guid: 583faab4b26719046ac6be3aab5580c1, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ShopApp
-  computerScreen: {fileID: 1564034928}
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Orders.SupplyShop
   mainPanels: {fileID: 1567916387}
   shopApp: {fileID: 1741235052}
   openButton: {fileID: 70641717}
   backButton: {fileID: 2129702094}
   mainGroup: {fileID: 1567916391}
   shopGroup: {fileID: 1741235054}
-  items:
-  - itemName: RED BLOCK
-    color: {r: 0.85, g: 0.2, b: 0.2, a: 1}
-    price: 10
-    prefab: {fileID: 0}
-    blockSize: {x: 0.5, y: 0.5, z: 0.5}
-  - itemName: BLUE BLOCK
-    color: {r: 0.2, g: 0.4, b: 0.9, a: 1}
-    price: 20
-    prefab: {fileID: 0}
-    blockSize: {x: 0.5, y: 0.5, z: 0.5}
-  - itemName: GREEN BLOCK
-    color: {r: 0.2, g: 0.75, b: 0.3, a: 1}
-    price: 30
-    prefab: {fileID: 0}
-    blockSize: {x: 0.5, y: 0.5, z: 0.5}
-  - itemName: YELLOW BLOCK
-    color: {r: 0.95, g: 0.8, b: 0.2, a: 1}
-    price: 50
-    prefab: {fileID: 0}
-    blockSize: {x: 0.5, y: 0.5, z: 0.5}
-  - itemName: YELLOW BLOCK
-    color: {r: 0.95, g: 0.8, b: 0.2, a: 1}
-    price: 50
-    prefab: {fileID: 0}
-    blockSize: {x: 0.5, y: 0.5, z: 0.5}
+  catalog: {fileID: 4900000, guid: a6f30c859fca2e44d931024ff16bc3a1, type: 3}
   itemButtonPrefab: {fileID: 6154469689988076717, guid: ac4c4b3ef580ab14b979576d3249bfe0, type: 3}
   itemListContent: {fileID: 1102649755}
+  listTitle: {fileID: 1222237647}
   selectedNameText: {fileID: 161757760}
   selectedSwatch: {fileID: 64468542}
   priceText: {fileID: 921191005}
@@ -58205,13 +58229,9 @@ MonoBehaviour:
   minusButton: {fileID: 126987549}
   plusButton: {fileID: 904121350}
   purchaseButton: {fileID: 1860534117}
+  maxItemsPerOrder: 20
   useBudget: 1
-  budget: 5000
-  deliveryPoint: {fileID: 1960460671}
-  deliveryDelay: 0
-  maxQuantity: 20
-  columns: 4
-  spacing: 1
+  budget: 70000000
   fadeOutTime: 0.2
   fadeInTime: 0.3
   startScale: 0.95
@@ -117283,7 +117303,7 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: 100
-  m_PreferredHeight: -1
+  m_PreferredHeight: 80
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
@@ -285669,3 +285689,4 @@ SceneRoots:
   - {fileID: 1260039309}
   - {fileID: 160680870}
   - {fileID: 72414282}
+  - {fileID: 212301015}
