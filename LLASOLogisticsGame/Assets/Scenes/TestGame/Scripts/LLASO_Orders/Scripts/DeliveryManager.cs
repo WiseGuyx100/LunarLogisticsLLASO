@@ -31,16 +31,24 @@ namespace LLASO.Orders
 
         const float SlotReach = 0.6f;           // a supply this close to a rack slot counts as stored
 
+        class Parcel
+        {
+            public Supply supply;
+            public bool damaged;
+        }
+
         class Dock
         {
             public LineLayout.Lane lane;
             public Transform items;
-            public readonly Queue<Supply> inTruck = new Queue<Supply>();    // didn't fit in the truck's row yet
+            public readonly Queue<Parcel> inTruck = new Queue<Parcel>();    // didn't fit in the truck's row yet
             public bool busy;
         }
 
         readonly List<Dock> docks = new List<Dock>();
-        readonly Queue<List<Supply>> waiting = new Queue<List<Supply>>();
+        readonly Queue<List<Parcel>> waiting = new Queue<List<Parcel>>();
+        readonly List<bool> damageBag = new List<bool>();
+        float bagShare = -1f;
         readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
         readonly Dictionary<string, TMP_Text> board = new Dictionary<string, TMP_Text>();
         readonly Dictionary<Mesh, Material> beltMaterials = new Dictionary<Mesh, Material>();
@@ -93,17 +101,46 @@ namespace LLASO.Orders
             orderedCount += supplies.Count;
             RefreshBoard();
 
+            var parcels = new List<Parcel>();
+            int broken = 0;
+            foreach (Supply s in supplies)
+            {
+                Parcel p = new Parcel { supply = s, damaged = Inspecting && NextIsDamaged() };
+                if (p.damaged) broken++;
+                parcels.Add(p);
+            }
+            if (Inspecting) Debug.Log("Deliveries: " + broken + " of the " + parcels.Count + " supplies in this order arrive damaged.");
+
             foreach (Dock d in docks)
             {
                 if (d.busy) continue;
-                StartCoroutine(Deliver(d, supplies));
+                StartCoroutine(Deliver(d, parcels));
                 return d.lane.dock;
             }
-            waiting.Enqueue(supplies);
+            waiting.Enqueue(parcels);
             return 0;
         }
 
-        IEnumerator Deliver(Dock dock, List<Supply> supplies)
+        // Like drawing cards: out of every ten supplies exactly one is damaged (at 0.1), but nobody knows which one.
+        // Pure chance could leave a whole truck without any.
+        bool NextIsDamaged()
+        {
+            if (damagedShare <= 0f) return false;
+            if (damageBag.Count == 0 || bagShare != damagedShare)
+            {
+                bagShare = damagedShare;
+                damageBag.Clear();
+                int size = damagedShare >= 0.1f ? 10 : Mathf.RoundToInt(1f / damagedShare);
+                int broken = Mathf.Max(1, Mathf.RoundToInt(size * damagedShare));
+                for (int i = 0; i < size; i++) damageBag.Add(i < broken);
+            }
+            int n = Random.Range(0, damageBag.Count);
+            bool damaged = damageBag[n];
+            damageBag.RemoveAt(n);
+            return damaged;
+        }
+
+        IEnumerator Deliver(Dock dock, List<Parcel> supplies)
         {
             dock.busy = true;
             while (SomeoneInTheWay(dock)) yield return null;
@@ -137,12 +174,12 @@ namespace LLASO.Orders
         }
 
         // The first item stands at the door, the rest in a row behind it. What doesn't fit moves up from the front later.
-        void FillTruck(Dock dock, List<Supply> supplies)
+        void FillTruck(Dock dock, List<Parcel> supplies)
         {
             float s = dock.lane.doorAt - 0.05f;
-            foreach (Supply supply in supplies)
+            foreach (Parcel supply in supplies)
             {
-                float length = supply.size.z;
+                float length = supply.supply.size.z;
                 if (dock.inTruck.Count > 0 || s - length < 0f)
                 {
                     dock.inTruck.Enqueue(supply);
@@ -153,9 +190,10 @@ namespace LLASO.Orders
             }
         }
 
-        void Spawn(Dock dock, Supply supply, float s)
+        void Spawn(Dock dock, Parcel parcel, float s)
         {
-            BeltLoad load = new BeltLoad { half = supply.size.z / 2f, wide = supply.size.x / 2f, cold = supply.cold, item = SupplyItem.Create(supply, dock.items, Inspecting && Random.value < damagedShare) };
+            Supply supply = parcel.supply;
+            BeltLoad load = new BeltLoad { half = supply.size.z / 2f, wide = supply.size.x / 2f, cold = supply.cold, item = SupplyItem.Create(supply, dock.items, parcel.damaged) };
             line.Put(dock.lane.track, load, s);
             Vector3 position, forward;
             line.Pose(load, out position, out forward);
@@ -176,10 +214,10 @@ namespace LLASO.Orders
             LetGoOfTaken();
 
             foreach (Dock d in docks)
-                if (d.inTruck.Count > 0 && line.HasRoom(d.lane.track, d.inTruck.Peek().size.z / 2f))
+                if (d.inTruck.Count > 0 && line.HasRoom(d.lane.track, d.inTruck.Peek().supply.size.z / 2f))
                 {
-                    Supply next = d.inTruck.Dequeue();
-                    Spawn(d, next, next.size.z / 2f);
+                    Parcel next = d.inTruck.Dequeue();
+                    Spawn(d, next, next.supply.size.z / 2f);
                 }
 
             int before = layout.red.loads.Count + layout.cold.loads.Count;

@@ -3,7 +3,7 @@
 Every supply stops under Alpha. The player says what it is until Alpha has learned it, then Alpha does it alone.
 
 ## Install
-1. Drag `LLASO_Sorting_v3.unitypackage` into Unity's Project window and click **Import**. It also updates `LLASO_Orders` and
+1. Drag `LLASO_Sorting_v4.unitypackage` into Unity's Project window and click **Import**. It also updates `LLASO_Orders` and
    `LLASO_Manifest` where they are.
 2. Open **GameTest** and run **LLASO > Build Sorting Station**.
 3. Save the scene, press Play, order something.
@@ -18,7 +18,7 @@ computer it renames the unused button `[3] BUTTON ONE` to `SORT WITH ALPHA`. Non
   Right on the second try moves the item on, but doesn't count.
 - There are 9 lessons: the shop's 8 groups, and spotting damage. A damaged item stops Alpha even if it knows the group,
   until it has learned damage too.
-- About one item in ten arrives damaged. Pressing Damaged sends it back: the price is refunded, and it no longer counts as
+- One in every ten items arrives damaged, so a full truck of 20 always has at least one. The Console says how many. Pressing Damaged sends it back: the price is refunded, and it no longer counts as
   ordered, so the tablet asks for a new one.
 - The tablet only counts items as loaded after they went through Alpha. An item taken off the belt too early can be put
   back on the belt in front of Alpha.
@@ -40,7 +40,7 @@ and the tunnel written down. If the model is ever changed, change them there. E 
 AlphaStation.Instance.Lessons.Find("Food").known      // has Alpha learned it?
 item.damaged, item.inspected                          // on every SupplyItem
 ```
-The cracks (`DamageMarks`) are drawn over whatever model an item has, so new item models need nothing extra.
+The dirt and the cracks (`DamageMarks`) go over whatever model an item has, so new item models need nothing extra.
 
 ## Checked, and not checked
 Checked outside Unity: the scripts compile against Unity 2021 libraries (with stand-ins for UI, text and input), and they ran

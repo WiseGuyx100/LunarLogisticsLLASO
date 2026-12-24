@@ -56,7 +56,8 @@ namespace LLASO.Orders
             item.Body.interpolation = RigidbodyInterpolation.Interpolate;
 
             AddModel(g.transform, supply);
-            item.damaged = damaged && DamageMarks.Add(g.transform, supply.size);
+            item.damaged = damaged;
+            if (damaged) DamageMarks.Add(g.transform, supply.size);
             return item;
         }
 

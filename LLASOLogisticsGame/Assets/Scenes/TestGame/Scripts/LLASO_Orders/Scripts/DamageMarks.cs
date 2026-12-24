@@ -4,26 +4,35 @@ using UnityEngine.Rendering;
 
 namespace LLASO.Orders
 {
-    // Makes a supply look damaged: cracks and scorch marks on every side. It draws the model's own surface once more with
+    // Makes a supply look damaged: its own colors get dark and dirty, and it gets cracks and scorch marks on every side.
+    // The dirt always works. For the cracks it draws the model's own surface once more with
     // Resources/DamageMarks, so it fits any model, the placeholders as well as the better ones that replace them.
     public static class DamageMarks
     {
         static Shader shader;
         static Texture2D picture;
 
-        // False when it couldn't be made visible. Such a supply must not count as damaged, because nobody could tell.
-        public static bool Add(Transform item, Vector3 size)
+        static bool warned;
+
+        public static void Add(Transform item, Vector3 size)
         {
             if (shader == null) shader = Resources.Load<Shader>("DamageMarks");
             if (picture == null) picture = Resources.Load<Texture2D>("DamageMarksPicture");
-            if (shader == null || !shader.isSupported || picture == null) return false;
+            bool cracks = shader != null && shader.isSupported && picture != null;
+            Dirty(item, cracks ? new Color(0.62f, 0.52f, 0.45f) : new Color(0.42f, 0.27f, 0.2f));      // without cracks it has to be clearer
+            if (!cracks)
+            {
+                if (!warned) Debug.LogWarning("Damage: the cracks can't be drawn (shader " + (shader == null ? "missing" : shader.isSupported ? "fine" : "doesn't compile") +
+                                              ", picture " + (picture == null ? "missing" : "fine") + "). Damaged supplies are only dark brown.");
+                warned = true;
+                return;
+            }
 
             // the item's box becomes 0 to 1 in every direction, and that is where the marks are placed
             Matrix4x4 toBox = Matrix4x4.TRS(new Vector3(0.5f, 0f, 0.5f), Quaternion.identity, new Vector3(1f / size.x, 1f / size.y, 1f / size.z)) *
                               item.worldToLocalMatrix;
             Vector2 shift = new Vector2(Random.value, Random.value);
             var parts = new List<MeshFilter>(item.GetComponentsInChildren<MeshFilter>());
-            int made = 0;
             foreach (MeshFilter part in parts)
             {
                 if (part.sharedMesh == null || part.GetComponent<MeshRenderer>() == null) continue;
@@ -41,9 +50,26 @@ namespace LLASO.Orders
                 MeshRenderer r = g.AddComponent<MeshRenderer>();
                 r.sharedMaterials = all;
                 r.shadowCastingMode = ShadowCastingMode.Off;
-                made++;
             }
-            return made > 0;
         }
+
+        // Copies of the materials, so the undamaged supplies keep their colors.
+        static void Dirty(Transform item, Color tint)
+        {
+            foreach (Renderer r in item.GetComponentsInChildren<Renderer>())
+            {
+                Material[] own = r.sharedMaterials;
+                for (int i = 0; i < own.Length; i++)
+                {
+                    if (own[i] == null) continue;
+                    own[i] = new Material(own[i]);
+                    foreach (string name in Names)
+                        if (own[i].HasProperty(name)) own[i].SetColor(name, own[i].GetColor(name) * tint);
+                }
+                r.sharedMaterials = own;
+            }
+        }
+
+        static readonly string[] Names = { "_BaseColor", "_Color" };      // URP, and the built-in pipeline
     }
 }
