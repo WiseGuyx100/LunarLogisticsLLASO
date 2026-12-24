@@ -73858,6 +73858,58 @@ Transform:
   - {fileID: 1657521519}
   m_Father: {fileID: 762771784}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &580951996
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 580951998}
+  - component: {fileID: 580951997}
+  m_Layer: 0
+  m_Name: LLASO_Loading
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &580951997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 580951996}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3f5be2117557269de8582b0832abdeb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LLASO.Loading.LoadingStation
+  font: {fileID: 11400000, guid: 7c05541b3d2afb740ae571bfc4a63478, type: 2}
+  oldRacks: {fileID: 861274210}
+  reach: 2.6
+  pushReach: 1.7
+  emptySpeed: 1.5
+  fullSpeed: 0.9
+  balanced: 0.05
+  almost: 0.15
+--- !u!4 &580951998
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 580951996}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &581237179
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -112623,7 +112675,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &861274211
 Transform:
   m_ObjectHideFlags: 0
@@ -285857,3 +285909,4 @@ SceneRoots:
   - {fileID: 199968824}
   - {fileID: 592495141}
   - {fileID: 62177368}
+  - {fileID: 580951998}

@@ -261,8 +261,8 @@ namespace LLASO.Manifest
             if (l.inOpenCtb > 0) return "Close the CTB with " + (l.inOpenCtb == 1 ? "it." : "them.");
             if (coming > 0) return coming + " still on the way.";
             if (l.day != dayToLoad) return "Ready. Day " + dayToLoad + " goes in the container first.";
-            if (l.ToPack) return "Bring the CTB to the cargo container.";
-            return "Bring " + (l.Needed - l.loaded) + (l.loaded > 0 ? " more" : "") + " to the cargo container.";
+            if (l.ToPack) return ManifestCounts.OnRack != null ? "Put the CTB on a rolling rack and roll it in." : "Bring the CTB to the cargo container.";
+            return "Bring " + (l.Needed - l.loaded) + (l.loaded > 0 ? " more" : "") + (ManifestCounts.OnRack != null ? " to a rolling rack." : " to the cargo container.");
         }
     }
 }

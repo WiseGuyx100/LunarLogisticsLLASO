@@ -42,6 +42,9 @@ namespace LLASO.Manifest
         // The packing station (LLASO_Packing) sets this. Without it nothing has to be packed, and the tablet shows "-".
         public static bool Packing;
 
+        // The rolling racks (LLASO_Loading) set this. With them only what stands on a rack counts as loaded.
+        public static System.Func<SupplyItem, bool> OnRack;
+
         // The same item on all days together.
         class Kind
         {
@@ -164,6 +167,7 @@ namespace LLASO.Manifest
         bool IsLoaded(SupplyItem item)
         {
             if (container == null || !item.Approved || item.Held || !container.IsInside(item.Place)) return false;
+            if (OnRack != null && !OnRack(item)) return false;
             return !Packing || !item.Supply.NeedsCtb || item.Carrier != null;
         }
 
@@ -184,6 +188,6 @@ namespace LLASO.Manifest
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() { Packing = false; }
+        static void ResetOnPlay() { Packing = false; OnRack = null; }
     }
 }
