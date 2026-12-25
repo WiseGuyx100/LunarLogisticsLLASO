@@ -45,6 +45,24 @@ namespace LLASO.OpenArea
         static OpenAreaDoor focused;
         static int focusFrame = -1;
 
+        // Robots that drive by themselves open the door with this. They never get the E prompt; one that somebody steers does.
+        readonly System.Collections.Generic.HashSet<Collider> robots = new System.Collections.Generic.HashSet<Collider>();
+
+        public bool FullyOpen { get { return t > 0.98f; } }
+        public Bounds Zone { get { return GetComponent<BoxCollider>().bounds; } }
+        public void Open() { isOpen = true; }
+
+        bool Someone()
+        {
+            if (playersInside > 0) return true;
+            foreach (Collider c in robots)
+            {
+                IComputerLinkRobot r = c != null ? c.GetComponentInParent<IComputerLinkRobot>() : null;
+                if (r != null && r.IsControlled) return true;
+            }
+            return false;
+        }
+
         void Awake()
         {
             if (part != null) { closedPos = part.localPosition; closedScale = part.localScale; }
@@ -55,7 +73,7 @@ namespace LLASO.OpenArea
 
         void Update()
         {
-            if (playersInside > 0 && Focused() == this && InteractPressed()) isOpen = !isOpen;
+            if (Someone() && Focused() == this && InteractPressed()) isOpen = !isOpen;
             float target = isOpen ? 1f : 0f;
             if (!Mathf.Approximately(t, target))
             {
@@ -76,8 +94,12 @@ namespace LLASO.OpenArea
         void OnTriggerEnter(Collider other)
         {
             if (!IsPlayer(other)) return;
-            playersInside++;
-            player = other.transform;
+            if (other.GetComponentInParent<IComputerLinkRobot>() != null) robots.Add(other);
+            else
+            {
+                playersInside++;
+                player = other.transform;
+            }
             if (!inRange.Contains(this)) inRange.Add(this);
             focusFrame = -1;
         }
@@ -85,11 +107,12 @@ namespace LLASO.OpenArea
         void OnTriggerExit(Collider other)
         {
             if (!IsPlayer(other)) return;
-            playersInside = Mathf.Max(0, playersInside - 1);
-            if (playersInside == 0) { inRange.Remove(this); player = null; focusFrame = -1; }
+            if (!robots.Remove(other)) playersInside = Mathf.Max(0, playersInside - 1);
+            if (playersInside == 0) player = null;
+            if (playersInside == 0 && robots.Count == 0) { inRange.Remove(this); player = null; focusFrame = -1; }
         }
 
-        void OnDisable() { playersInside = 0; player = null; inRange.Remove(this); focusFrame = -1; }
+        void OnDisable() { playersInside = 0; robots.Clear(); player = null; inRange.Remove(this); focusFrame = -1; }
 
         // Picks one door per frame: the one the camera looks at most directly, with distance as the tie-breaker.
         static OpenAreaDoor Focused()
@@ -102,7 +125,8 @@ namespace LLASO.OpenArea
             for (int i = inRange.Count - 1; i >= 0; i--)
             {
                 OpenAreaDoor d = inRange[i];
-                if (d == null || d.playersInside == 0) { inRange.RemoveAt(i); continue; }
+                if (d == null || (d.playersInside == 0 && d.robots.Count == 0)) { inRange.RemoveAt(i); continue; }
+                if (!d.Someone()) continue;
                 Vector3 target = d.FocusPoint();
                 Vector3 eye = cam != null ? cam.transform.position : (d.player != null ? d.player.position : target);
                 Vector3 to = target - eye;
@@ -144,7 +168,7 @@ namespace LLASO.OpenArea
 
         void OnGUI()
         {
-            if (playersInside == 0 || Focused() != this) return;
+            if (!Someone() || Focused() != this) return;
             int size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * promptScale));
             if (textStyle == null)
             {

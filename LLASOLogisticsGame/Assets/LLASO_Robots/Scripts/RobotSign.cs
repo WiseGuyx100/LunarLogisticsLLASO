@@ -1,0 +1,124 @@
+using TMPro;
+using UnityEngine;
+
+namespace LLASO.Robots
+{
+    // The little sign above a robot's head: its name, what it is doing, and a light for every good job it has seen.
+    // It always turns to the player.
+    public class RobotSign
+    {
+        static readonly Color Purple = new Color32(141, 58, 219, 255), Green = new Color32(10, 214, 0, 255), Black = new Color32(14, 12, 24, 255),
+            Dark = new Color32(70, 62, 96, 255), Red = new Color32(255, 92, 92, 255), White = Color.white;
+
+        const float Wide = 1.1f, High = 0.4f;
+
+        readonly Transform root;
+        readonly Transform robot;
+        readonly float height;
+        readonly TextMeshPro name_, words;
+        readonly MeshRenderer[] lights;
+        readonly Material purple, green, black, dark, red;
+        float bump;
+        string shown;
+
+        public RobotSign(Transform robot, string name, float height, int steps, Material source, TMP_FontAsset font, Transform parent)
+        {
+            this.robot = robot;
+            this.height = height;
+            purple = Of(source, Purple, 0.3f);
+            green = Of(source, Green, 0.9f);
+            black = Of(source, Black, 0f);
+            dark = Of(source, Dark, 0f);
+            red = Of(source, Red, 0.6f);
+            root = new GameObject(name + "'s Sign").transform;
+            root.SetParent(parent, false);
+            Box("Frame", new Vector3(0f, 0f, 0.012f), new Vector3(Wide + 0.04f, High + 0.04f, 0.012f), purple);
+            Box("Board", Vector3.zero, new Vector3(Wide, High, 0.016f), black);
+            Box("Stem", new Vector3(0f, -High * 0.5f - 0.08f, 0.012f), new Vector3(0.03f, 0.12f, 0.012f), purple);
+            name_ = Text(font, new Vector3(-Wide * 0.5f + 0.27f, High * 0.26f, -0.012f), new Vector2(0.46f, High * 0.36f), Green);
+            name_.text = name.ToUpper();
+            words = Text(font, new Vector3(0f, -High * 0.17f, -0.012f), new Vector2(Wide - 0.08f, High * 0.5f), White);
+            lights = new MeshRenderer[steps];
+            for (int i = 0; i < steps; i++)
+                lights[i] = Box("Light", new Vector3(Wide * 0.5f - 0.09f - (steps - 1 - i) * 0.13f, High * 0.26f, -0.006f), new Vector3(0.09f, 0.09f, 0.016f), dark);
+            Place();
+        }
+
+        static Material Of(Material source, Color color, float glow)
+        {
+            Material m = new Material(source);
+            m.mainTexture = null;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (glow > 0f && m.HasProperty("_EmissionColor"))
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(color.r * glow, color.g * glow, color.b * glow, 1f));
+            }
+            return m;
+        }
+
+        MeshRenderer Box(string name, Vector3 middle, Vector3 size, Material material)
+        {
+            GameObject g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            g.name = name;
+            Collider c = g.GetComponent<Collider>();
+            c.enabled = false;
+            Object.Destroy(c);
+            g.transform.SetParent(root, false);
+            g.transform.localPosition = middle;
+            g.transform.localScale = size;
+            MeshRenderer r = g.GetComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return r;
+        }
+
+        TextMeshPro Text(TMP_FontAsset font, Vector3 place, Vector2 size, Color color)
+        {
+            TextMeshPro t = new GameObject("Text").AddComponent<TextMeshPro>();
+            t.transform.SetParent(root, false);
+            t.transform.localPosition = place;
+            t.rectTransform.sizeDelta = size;
+            if (font != null) t.font = font;
+            t.color = color;
+            t.alignment = TextAlignmentOptions.Center;
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 0.1f;
+            t.fontSizeMax = 1.6f;
+            return t;
+        }
+
+        // "good" lights are green. Below zero, all of them are red: that one was a mistake.
+        public void Show(string text, int good)
+        {
+            string now = text + good;
+            if (now != shown)
+            {
+                if (shown != null) bump = 1f;
+                shown = now;
+                words.text = text;
+                for (int i = 0; i < lights.Length; i++) lights[i].sharedMaterial = good < 0 ? red : i < good ? green : dark;
+            }
+            bump = Mathf.Max(0f, bump - Time.deltaTime * 4f);
+            Place();
+        }
+
+        public void Hide(bool hidden) { if (root.gameObject.activeSelf == hidden) root.gameObject.SetActive(!hidden); }
+
+        void Place()
+        {
+            root.position = robot.position + Vector3.up * height;
+            root.localScale = Vector3.one * (1f + 0.12f * bump);
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 away = root.position - cam.transform.position;
+            away.y = 0f;
+            if (away.sqrMagnitude > 0.01f) root.rotation = Quaternion.LookRotation(away);
+        }
+
+        public void Remove() { foreach (Material m in new[] { purple, green, black, dark, red }) Object.Destroy(m); }
+    }
+}

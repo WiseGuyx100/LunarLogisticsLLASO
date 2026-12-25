@@ -45,6 +45,16 @@ namespace LLASO.Carts
         public Model Made { get; private set; }
         public float Load { get; private set; }                 // kg
         public int Count { get; private set; }
+        // From 0, empty, to 1: by weight or by room, whichever comes first. Things never fill a cart to the last corner.
+        public float Filled
+        {
+            get
+            {
+                float used = 0f;
+                foreach (Thing t in things) if (!t.coming) used += t.spot.size.x * t.spot.size.y * t.spot.size.z;
+                return Mathf.Clamp01(Mathf.Max(Load / Made.limit, used / (Made.room.x * Made.room.y * Made.room.z * 0.6f)));
+            }
+        }
         public bool Ready { get { return grown >= 1f; } }
         public string Name { get { return NameOf(Cargo) + " cart"; } }
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
+using LLASO.Robots;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,7 +17,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 1;
+        public const int Version = 2;
 
         public static CartStation Instance { get; private set; }
 
@@ -49,7 +50,7 @@ namespace LLASO.Carts
             public SupplyItem asked;
         }
 
-        enum Do { Nothing, Explain, Push, Take, Put }
+        enum Do { Nothing, Explain, Push, Take, Put, Robot }
 
         readonly List<Bay> bays = new List<Bay>();
         readonly List<SupplyCart> carts = new List<SupplyCart>();
@@ -131,6 +132,7 @@ namespace LLASO.Carts
             from.SortInto(BeltEnd, s => BayOf(s).exit, Drop);
             Instance = this;
             ready = true;
+            CartRobot.StartUp(this, font);
             Debug.Log("Carts: version " + Version + " is running, with " + bays.Count + " sorting carts.");
             return true;
         }
@@ -183,7 +185,7 @@ namespace LLASO.Carts
             if (b.asked == supply && Time.time < b.askAgain) return b.room;
             b.asked = supply;
             b.askAgain = Time.time + 0.25f;
-            CartFit fit = b.cart != null && b.cart != pushing ? b.cart.Room(supply) : SupplyCart.CheckEmpty(supply, b.coming);
+            CartFit fit = b.cart != null && !Held(b.cart) ? b.cart.Room(supply) : SupplyCart.CheckEmpty(supply, b.coming);
             b.room = fit == CartFit.Yes;
             if (!b.room) TellFull(b);
             return b.room;
@@ -200,7 +202,7 @@ namespace LLASO.Carts
         // Everything that is on its way has a place in the cart.
         void KeepPlaces(Bay b)
         {
-            if (b.cart == null || b.cart == pushing) return;
+            if (b.cart == null || Held(b.cart)) return;
             foreach (SupplyItem i in b.coming) if (i != null) b.cart.Keep(i);
         }
 
@@ -222,16 +224,18 @@ namespace LLASO.Carts
         {
             if (b.told) return;
             b.told = true;
-            Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? "to the racks." : "to the packing area."), 6f);
+            if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + " will get it.", 4f);
+            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? "to the racks." : "to the packing area."), 6f);
         }
 
         // A supply stands at its cart. True when it dropped in.
         bool Drop(SupplyItem supply)
         {
             Bay b = BayOf(supply.Supply);
-            if (b.cart == null || b.cart == pushing || !b.cart.Ready) return false;
+            if (b.cart == null || Held(b.cart) || !b.cart.Ready) return false;
             if (!b.cart.Put(supply, true)) { TellFull(b); return false; }
             b.coming.Remove(supply);
+            LastDrop = Time.time;
             return true;
         }
 
@@ -289,7 +293,8 @@ namespace LLASO.Carts
         {
             float distance;
             SupplyItem hit;
-            return Instance != null && Instance.Aim(view, out distance, out hit) != null ? distance : float.PositiveInfinity;
+            if (Instance != null && Instance.Aim(view, out distance, out hit) != null) return distance;
+            return CartRobot.Instance != null ? CartRobot.Instance.Distance(view, Reach) : float.PositiveInfinity;
         }
 
         SupplyCart Aim(Ray view, out float distance, out SupplyItem hit)
@@ -321,6 +326,13 @@ namespace LLASO.Carts
             float distance;
             SupplyItem hit;
             cart = Aim(view, out distance, out hit);
+            if (cart != null && cart == robotHas) { action = Do.Robot; prompt = "Take over from " + CartRobot.Name; return; }
+            if (cart == null && (inspector == null || inspector.heldItem == null) && CartRobot.Instance != null && !float.IsPositiveInfinity(CartRobot.Instance.Distance(view, Reach)))
+            {
+                prompt = CartRobot.Instance.Prompt;
+                action = CartRobot.Instance.Answers ? Do.Robot : prompt != "" ? Do.Explain : Do.Nothing;
+                return;
+            }
             if (cart == null || (LoadingStation.Instance != null && LoadingStation.Instance.Distance(view) <= distance)) { cart = null; return; }
 
             ItemInfo held = inspector != null ? inspector.heldItem : null;
@@ -370,6 +382,10 @@ namespace LLASO.Carts
             {
                 case Do.Explain:
                     SwallowE();                             // it stays in the player's hands
+                    break;
+                case Do.Robot:
+                    SwallowE();
+                    CartRobot.Instance.Use(cart != null);
                     break;
                 case Do.Push:
                     SwallowE();
@@ -466,6 +482,7 @@ namespace LLASO.Carts
             message = null;
             off = c.transform.position - Goal(c, c.transform.rotation);
             off.y = 0f;
+            if (PlayerTook != null) PlayerTook(c);
         }
 
         void LetGo()
@@ -474,9 +491,66 @@ namespace LLASO.Carts
             SupplyCart c = pushing;
             pushing = null;
             Bay b = bays.Find(x => x.cart == c);
-            if (b == null) { AIHelper.Report("Pushed the " + c.Name + " (" + CtbBag.Items(c.Count) + ")"); return; }
-            c.transform.SetPositionAndRotation(b.place.position, b.place.rotation);         // it hardly moved: back in its place
+            if (b == null) AIHelper.Report("Pushed the " + c.Name + " (" + CtbBag.Items(c.Count) + ")");
+            else BackInPlace(b);
+            if (PlayerLeft != null) PlayerLeft(c);
+        }
+
+        // It hardly moved.
+        void BackInPlace(Bay b)
+        {
+            b.cart.transform.SetPositionAndRotation(b.place.position, b.place.rotation);
             KeepPlaces(b);
+        }
+
+        // ---------------------------------------------------------------- for the robots
+
+        SupplyCart robotHas;
+
+        public event System.Action<SupplyCart> PlayerTook, PlayerLeft;
+        public float LastDrop { get; private set; }                 // when something last fell into a cart
+        public SupplyCart RobotHas { get { return robotHas; } }
+
+        bool Held(SupplyCart c) { return c == pushing || c == robotHas; }
+
+        public bool InPlace(SupplyCart c) { return bays.Exists(b => b.cart == c); }
+
+        // Alpha has something for this cart that doesn't fit any more.
+        public bool IsFull(SupplyCart c) { return bays.Exists(b => b.cart == c && b.told); }
+
+        // Is anything on its way to this cart?
+        public bool Expects(SupplyCart c) { return bays.Exists(b => b.cart == c && b.coming.Count > 0); }
+
+        // From here on the robot moves the cart. False when somebody has it already.
+        public bool RobotTakes(SupplyCart c)
+        {
+            if (c == null || Held(c) || robotHas != null || !c.Ready) return false;
+            robotHas = c;
+            c.ForgetAll();
+            return true;
+        }
+
+        public void RobotMoves(Vector3 to, Quaternion turn)
+        {
+            Transform t = robotHas.transform;
+            to.y = t.position.y;
+            t.SetPositionAndRotation(to, turn);
+            Ground(robotHas);
+            OnItsWay(robotHas);
+        }
+
+        public void RobotLeaves()
+        {
+            Bay b = bays.Find(x => x.cart == robotHas);
+            robotHas = null;
+            if (b != null) BackInPlace(b);
+        }
+
+        // Out of its place, so a new one can come.
+        void OnItsWay(SupplyCart c)
+        {
+            Bay b = bays.Find(q => q.cart == c);
+            if (b != null && Flat(c.transform.position - b.place.position) > 0.5f) b.cart = null;
         }
 
         Vector3 Feet()
@@ -516,8 +590,7 @@ namespace LLASO.Carts
             }
             Ground(c);
 
-            Bay b = bays.Find(q => q.cart == c);
-            if (b != null && Flat(t.position - b.place.position) > 0.5f) b.cart = null;      // it is on its way, a new one can come
+            OnItsWay(c);
             if (off.magnitude <= LetGoAt) return;
             LetGo();
             Tell("The cart is stuck.", 2f);
@@ -609,7 +682,7 @@ namespace LLASO.Carts
             for (int i = carts.Count - 1; i >= 0; i--)
             {
                 SupplyCart c = carts[i];
-                if (c.Count > 0 || c == pushing || c == leavingFrom || waiting != Do.Nothing || cam == null || bays.Exists(b => b.cart == c)) continue;
+                if (c.Count > 0 || Held(c) || c == leavingFrom || waiting != Do.Nothing || cam == null || bays.Exists(b => b.cart == c)) continue;
                 if (Flat(cam.transform.position - c.transform.position) < FoldAway) continue;
                 carts.RemoveAt(i);
                 folding.Add(c);
@@ -649,7 +722,7 @@ namespace LLASO.Carts
             Green = new Color(0.04f, 0.84f, 0f), Amber = new Color(1f, 0.69f, 0.08f, 0.95f), Track = new Color(0.23f, 0.2f, 0.32f);
         static GUIStyle style;
 
-        void Tell(string text, float seconds)
+        public void Tell(string text, float seconds)
         {
             message = text;
             messageUntil = Time.unscaledTime + seconds;
@@ -662,6 +735,7 @@ namespace LLASO.Carts
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             if (message != null && Time.unscaledTime < messageUntil) Line(message, false, Screen.height * 0.16f, size, h);        // high up: E has its line below
             SupplyCart shown = pushing != null ? pushing : action != Do.Nothing ? cart : null;
+            if (shown == null && action != Do.Nothing && prompt != "") Line(prompt, action != Do.Explain, y, size, h);
             if (shown == null) return;
             Line(pushing != null ? "Let go" : prompt, pushing != null || action != Do.Explain, y, size, h);
             DrawCart(shown, y + h + size * 0.45f, size);

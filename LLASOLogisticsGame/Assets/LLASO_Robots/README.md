@@ -1,0 +1,58 @@
+# LLASO_Robots: Delta learns to move the sorted carts
+
+Delta watches the player push sorted carts. After three good ones in a row it does the job alone, the way the player does it.
+
+## Install
+1. Drag `LLASO_Robots_v2.unitypackage` into Unity's Project window and click **Import**. It holds the newest version of all
+   the gameplay packs too (Orders, Manifest, Sorting, Packing, Loading, Carts) and updates them where they are.
+2. Open **GameTest** and press Play. There is no new menu. The Console says `Delta: cart lessons version 2 are running.`
+
+One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
+as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
+
+## New in version 2
+- Delta no longer stands still for minutes between two steps. Finding a route now takes less than a second.
+- The sign always says why Delta waits: "Looking for a way", "After you!", "Opening the door", "Something is in the way",
+  "Filling up the carts", "Packing is full".
+
+## Teaching
+- As soon as there is something in the carts, Delta drives over from the hangar to watch. The sign above it counts: 1 of 3.
+- **Good:** a cart that isn't empty is pushed to the packing area. Water and Gear belongs at the racks by the cargo container.
+- **Mistake:** a cart is left anywhere else and the player walks off. Delta starts counting again.
+- Water and Gear goes to a different place, so Delta asks to be shown that one once.
+
+## What it copies, and what it doesn't
+| It copies the player | It always does it safely, whatever it was shown |
+|---|---|
+| which cart goes first | stops for people, and goes around them if they stay |
+| how full a cart is when it goes | never drives through walls, carts or other robots |
+| where the cart is parked | opens the warehouse doors and waits until they are up |
+| | stops at once at the red halt button in the office |
+
+It keeps learning: when the player parks a cart somewhere new, Delta uses that place from then on.
+
+## Working together
+| Keyboard | What it does |
+|---|---|
+| E on the cart that Delta pushes | Take over from Delta. It lets go and makes room at the handle |
+| E on Delta | Take a break, or back to work |
+
+- Delta also fetches a cart that was left halfway, and drives home to charge after 2 minutes without work.
+- When a cart can't be parked, its sign says why ("Packing is full", "No room at the racks").
+
+## Numbers to play with
+At the top of `Scripts/CartRobot.cs`: good ones in a row (3), speed (2.8 m/s alone, 2.1 with an empty cart, 1.4 with a full one),
+distance that counts as the right place (6 m from a packing bench, 9 m from the container), time until it goes home (120 s).
+In `Scripts/RobotDriver.cs`: the distance to people.
+
+## For the next robots
+`RobotMap` (floor plan measured from the colliders), `RoutePlanner`, `RobotDriver`, `RobotSign` and `RobotLesson` don't know
+anything about carts. Hotel, Golf and Echo can use them. What Delta has learned is lost when Play stops. For saved games later:
+`CartRobot.Instance.Save()` gives it as text, `Load(text)` puts it back.
+
+## Checked, and not checked
+Checked outside Unity: the scripts compile against Unity 2021 libraries, together with the team's real Delta, door and halt button
+scripts. They ran in a copy of the GameTest building made from its own colliders: Delta learned from three trips, moved all seven
+packing carts and took Water and Gear to the container through both doors, without touching a wall, a cart or a robot. Halt, people
+in the way, taking over, a break and steering from the computer were tested too. All earlier tests still pass.
+Not checked: Play mode in Unity 6, and how it looks and feels there.
