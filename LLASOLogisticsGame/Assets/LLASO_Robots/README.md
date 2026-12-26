@@ -3,12 +3,22 @@
 Delta watches the player push sorted carts. After three good ones in a row it does the job alone, the way the player does it.
 
 ## Install
-1. Drag `LLASO_Robots_v2.unitypackage` into Unity's Project window and click **Import**. It holds the newest version of all
+1. Drag `LLASO_Robots_v4.unitypackage` into Unity's Project window and click **Import**. It holds the newest version of all
    the gameplay packs too (Orders, Manifest, Sorting, Packing, Loading, Carts) and updates them where they are.
-2. Open **GameTest** and press Play. There is no new menu. The Console says `Delta: cart lessons version 2 are running.`
+2. Open **GameTest** and press Play. There is no new menu. The Console says `Delta: cart lessons version 4 are running.`
 
 One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
 as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
+
+## New in version 4
+- The WATER AND GEAR frame no longer flickers: it lies on top of the hall floor, which is 1 cm higher than the warehouse's.
+- The frame moved to the free floor left of the walkway, across from the CARGO MODULE sign. It keeps away from other floor signs.
+
+## New in version 3
+- Water and Gear counts anywhere within 8 m of the sides of the cargo container. Before, the distance was measured from the
+  container's middle, so a cart near its end didn't count, and nothing said so.
+- A frame on the hall floor in front of the container shows where the Water and Gear cart goes.
+- Delta says whether a spot counted: "That counts!" or "The Water and Gear cart belongs by the cargo container."
 
 ## New in version 2
 - Delta no longer stands still for minutes between two steps. Finding a route now takes less than a second.
@@ -17,7 +27,7 @@ as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steere
 
 ## Teaching
 - As soon as there is something in the carts, Delta drives over from the hangar to watch. The sign above it counts: 1 of 3.
-- **Good:** a cart that isn't empty is pushed to the packing area. Water and Gear belongs at the racks by the cargo container.
+- **Good:** a cart that isn't empty is pushed to the packing area. Water and Gear belongs by the cargo container.
 - **Mistake:** a cart is left anywhere else and the player walks off. Delta starts counting again.
 - Water and Gear goes to a different place, so Delta asks to be shown that one once.
 
@@ -38,11 +48,11 @@ It keeps learning: when the player parks a cart somewhere new, Delta uses that p
 | E on Delta | Take a break, or back to work |
 
 - Delta also fetches a cart that was left halfway, and drives home to charge after 2 minutes without work.
-- When a cart can't be parked, its sign says why ("Packing is full", "No room at the racks").
+- When a cart can't be parked, its sign says why ("Packing is full", "No room at the container").
 
 ## Numbers to play with
 At the top of `Scripts/CartRobot.cs`: good ones in a row (3), speed (2.8 m/s alone, 2.1 with an empty cart, 1.4 with a full one),
-distance that counts as the right place (6 m from a packing bench, 9 m from the container), time until it goes home (120 s).
+distance that counts as the right place (6 m from a packing bench, 8 m from the sides of the container), time until it goes home (120 s).
 In `Scripts/RobotDriver.cs`: the distance to people.
 
 ## For the next robots

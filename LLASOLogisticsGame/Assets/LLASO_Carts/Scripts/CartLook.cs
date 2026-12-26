@@ -111,6 +111,20 @@ namespace LLASO.Carts
             Box(cart, "Handle", new Vector3(0f, SupplyCart.HandleHeight, size.z * 0.5f + SupplyCart.HandleOut - 0.02f), new Vector3(size.x, 0.034f, 0.034f), Of(Green, 0.6f));
         }
 
+        // Where a full cart goes: the same frame, without the slide. +Z is the side of the handle. It is as thick as the hall's
+        // own floor signs and starts below the floor, so the two never fight over the same height.
+        public void Goal(Transform place, SupplyCart.Model made, CargoKind kind)
+        {
+            const float top = 0.032f, thick = 0.05f, middle = top - thick * 0.5f;
+            float x = made.Outside.x * 0.5f + 0.1f, near = -made.Outside.z * 0.5f - 0.1f, far = made.Outside.z * 0.5f + SupplyCart.HandleOut + 0.42f;
+            Material color = Of(kind.color, 0.3f);
+            for (int k = -1; k <= 1; k += 2) Box(place, "Line", new Vector3(k * x, middle, (near + far) * 0.5f), new Vector3(0.05f, thick, far - near - 0.05f), color);
+            Box(place, "Line", new Vector3(0f, middle, near), new Vector3(2f * x + 0.05f, thick, 0.05f), color);
+            Box(place, "Line", new Vector3(0f, middle, far), new Vector3(2f * x + 0.05f, thick, 0.05f), color);
+            Box(place, "Plate", new Vector3(0f, middle, far - 0.18f), new Vector3(2f * x - 0.06f, thick, 0.24f), color);
+            Text(place, Words(kind), new Vector3(0f, top + 0.006f, far - 0.18f), Quaternion.LookRotation(Vector3.down, Vector3.back), new Vector2(2f * x - 0.14f, 0.2f), kind.Ink);
+        }
+
         // The place of a cart: a frame on the floor with its name, and a slide from the belt. +Z points away from the belt.
         public void Bay(Transform bay, SupplyCart.Model made, CargoKind kind, float beltEdge, float beltHeight)
         {

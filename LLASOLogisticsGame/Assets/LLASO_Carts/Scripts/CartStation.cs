@@ -225,7 +225,7 @@ namespace LLASO.Carts
             if (b.told) return;
             b.told = true;
             if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + " will get it.", 4f);
-            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? "to the racks." : "to the packing area."), 6f);
+            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? "to the cargo container." : "to the packing area."), 6f);
         }
 
         // A supply stands at its cart. True when it dropped in.
@@ -504,6 +504,16 @@ namespace LLASO.Carts
         }
 
         // ---------------------------------------------------------------- for the robots
+
+        // The frame on the floor by the cargo container, with the name of the cart that goes there.
+        public Transform MarkGoal(CargoKind kind, Vector3 at, Quaternion turn)
+        {
+            Transform place = new GameObject(SupplyCart.NameOf(kind) + " Goal").transform;
+            place.SetParent(transform, false);
+            place.SetPositionAndRotation(at, turn);
+            look.Goal(place, SupplyCart.ModelOf(kind), kind);
+            return place;
+        }
 
         SupplyCart robotHas;
 

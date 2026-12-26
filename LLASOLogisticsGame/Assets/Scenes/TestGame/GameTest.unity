@@ -2353,6 +2353,9 @@ MonoBehaviour:
   correctUser: admin
   correctPassword: 123
   maxInputLength: 20
+  loginOnlyOnce: 1
+  rememberAfterClosing: 1
+  stickyNote: 1
   interactDistance: 3
   typeSpeed: 0.02
   moveTime: 1.2
@@ -82406,6 +82409,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7635826562936255635, guid: 48ef56f284a0cbd4f8fee615a7f9b5e8, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: -8664550990603851918, guid: 9e5cbff39d9e1584c96f61c70fc8829f, type: 3}
     - target: {fileID: 919132149155446097, guid: 48ef56f284a0cbd4f8fee615a7f9b5e8, type: 3}
       propertyPath: m_Name
       value: ContainerBarrier
@@ -206055,6 +206062,9 @@ MonoBehaviour:
   correctUser: admin
   correctPassword: 123
   maxInputLength: 20
+  loginOnlyOnce: 1
+  rememberAfterClosing: 1
+  stickyNote: 1
   interactDistance: 3
   typeSpeed: 0.02
   moveTime: 1.2

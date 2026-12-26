@@ -27,6 +27,12 @@ public class ComputerScreen : MonoBehaviour
     public string correctUser = "admin";
     public string correctPassword = "pixlepackers";
     public int maxInputLength = 20;
+    [Tooltip("After the first correct login, the computer opens straight on the desktop.")]
+    public bool loginOnlyOnce = true;
+    [Tooltip("On: also remembered after you stop Play or close the game. Off: every new game asks once.")]
+    public bool rememberAfterClosing = true;
+    [Tooltip("Puts a sticky note with the login on the desk monitor (the object called Monitor).")]
+    public bool stickyNote = true;
 
     [Header("Settings")]
     public float interactDistance = 3f;
@@ -56,8 +62,48 @@ public class ComputerScreen : MonoBehaviour
         ""
     };
 
+    // ---- Remembering the login. All computers share it. ----
+    const string LoginKey = "LLASO.ComputerLogin";
+    static string loggedInAs = "";      // for this game only
+
+    // Changes with the user name and the password, so a new login has to be typed once again.
+    string LoginMark { get { return correctUser + "#" + Animator.StringToHash(correctPassword); } }
+
+    bool AlreadyLoggedIn
+    {
+        get
+        {
+            if (!loginOnlyOnce) return false;
+            return loggedInAs == LoginMark || (rememberAfterClosing && PlayerPrefs.GetString(LoginKey, "") == LoginMark);
+        }
+    }
+
+    void RememberLogin()
+    {
+        loggedInAs = LoginMark;
+        if (!loginOnlyOnce || !rememberAfterClosing) return;
+        PlayerPrefs.SetString(LoginKey, LoginMark);
+        PlayerPrefs.Save();
+    }
+
+    // This project keeps static values between two Plays, so a new game has to clear this one itself.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void NewGame() { loggedInAs = ""; }
+
+#if UNITY_EDITOR
+    [UnityEditor.MenuItem("LLASO/Forget Computer Login")]
+#endif
+    public static void ForgetLogin()
+    {
+        loggedInAs = "";
+        PlayerPrefs.DeleteKey(LoginKey);
+        PlayerPrefs.Save();
+        Debug.Log("[LLASO] The computer asks for the login again.");
+    }
+
     void Start()
     {
+        if (stickyNote && gameObject.name.StartsWith("Monitor")) LoginNote.Attach(transform, correctUser, correctPassword);
         computerCanvasGroup.alpha = 0f;
         computerUI.SetActive(false);
     }
@@ -110,26 +156,29 @@ public class ComputerScreen : MonoBehaviour
 
         yield return MoveCamera(cam, cameraSpot.position, cameraSpot.rotation);
 
-        bootScreen.SetActive(true);
+        bool skipLogin = AlreadyLoggedIn;
+        bootScreen.SetActive(!skipLogin);
         bootGroup.alpha = 1f;
         desktop.SetActive(false);
-        desktopGroup.alpha = 0f;
+        desktopGroup.alpha = skipLogin ? 1f : 0f;
         terminalText.text = "";
 
         computerCanvasGroup.alpha = 0f;
         computerUI.SetActive(true);
+        if (skipLogin) desktop.SetActive(true);
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
         yield return FadeGroup(computerCanvasGroup, 0f, 1f, fadeTime);
 
         isBusy = false;
-        bootRoutine = StartCoroutine(BootSequence());
+        if (!skipLogin) bootRoutine = StartCoroutine(BootSequence());
     }
 
     IEnumerator TurnOffRoutine()
     {
         isBusy = true;
         if (bootRoutine != null) StopCoroutine(bootRoutine);
+        bootRoutine = null;
 
         yield return FadeGroup(computerCanvasGroup, 1f, 0f, fadeTime);
         computerUI.SetActive(false);
@@ -257,6 +306,8 @@ public class ComputerScreen : MonoBehaviour
             yield return TypeLine("ACCESS DENIED");
             yield return new WaitForSeconds(1.2f);
         }
+
+        RememberLogin();
 
         // 3. Access granted
         yield return TypeLine("");

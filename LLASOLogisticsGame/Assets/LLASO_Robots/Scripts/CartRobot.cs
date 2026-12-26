@@ -16,13 +16,13 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public class CartRobot : MonoBehaviour
     {
-        public const int Version = 2;
+        public const int Version = 4;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
         // ---- the numbers to play with ----
         const int GoodOnesInARow = 3;
-        const float PackingReach = 6f, RacksReach = 9f;       // metres from a bench, or from the container: that is the right place
+        const float PackingReach = 6f, RacksReach = 8f;       // metres from a bench, or from the sides of the container: that is the right place
         const float SpeedAlone = 2.8f, SpeedEmpty = 2.1f, SpeedFull = 1.4f;
         const float LeftOvers = 15f;                            // seconds without anything new in the carts: then a half empty one goes too
         const float GoHomeAfter = 120f;                         // seconds without work
@@ -34,7 +34,8 @@ namespace LLASO.Robots
         CharacterController body;
         RobotDriver driver;
         RobotSign sign;
-        Transform warehouse, container;
+        Transform warehouse;
+        GridContainer container;
         readonly List<Vector3> benches = new List<Vector3>();
         float front = 0.83f, wide = 1.572f, length = 1.626f, high = 0.58f;
         Pose2 home, watch;
@@ -47,7 +48,7 @@ namespace LLASO.Robots
         bool pushes, giveUp, onBreak, steered;
         float side;                                             // how far the cart is off its middle
         string doing = "";
-        float idle, oopsUntil;
+        float idle, oopsUntil, gladUntil;
         readonly Dictionary<SupplyCart, float> later = new Dictionary<SupplyCart, float>();     // not before this time
 
         public RobotLesson Lesson { get { return lesson; } }
@@ -93,14 +94,14 @@ namespace LLASO.Robots
             }
             warehouse = w.transform;
             GridContainer grid = FindFirstObjectByType<GridContainer>();
-            if (grid != null) container = grid.transform;
+            container = grid;
             MeasureRobot();
             home = Pose2.Of(bot.transform);
 
             Bounds around = new Bounds(bot.transform.position, Vector3.zero);
             foreach (Vector3 b in benches) around.Encapsulate(b);
             foreach (SupplyCart c in station.Carts) around.Encapsulate(c.transform.position);
-            if (container != null) around.Encapsulate(container.position);
+            if (container != null) around.Encapsulate(container.transform.position);
             around.Expand(new Vector3(20f, 0f, 20f));
             var map = new RobotMap(around, warehouse.position.y);
             driver = new RobotDriver(bot.transform, body, map, new Shape(Margin, Itself())) { others = CartBlocks, ignore = Mine };
@@ -216,13 +217,22 @@ namespace LLASO.Robots
             else seen.leftAt = Time.time;
         }
 
-        // Is this where such a cart belongs? Gear goes to the racks at the container, everything else to the packing benches.
+        // Is this where such a cart belongs? Water and Gear goes to the container, everything else to the packing benches.
         bool RightPlace(SupplyCart c, Vector3 at)
         {
-            if (IsGear(c)) return container == null || Flat(at - container.position) < RacksReach;
+            if (IsGear(c)) return container == null || FromContainer(at) < RacksReach;
             foreach (Vector3 b in benches) if (Flat(at - b) < PackingReach) return true;
             return false;
         }
+
+        // Metres to its nearest side. It is long, so its middle says little about how close something stands.
+        float FromContainer(Vector3 at)
+        {
+            Vector3 p = container.transform.InverseTransformPoint(at), half = container.containerSize * 0.5f;
+            return new Vector2(Mathf.Max(0f, Mathf.Abs(p.x) - half.x), Mathf.Max(0f, Mathf.Abs(p.z) - half.z)).magnitude;
+        }
+
+        static string Where(SupplyCart c) { return IsGear(c) ? "by the cargo container" : "in the packing area"; }
 
         static float Flat(Vector3 v) { return new Vector2(v.x, v.z).magnitude; }
 
@@ -239,15 +249,22 @@ namespace LLASO.Robots
             string kind = KindOf(c);
             if (!good)
             {
-                if (!w.fromPlace || lesson.known) return;
-                lesson.Mistake();
+                if (lesson.known && Seen(c) != null) return;            // it gets the cart itself, later on
+                if (!lesson.known && !w.fromPlace) return;
+                if (!lesson.known) lesson.Mistake();
                 oopsUntil = Time.time + 5f;
-                station.Tell(Name + " is confused. That cart belongs " + (IsGear(c) ? "at the racks." : "in the packing area.") + " It starts counting again.", 6f);
+                station.Tell(Name + " is confused. The " + c.Name + " belongs " + Where(c) + "." + (lesson.known ? "" : " It starts counting again."), 7f);
                 return;
             }
             Pose2 p = Pose2.Of(c.transform);
+            bool firstTime = Seen(c) == null;
             if (w.fromPlace) habits.Took(kind, w.filled, w.others);
             if (w.fromPlace || p.Distance(w.from) > 1f) habits.Parked(kind, p.x, p.z, p.turn);
+            if (firstTime && Seen(c) != null && (lesson.known || IsGear(c)))
+            {
+                gladUntil = Time.time + 5f;
+                station.Tell("That counts! " + Name + " knows now where the " + c.Name + " goes.", 6f);
+            }
             if (!w.fromPlace || lesson.known) return;
             if (lesson.Good())
             {
@@ -283,6 +300,7 @@ namespace LLASO.Robots
         {
             if (RobotDriver.Halted) return "HALTED";
             if (Time.time < oopsUntil) return "Not there...";
+            if (Time.time < gladUntil) return "Got it!";
             if (!lesson.known) return doing == "" || station.Pushed != null ? "Watching: " + lesson.inARow + " of " + lesson.need : doing;
             if (driver.WaitsForPerson) return "After you!";
             if (driver.WaitsForDoor) return "Opening the door";
@@ -306,13 +324,14 @@ namespace LLASO.Robots
             return b.IntersectRay(local, out d) && d <= reach + 0.6f ? Mathf.Max(0f, d) : float.PositiveInfinity;
         }
 
-        public bool Answers { get { return lesson.known; } }
+        public bool Answers { get { return lesson.known && (unknown == null || onBreak); } }
 
         public string Prompt
         {
             get
             {
                 if (!lesson.known) return Name + " is watching. Push a sorted cart to where it belongs.";
+                if (unknown != null && !onBreak) return "Show " + Name + " once: push the " + unknown + " cart to " + (unknown == SupplyCart.NameOf(SupplyCart.Gear) ? "the cargo container." : "the packing area.");
                 return onBreak ? "Back to work, " + Name : "Take a break, " + Name;
             }
         }
@@ -341,6 +360,7 @@ namespace LLASO.Robots
             yield return driver.Map.Measure();
             yield return driver.Look();
             FindWatchPlace();
+            MarkGearPlace();
             while (true)
             {
                 giveUp = false;
@@ -374,6 +394,50 @@ namespace LLASO.Robots
                 return;
             }
             Debug.LogWarning("Delta: there is no free place to watch from, so it stays where it is.");
+        }
+
+        // A frame on the hall's floor in front of the container, where the cart stands free and Delta can get behind it.
+        void MarkGearPlace()
+        {
+            if (container == null) return;
+            Vector3 size = SupplyCart.ModelOf(SupplyCart.Gear).Outside;
+            var cart = new Shape(0.2f, new Block(new Pose2(0f, SupplyCart.HandleOut * 0.5f, 0f), size.x, size.z + SupplyCart.HandleOut));
+            float half = container.containerSize.x * 0.5f;                              // its +X goes out of the door
+            List<Bounds> signs = FloorSigns();
+            // left of the walkway to its door first, across from the CARGO MODULE sign
+            foreach (Vector2 p in new[] { new Vector2(6.2f, 2.35f), new Vector2(6.2f, 2.8f), new Vector2(6.8f, 2.35f), new Vector2(7.4f, 2.35f), new Vector2(6.2f, -2.35f), new Vector2(7.4f, -2.35f), new Vector2(8.4f, 2.35f), new Vector2(8.4f, -2.35f) })
+            {
+                Vector3 at = container.transform.TransformPoint(new Vector3(half + p.x, 0f, p.y));
+                Pose2 place = Pose2.Of(at, container.transform.right), hold = place;
+                hold.turn += 180f;
+                hold = hold.Moved(0f, -(front + Touching + size.z * 0.5f));
+                if (!cart.Fits(driver.Map, place) || !driver.Alone.Fits(driver.Map, hold)) continue;
+                if (signs.Exists(b => b.SqrDistance(new Vector3(at.x, b.center.y, at.z)) < 1.44f)) continue;
+                station.MarkGoal(SupplyCart.Gear, place.At(FloorAt(at)), place.Rotation);
+                return;
+            }
+        }
+
+        // The hall's floor isn't exactly as high as the warehouse's.
+        float FloorAt(Vector3 at)
+        {
+            RaycastHit hit;
+            float floor = driver.Map.floor;
+            at.y = floor + 0.5f;
+            if (Physics.Raycast(new Ray(at, Vector3.down), out hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && Mathf.Abs(hit.point.y - floor) < 0.1f) return hit.point.y;
+            return floor;
+        }
+
+        // Signs that lie on the floor have no collider, so the floor plan doesn't know them.
+        List<Bounds> FloorSigns()
+        {
+            var all = new List<Bounds>();
+            foreach (MeshRenderer r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                Bounds b = r.bounds;
+                if (r.enabled && b.max.y > driver.Map.floor - 0.05f && b.max.y < driver.Map.floor + 0.2f && Mathf.Max(b.size.x, b.size.z) < 5f) all.Add(b);
+            }
+            return all;
         }
 
         static float Toward(Pose2 p, Vector3 to) { return Mathf.Atan2(to.x - p.x, to.z - p.z) * Mathf.Rad2Deg; }
@@ -420,12 +484,13 @@ namespace LLASO.Robots
                 if (driver.Result == Trip.NoWay) restAgain = Time.time + 20f;
                 yield break;
             }
-            doing = Time.time < noWayUntil ? noWay : unknown != null ? "Show me: " + unknown : driver.At.Distance(home) < 0.6f ? "Charging" : somethingLeft ? "Filling up the carts" : "Waiting for carts";
+            doing = Time.time < noWayUntil ? noWay : unknown != null ? "Where does this go? " + unknown : driver.At.Distance(home) < 0.6f ? "Charging" : somethingLeft ? "Filling up the carts" : "Waiting for carts";
             yield return Pause(0.5f);
         }
 
         float restAgain, noWayUntil;
         readonly float[] fullUntil = new float[2];      // no place for another cart: in the packing area, at the racks
+        bool asked;                             // the player has read what it wants to be shown
         bool somethingLeft;                     // carts that it will take when they are fuller
         string unknown, noWay;                  // what the player should know while it waits
 
@@ -467,7 +532,13 @@ namespace LLASO.Robots
                     if (RightPlace(c, c.transform.position) || PlayerAway(c.transform.position) < 5f) continue;
                     score += 1f;                                                    // somebody left it on the way
                 }
-                if (Seen(c) == null) { unknown = KindOf(c); continue; }
+                if (Seen(c) == null)
+                {
+                    unknown = KindOf(c);
+                    if (!asked) station.Tell(Name + " doesn't know yet where the " + c.Name + " goes. It belongs " + Where(c) + ".", 8f);
+                    asked = true;
+                    continue;
+                }
                 if (best != null && score <= most) continue;
                 best = c;
                 most = score;
@@ -488,7 +559,7 @@ namespace LLASO.Robots
             float wait = SupplyCart.HandleOut + 0.3f, outAgain = inPlace ? c.Made.Outside.z + 0.32f : 0f;
             Pose2 before = cart;
             List<Pose2> goals = Places(c);
-            if (goals.Count == 0) { later[c] = fullUntil[IsGear(c) ? 1 : 0] = Time.time + 6f; NoWay(IsGear(c) ? "No room at the racks" : "Packing is full"); yield break; }
+            if (goals.Count == 0) { later[c] = fullUntil[IsGear(c) ? 1 : 0] = Time.time + 6f; NoWay(IsGear(c) ? "No room at the container" : "Packing is full"); yield break; }
             doing = "Getting " + KindOf(c);
             var offs = new List<float> { 0f, 0.2f, -0.2f, 0.4f, -0.4f, 0.55f, -0.55f, 0.7f, -0.7f };
             Pose2 middle = Behind(cart, c, 0f), me = driver.At;
@@ -531,7 +602,7 @@ namespace LLASO.Robots
             noWayUntil = 0f;
             pushes = true;
             driver.speed = Mathf.Lerp(SpeedEmpty, SpeedFull, c.Filled);
-            doing = (IsGear(c) ? "Gear to the racks" : KindOf(c) + " to packing");
+            doing = (IsGear(c) ? "Gear to the container" : KindOf(c) + " to packing");
             Pose2 holding = Behind(cart, c, side);
             if (outAgain > 0f) yield return driver.Straight(-outAgain, 0.8f);
             if (Lost(c)) { yield return HandOver(c); yield break; }
@@ -556,7 +627,7 @@ namespace LLASO.Robots
             pushes = false;
             station.RobotLeaves();
             driver.shape = driver.Alone;
-            AIHelper.Report(Name + " brought the " + c.Name + " (" + Packing.CtbBag.Items(c.Count) + ") " + (IsGear(c) ? "to the racks" : "to the packing area"));
+            AIHelper.Report(Name + " brought the " + c.Name + " (" + Packing.CtbBag.Items(c.Count) + ") " + (IsGear(c) ? "to the cargo container" : "to the packing area"));
             doing = "There you go!";
             yield return BackOff(0.7f);
         }
