@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LLASO.Orders;
 using LLASO.Packing;
+using LLASO.Saving;
 using UnityEngine;
 
 namespace LLASO.Carts
@@ -157,10 +158,18 @@ namespace LLASO.Carts
         {
             if (!Keep(item)) return false;
             Thing thing = things.Find(t => t.item == item);
+            thing.fall = falls ? 1f : 0f;
+            Hold(thing);
+            Weigh();
+            return true;
+        }
+
+        // From now on it is part of the cart.
+        void Hold(Thing thing)
+        {
+            SupplyItem item = thing.item;
             thing.coming = false;
             thing.before = item.transform.parent;
-            thing.fall = falls ? 1f : 0f;
-
             SupplyItem.StopGlow(item.GetComponent<ItemInfo>());
             Rigidbody body = item.Body;
             if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
@@ -170,8 +179,38 @@ namespace LLASO.Carts
             item.transform.SetParent(transform, true);
             thing.from = item.transform.localPosition;
             thing.fromTurn = item.transform.localRotation;
+        }
+
+        // For saved games.
+        public CartState Write(System.Func<SupplyItem, int> number)
+        {
+            CartState state = new CartState { cargo = Cargo.group, at = transform.position, turn = transform.rotation };
+            foreach (Thing t in things)
+            {
+                int i = t.item != null ? number(t.item) : -1;
+                if (i >= 0) state.things.Add(new PlaceState { item = i, min = t.spot.min, size = t.spot.size, turn = t.spot.turn, coming = t.coming });
+            }
+            return state;
+        }
+
+        // A new cart, with everything in it where it was.
+        public void Read(CartState state, List<SupplyItem> items)
+        {
+            grown = 1f;
+            transform.localScale = Vector3.one;
+            foreach (PlaceState p in state.things)
+            {
+                SupplyItem item = GameSave.At(items, p.item);
+                if (item == null) continue;
+                Thing t = new Thing { item = item, spot = GameSave.Spot(p), coming = true };
+                things.Add(t);
+                if (p.coming) continue;
+                Hold(t);
+                Quaternion turn = BagSpace.Turns[t.spot.turn];
+                item.transform.localPosition = MiddleOf(t) - turn * new Vector3(0f, item.size.y * 0.5f, 0f);
+                item.transform.localRotation = turn;
+            }
             Weigh();
-            return true;
         }
 
         // Lets a supply go, in the place where it lies. The caller (the player's hands) has to take it.

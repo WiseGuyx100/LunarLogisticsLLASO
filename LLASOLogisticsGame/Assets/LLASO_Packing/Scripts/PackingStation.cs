@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Manifest;
 using LLASO.Orders;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,9 +20,9 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 5;
+        public const int Version = 6;
 
-        [Header("PACKING VERSION 5 (December 24, 2026). Filled in by LLASO > Build Packing Station.")]
+        [Header("PACKING VERSION 6 (December 26, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
         [Tooltip("The closed CTB models, from 1U to 6U.")]
         public GameObject[] closedModels = new GameObject[5];
@@ -456,6 +457,68 @@ namespace LLASO.Packing
             int n = 0;
             foreach (CtbBag b in bags) if (b != null) n += b.Count;
             if (board != null) board.text = n.ToString();
+        }
+
+        // ---------------------------------------------------------------- saved games (LLASO_Save)
+
+        public bool Ready { get { return ready; } }
+
+        // Returns the bags in the order in which they were written, for the racks.
+        public List<CtbBag> Write(Mission m, System.Func<SupplyItem, int> number)
+        {
+            var written = new List<CtbBag>();
+            foreach (CtbBag b in bags)
+            {
+                if (b == null) continue;
+                CtbState state = b.Write(number);
+                state.bench = benches.FindIndex(x => x.bag == b);
+                m.ctbs.Add(state);
+                written.Add(b);
+            }
+            return written;
+        }
+
+        public void Clear()
+        {
+            waiting = action = Do.Nothing;
+            bag = null;
+            bench = null;
+            item = null;
+            foreach (Bench b in benches) b.bag = null;
+            foreach (CtbBag b in bags)
+            {
+                if (b == null) continue;
+                b.gameObject.SetActive(false);
+                Destroy(b.gameObject);
+            }
+            bags.Clear();
+            CountPacked();
+        }
+
+        // After Clear. The list has the same order as the one in the save file, with null for a bag that can't be made any more.
+        public List<CtbBag> Read(Mission m, List<SupplyItem> items)
+        {
+            var all = new List<CtbBag>();
+            foreach (CtbState state in m.ctbs)
+            {
+                all.Add(null);
+                bool known = state.kind >= 0 && state.kind < CtbKinds.All.Length;
+                bool open = state.open && state.bench >= 0 && state.bench < benches.Count && benches[state.bench].bag == null;
+                if (!known || (!open && !state.things.Exists(p => GameSave.At(items, p.item) != null))) continue;       // nobody can close an empty one
+                CtbBag b = CtbBag.Create(CtbKinds.All[state.kind], CargoKind.Of(state.cargo), state.day, look, transform);
+                if (open)
+                {
+                    Bench on = benches[state.bench];
+                    b.transform.SetPositionAndRotation(StandOn(on, b.Kind), on.place.rotation);
+                    on.bag = b;
+                }
+                else b.transform.SetPositionAndRotation(state.at, state.turn);
+                b.Read(state, items, open);
+                bags.Add(b);
+                all[all.Count - 1] = b;
+            }
+            CountPacked();
+            return all;
         }
 
         // ---------------------------------------------------------------- the CTB screen

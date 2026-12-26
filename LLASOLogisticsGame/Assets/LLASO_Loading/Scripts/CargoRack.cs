@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LLASO.Orders;
 using LLASO.Packing;
+using LLASO.Saving;
 using UnityEngine;
 
 namespace LLASO.Loading
@@ -130,14 +131,56 @@ namespace LLASO.Loading
             things.Add(thing);
             for (int i = 0; i < there.Count; i++) there[i].box = places[i];
 
+            Hold(body);
+            Changed();
+            return true;
+        }
+
+        // From now on it is part of the rack.
+        void Hold(Rigidbody body)
+        {
             SupplyItem.StopGlow(body.GetComponent<ItemInfo>());
             if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
             body.interpolation = RigidbodyInterpolation.None;           // it moves with the rack
             foreach (Collider c in body.GetComponents<Collider>()) c.enabled = false;
             body.transform.SetParent(transform, true);
+        }
+
+        // For saved games.
+        public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
+        {
+            RackState state = new RackState { spot = Spot, at = At, tall = Tall };
+            foreach (Thing t in things)
+            {
+                if (t.body == null) continue;
+                PlaceState p = new PlaceState { shelf = t.shelf, min = t.box.min, size = t.box.size, turn = t.box.turn };
+                if (t.ctb != null) p.ctb = ctbs.IndexOf(t.ctb); else p.item = number(t.supply);
+                if (p.ctb >= 0 || p.item >= 0) state.things.Add(p);
+            }
+            return state;
+        }
+
+        // A new rack, with everything on it where it was.
+        public void Read(RackState state, List<SupplyItem> items, List<CtbBag> ctbs)
+        {
+            Tall = state.tall;
+            foreach (PlaceState p in state.things)
+            {
+                CtbBag ctb = GameSave.At(ctbs, p.ctb);
+                SupplyItem supply = GameSave.At(items, p.item);
+                Rigidbody body = ctb != null ? ctb.Body : supply != null ? supply.Body : null;
+                if (body == null) continue;
+                Boxed box = Measure(body);
+                box.min = p.min;
+                box.turn = GameSave.Spot(p).turn;
+                Thing t = new Thing { body = body, ctb = ctb, supply = supply, before = body.transform.parent, shelf = Mathf.Clamp(p.shelf, 0, Shelves - 1), box = box };
+                things.Add(t);
+                Hold(body);
+                Settle(t, 1f);
+            }
+            if (things.Count == 0) Tall = false;
             Changed();
-            return true;
         }
 
         // Lets a box go, in the place where it stands. The caller (the player's hands) has to take it.
@@ -195,16 +238,17 @@ namespace LLASO.Loading
         void Update()
         {
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
-            foreach (Thing t in things)
-            {
-                if (t.body == null) continue;
-                Quaternion turn = BagSpace.Turns[t.box.turn];
-                Vector3 place = Corner(t.shelf) + t.box.Middle;
-                if (t.supply != null) place -= turn * new Vector3(0f, t.supply.size.y * 0.5f, 0f);       // its pivot is on its floor
-                Transform b = t.body.transform;
-                b.localPosition = Vector3.Lerp(b.localPosition, place, k);
-                b.localRotation = Quaternion.Slerp(b.localRotation, turn, k);
-            }
+            foreach (Thing t in things) if (t.body != null) Settle(t, k);
+        }
+
+        void Settle(Thing t, float k)
+        {
+            Quaternion turn = BagSpace.Turns[t.box.turn];
+            Vector3 place = Corner(t.shelf) + t.box.Middle;
+            if (t.supply != null) place -= turn * new Vector3(0f, t.supply.size.y * 0.5f, 0f);       // its pivot is on its floor
+            Transform b = t.body.transform;
+            b.localPosition = Vector3.Lerp(b.localPosition, place, k);
+            b.localRotation = Quaternion.Slerp(b.localRotation, turn, k);
         }
 
         // ---------------------------------------------------------------- where the player looks

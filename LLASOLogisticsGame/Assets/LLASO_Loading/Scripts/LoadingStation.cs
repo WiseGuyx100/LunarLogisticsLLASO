@@ -4,6 +4,7 @@ using LLASO.Manifest;
 using LLASO.OpenArea;
 using LLASO.Orders;
 using LLASO.Packing;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -21,9 +22,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 2;
+        public const int Version = 3;
 
-        [Header("LOADING VERSION 2 (December 24, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 3 (December 26, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -538,6 +539,67 @@ namespace LLASO.Loading
             Vector3 p = r.transform.InverseTransformPoint(eye);
             float x = Mathf.Max(0f, Mathf.Abs(p.x) - CargoRack.Width * 0.5f), z = Mathf.Max(0f, Mathf.Abs(p.z) - CargoRack.Depth * 0.5f);
             return Mathf.Sqrt(x * x + z * z);
+        }
+
+        // ---------------------------------------------------------------- saved games (LLASO_Save)
+
+        public bool Ready { get { return ready; } }
+        public int Loaded { get { return counts != null ? counts.Loaded : 0; } }
+        public int Needed { get { return counts != null ? counts.Needed : 0; } }
+
+        public void Write(Mission m, System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
+        {
+            var order = new List<CargoRack>();                      // the ones in the container first, from the far end to the door
+            foreach (Lane l in lanes) order.AddRange(l.racks);
+            foreach (CargoRack r in racks) if (!order.Contains(r)) order.Add(r);
+            foreach (CargoRack r in order)
+            {
+                RackState state = r.Write(number, ctbs);
+                state.lane = System.Array.IndexOf(lanes, r.Lane);
+                m.racks.Add(state);
+            }
+        }
+
+        public void Clear()
+        {
+            waiting = action = Do.Nothing;
+            rack = rolling = leavingFrom = null;
+            body = leaving = null;
+            atDoor = canPull = false;
+            message = null;
+            ghost.Hide();
+            foreach (Lane l in lanes) l.racks.Clear();
+            foreach (CargoRack r in racks)
+            {
+                r.gameObject.SetActive(false);
+                Destroy(r.gameObject);
+            }
+            racks.Clear();
+        }
+
+        // After Clear. Empty racks come by themselves.
+        public void Read(Mission m, List<SupplyItem> items, List<CtbBag> ctbs)
+        {
+            foreach (RackState state in m.racks)
+            {
+                Lane lane = state.lane >= 0 && state.lane < lanes.Length ? lanes[state.lane] : null;
+                bool parked = state.spot < 0;
+                if (parked ? lane == null || lane.Full : state.spot > 1 || AtSpot(state.spot) != null) { lane = null; parked = false; }
+                int spot = parked ? -1 : state.spot >= 0 && state.spot < 2 && AtSpot(state.spot) == null ? state.spot : FreeSpot();
+                if (!parked && (spot < 0 || AtSpot(spot) != null)) continue;
+                CargoRack r = NewRack(spot);
+                r.Lane = lane;
+                r.At = parked ? Rails.Length(lane, lane.racks.Count) : lane != null || state.at <= Rails.ToCommit ? Mathf.Max(0f, state.at) : 0f;
+                if (parked) lane.racks.Add(r);
+                Stand(r);
+                Physics.SyncTransforms();
+                r.Read(state, items, ctbs);
+                r.Strap(r.At > 0f);
+            }
+            Refill();
+            done = true;                                            // or it would cheer again
+            Count();
+            message = null;
         }
 
         // ---------------------------------------------------------------- counting

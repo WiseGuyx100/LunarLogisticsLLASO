@@ -3,6 +3,7 @@ using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.Robots;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,7 +18,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 2;
+        public const int Version = 3;
 
         public static CartStation Instance { get; private set; }
 
@@ -466,6 +467,66 @@ namespace LLASO.Carts
             }
             leavingFrom = null;
             leaving = null;
+        }
+
+        // ---------------------------------------------------------------- saved games (LLASO_Save)
+
+        public bool Ready { get { return ready; } }
+
+        public void Write(Mission m, System.Func<SupplyItem, int> number)
+        {
+            foreach (SupplyCart c in carts)
+            {
+                CartState state = c.Write(number);
+                state.inPlace = InPlace(c);
+                if (state.inPlace || c.Count > 0) m.carts.Add(state);
+            }
+        }
+
+        // Takes all carts away. New ones roll up by themselves, unless Read puts others there in the same frame.
+        public void Clear()
+        {
+            pushing = robotHas = null;
+            leaving = null;
+            leavingFrom = null;
+            waiting = action = Do.Nothing;
+            cart = null;
+            item = null;
+            message = null;
+            carts.AddRange(folding);
+            folding.Clear();
+            foreach (SupplyCart c in carts)
+            {
+                c.gameObject.SetActive(false);
+                Destroy(c.gameObject);
+            }
+            carts.Clear();
+            foreach (Bay b in bays)
+            {
+                b.cart = null;
+                b.coming.Clear();
+                b.asked = null;
+                b.told = false;
+            }
+        }
+
+        // After Clear. "sorted" are the supplies that are on their way here on the belt.
+        public void Read(Mission m, List<SupplyItem> items, List<SupplyItem> sorted)
+        {
+            foreach (CartState state in m.carts)
+            {
+                Bay b = bays.Find(x => x.kind.group == state.cargo);
+                if (b == null) continue;
+                bool inPlace = state.inPlace && b.cart == null;
+                SupplyCart c = SupplyCart.Create(b.kind, look, transform);
+                c.transform.SetPositionAndRotation(inPlace ? b.place.position : state.at, inPlace ? b.place.rotation : state.turn);
+                c.Read(state, items);
+                carts.Add(c);
+                if (inPlace) b.cart = c;
+                else c.ForgetAll();
+            }
+            foreach (SupplyItem s in sorted) BayOf(s.Supply).coming.Add(s);
+            foreach (Bay b in bays) KeepPlaces(b);
         }
 
         // ---------------------------------------------------------------- pushing

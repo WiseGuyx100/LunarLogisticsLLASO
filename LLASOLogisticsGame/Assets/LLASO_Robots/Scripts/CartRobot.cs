@@ -16,7 +16,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public class CartRobot : MonoBehaviour
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -58,15 +58,29 @@ namespace LLASO.Robots
         public string Doing { get { return doing; } }
         public bool Works { get { return lesson.known && !onBreak && bot != null && !bot.IsControlled; } }
 
-        // For saved games, later on: everything Delta has learned, as text.
+        // For saved games (LLASO_Save): everything Delta has learned, as text. Load with an empty text makes it forget everything.
         [System.Serializable] class Memory { public RobotLesson lesson; public CartHabits habits; }
         public string Save() { return JsonUtility.ToJson(new Memory { lesson = lesson, habits = habits }); }
         public void Load(string text)
         {
-            Memory m = JsonUtility.FromJson<Memory>(text);
+            Memory m = string.IsNullOrEmpty(text) ? new Memory { lesson = new RobotLesson { robot = Name, job = lesson.job }, habits = new CartHabits() } : JsonUtility.FromJson<Memory>(text);
             if (m == null || m.lesson == null || m.habits == null) return;
             lesson = m.lesson;
+            lesson.need = GoodOnesInARow;
+            if (!lesson.known) lesson.inARow = Mathf.Clamp(lesson.inARow, 0, lesson.need - 1);
             habits = m.habits;
+            asked = false;
+            unknown = null;
+            StartFresh();
+        }
+
+        // The carts are about to be replaced.
+        public void StartFresh()
+        {
+            LeaveCart();
+            seen = null;
+            later.Clear();
+            fullUntil[0] = fullUntil[1] = noWayUntil = oopsUntil = gladUntil = 0f;
         }
 
         // ---------------------------------------------------------------- setting up

@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LLASO.Saving
+{
+    // What is written to the save file. Only plain values: every station fills in its own part, and builds itself again from it.
+
+    [Serializable]
+    public class SaveFile
+    {
+        public int version = GameSave.Format;
+        public string savedAt = "";
+        public Training training = new Training();
+        public bool hasMission;                 // false: a new mission starts
+        public Mission mission = new Mission();
+    }
+
+    // What the robots have learned. A new mission keeps this.
+    [Serializable]
+    public class Training
+    {
+        public List<LessonState> alpha = new List<LessonState>();
+        public string delta = "";               // CartRobot.Save()
+    }
+
+    [Serializable] public class LessonState { public string name; public int inARow; public bool known; }
+
+    [Serializable]
+    public class Mission
+    {
+        public int budget;
+        public List<ItemState> items = new List<ItemState>();       // everything below points at a place in this list
+        public List<OrderCount> ordered = new List<OrderCount>();
+        public int orderedCount, inspectedCount;
+        public int tracks;                                          // how many belts there were
+        public List<RideState> belts = new List<RideState>();
+        public List<TruckState> trucks = new List<TruckState>();
+        public List<CartState> carts = new List<CartState>();
+        public List<CtbState> ctbs = new List<CtbState>();
+        public List<RackState> racks = new List<RackState>();
+    }
+
+    [Serializable] public class ItemState { public string id; public bool damaged, inspected; public Vector3 at; public Quaternion turn; }
+    [Serializable] public class OrderCount { public string id; public int count; }
+    [Serializable] public class RideState { public int item, track, from; public float s; }
+
+    // What was still in a truck. The truck drives up again with it. dock 0 = it was waiting for a free dock.
+    [Serializable] public class TruckState { public int dock; public List<ParcelState> parcels = new List<ParcelState>(); }
+    [Serializable] public class ParcelState { public string id; public bool damaged; }
+
+    // One thing in a cart, in a CTB or on a rack, and where exactly it lies there.
+    [Serializable]
+    public class PlaceState
+    {
+        public int item = -1, ctb = -1;         // one of these two
+        public Vector3 min, size;
+        public int turn, shelf;
+        public bool coming;                     // still on the belt, but its place in the cart is taken
+    }
+
+    [Serializable] public class CartState { public string cargo; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
+    [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
+    [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public List<PlaceState> things = new List<PlaceState>(); }
+}

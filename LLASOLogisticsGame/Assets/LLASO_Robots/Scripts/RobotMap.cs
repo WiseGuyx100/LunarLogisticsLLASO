@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Loading;
 using LLASO.OpenArea;
+using LLASO.Orders;
 using UnityEngine;
 
 namespace LLASO.Robots
@@ -112,7 +113,7 @@ namespace LLASO.Robots
             bool yes;
             if (stays.TryGetValue(c, out yes)) return yes;
             yes = !c.isTrigger && !(c is CharacterController) && c.attachedRigidbody == null && c.GetComponentInParent<SupplyCart>() == null &&
-                  c.GetComponentInParent<CargoRack>() == null && c.GetComponentInParent<ItemInfo>() == null && c.GetComponentInParent<CharacterController>() == null;
+                  c.GetComponentInParent<CargoRack>() == null && c.GetComponentInParent<DeliveryTruck>() == null && c.GetComponentInParent<ItemInfo>() == null && c.GetComponentInParent<CharacterController>() == null;
             for (Transform t = c.transform; yes && t != null; t = t.parent) if (curtains.Contains(t)) yes = false;
             return stays[c] = yes;
         }

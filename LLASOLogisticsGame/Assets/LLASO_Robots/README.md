@@ -3,12 +3,15 @@
 Delta watches the player push sorted carts. After three good ones in a row it does the job alone, the way the player does it.
 
 ## Install
-1. Drag `LLASO_Robots_v4.unitypackage` into Unity's Project window and click **Import**. It holds the newest version of all
+1. Drag `LLASO_Save_v1.unitypackage` into Unity's Project window and click **Import**. It holds the newest version of all
    the gameplay packs too (Orders, Manifest, Sorting, Packing, Loading, Carts) and updates them where they are.
-2. Open **GameTest** and press Play. There is no new menu. The Console says `Delta: cart lessons version 4 are running.`
+2. Open **GameTest** and press Play. There is no new menu. The Console says `Delta: cart lessons version 5 are running.`
 
 One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
 as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
+
+## New in version 5 (comes with LLASO_Save_v1)
+- What Delta has learned survives stopping Play. A delivery truck that stands there when the game loads no longer counts as a wall of the building.
 
 ## New in version 4
 - The WATER AND GEAR frame no longer flickers: it lies on top of the hall floor, which is 1 cm higher than the warehouse's.
@@ -57,8 +60,7 @@ In `Scripts/RobotDriver.cs`: the distance to people.
 
 ## For the next robots
 `RobotMap` (floor plan measured from the colliders), `RoutePlanner`, `RobotDriver`, `RobotSign` and `RobotLesson` don't know
-anything about carts. Hotel, Golf and Echo can use them. What Delta has learned is lost when Play stops. For saved games later:
-`CartRobot.Instance.Save()` gives it as text, `Load(text)` puts it back.
+anything about carts. Hotel, Golf and Echo can use them. What Delta has learned is saved by the LLASO_Save pack.
 
 ## Checked, and not checked
 Checked outside Unity: the scripts compile against Unity 2021 libraries, together with the team's real Delta, door and halt button

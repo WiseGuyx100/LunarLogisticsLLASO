@@ -156,7 +156,7 @@ namespace LLASO.Orders
             packed.Clear();
             foreach (SupplyItem item in FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (item.Day == 0) continue;
+                if (item.Day == 0 || item.Gone) continue;
                 int[] days;
                 if (!packed.TryGetValue(item.id, out days)) packed[item.id] = days = new int[MissionDays.Count + 1];
                 days[item.Day]++;
@@ -299,6 +299,14 @@ namespace LLASO.Orders
                              (DeliveryManager.Instance != null ? DeliveryManager.Instance.Ordered(selected.id) : 0);
             totalText.text = "TRUCK: " + CartCount() + "/" + maxItemsPerOrder + "     TOTAL: " + Dollars(CartPrice());
             fundsText.text = useBudget ? "FUNDS: " + Dollars(budget) : "FUNDS: UNLIMITED";
+        }
+
+        // For saved games, and for a new mission.
+        public void StartWith(int funds)
+        {
+            budget = funds;
+            cart.Clear();
+            if (isActiveAndEnabled) ShowGroups();
         }
 
         // For a damaged supply that went back.

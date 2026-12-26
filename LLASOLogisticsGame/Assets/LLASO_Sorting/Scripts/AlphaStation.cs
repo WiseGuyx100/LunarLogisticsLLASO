@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Orders;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -16,9 +17,9 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 7;
+        public const int Version = 8;
 
-        [Header("VERSION 7 (December 24, 2026). These fill in by themselves.")]
+        [Header("VERSION 8 (December 26, 2026). These fill in by themselves.")]
         public TextAsset catalog;
         public TMP_FontAsset font;
         public Transform alpha;
@@ -62,6 +63,7 @@ namespace LLASO.Sorting
         float openedAt, messageUntil;
         string message;             // shown in the game, so nobody has to look for it in the Console
 
+        public bool Ready { get { return ready; } }
         public SortingLessons Lessons { get { return lessons; } }
         public bool IsOpen { get { return open; } }
         public bool IsAsking { get { return step == Step.Asking; } }
@@ -204,6 +206,25 @@ namespace LLASO.Sorting
             }
             Say(answer == Answer.WrongGroup ? "That doesn't look right." :
                 answer == Answer.NotDamaged ? "I can't see any damage." : "Look at it again. Is it okay?", Tone.Bad);
+        }
+
+        // For saved games. An empty list forgets everything.
+        public List<LessonState> WriteLessons()
+        {
+            var all = new List<LessonState>();
+            foreach (Lesson l in lessons.lessons) all.Add(new LessonState { name = l.name, inARow = l.inARow, known = l.known });
+            return all;
+        }
+
+        public void ReadLessons(List<LessonState> saved)
+        {
+            foreach (Lesson l in lessons.lessons)
+            {
+                LessonState s = saved.Find(x => x.name == l.name);
+                l.known = s != null && s.known;
+                l.inARow = s == null ? 0 : l.known ? s.inARow : Mathf.Clamp(s.inARow, 0, lessons.needInARow - 1);
+            }
+            Draw();
         }
 
         void Say(string text, Tone newTone)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using LLASO.Orders;
+using LLASO.Saving;
 using UnityEngine;
 
 namespace LLASO.Packing
@@ -189,11 +190,49 @@ namespace LLASO.Packing
             lidAt = Mathf.MoveTowards(lidAt, lidGoal, Time.deltaTime / LidTime);
             PoseLid();
             if (lidAt > 0f || lidGoal > 0f) return;
+            Shut();
+        }
+
+        void Shut()
+        {
             foreach (Content c in contents) Settle(c, 1f);
             Body.mass = Kind.empty + Load;
             GetComponent<ItemInfo>().units = contents.Count;
             Label();
             BeOpen(false);
+        }
+
+        // For saved games. A lid that is just closing counts as closed.
+        public CtbState Write(System.Func<SupplyItem, int> number)
+        {
+            CtbState state = new CtbState { kind = System.Array.IndexOf(CtbKinds.All, Kind), cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, at = transform.position, turn = transform.rotation };
+            foreach (Content c in contents)
+            {
+                int i = c.item != null ? number(c.item) : -1;
+                if (i >= 0) state.things.Add(new PlaceState { item = i, min = c.spot.min, size = c.spot.size, turn = c.spot.turn });
+            }
+            return state;
+        }
+
+        // A new bag, with everything in it where it was. It has to stand in its place already.
+        public void Read(CtbState state, List<SupplyItem> items, bool open)
+        {
+            grown = 1f;
+            transform.localScale = Vector3.one;
+            foreach (PlaceState p in state.things)
+            {
+                SupplyItem item = GameSave.At(items, p.item);
+                if (item == null) continue;
+                Content c = new Content { item = item, spot = GameSave.Spot(p) };
+                contents.Add(c);
+                item.GoIntoBag(transform, Day);
+                Settle(c, 1f);
+            }
+            Changed();
+            if (open) return;
+            lidAt = lidGoal = 0f;
+            PoseLid();
+            Shut();
         }
 
         void Settle(Content c, float k)

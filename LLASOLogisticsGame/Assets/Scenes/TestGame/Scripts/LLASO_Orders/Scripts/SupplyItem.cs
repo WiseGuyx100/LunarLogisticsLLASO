@@ -17,6 +17,7 @@ namespace LLASO.Orders
         public Vector3 size;            // width, height, length in metres
         public bool damaged;            // arrived broken, and looks like it
         public bool inspected;          // Alpha let it through
+        public bool Gone { get; set; }  // on its way out of the game: sent back, or cleared for a new mission
 
         public Supply Supply { get; private set; }
 
@@ -97,6 +98,14 @@ namespace LLASO.Orders
             Body.interpolation = RigidbodyInterpolation.Interpolate;
             Body.useGravity = true;
             Body.isKinematic = false;
+        }
+
+        // Out of the game at once. Destroy alone would leave it standing until the end of the frame.
+        public void Remove()
+        {
+            Gone = true;
+            gameObject.SetActive(false);
+            Destroy(gameObject);
         }
 
         // The tablet's find-glow would stay on a box that changes while it glows.

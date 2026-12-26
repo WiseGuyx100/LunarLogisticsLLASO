@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 
@@ -43,6 +44,7 @@ namespace LLASO.Orders
             public Transform items;
             public readonly Queue<Parcel> inTruck = new Queue<Parcel>();    // didn't fit in the truck's row yet
             public bool busy;
+            public List<Parcel> order;          // for the truck that isn't here yet
         }
 
         readonly List<Dock> docks = new List<Dock>();
@@ -84,6 +86,7 @@ namespace LLASO.Orders
         {
             Instance = this;
             if (GetComponent<ComputerFocus>() == null) gameObject.AddComponent<ComputerFocus>();
+            if (GetComponent<GameSave>() == null) gameObject.AddComponent<GameSave>();
             GameObject warehouse = GameObject.Find(warehouseName);
             Transform paths = warehouse != null ? warehouse.transform.Find("BeltPaths") : null;
             if (paths == null)
@@ -153,6 +156,7 @@ namespace LLASO.Orders
         IEnumerator Deliver(Dock dock, List<Parcel> supplies)
         {
             dock.busy = true;
+            dock.order = supplies;
             while (SomeoneInTheWay(dock)) yield return null;
 
             DeliveryTruck truck = Instantiate(truckPrefab, dock.lane.truckPosition, Quaternion.LookRotation(dock.lane.direction), transform);
@@ -161,6 +165,7 @@ namespace LLASO.Orders
 
             dock.lane.track.gate = dock.lane.doorAt;
             FillTruck(dock, supplies);
+            dock.order = null;
             yield return truck.Open();
 
             dock.lane.track.gate = float.PositiveInfinity;
@@ -357,6 +362,7 @@ namespace LLASO.Orders
             orderedCount = Mathf.Max(0, orderedCount - 1);
             SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
             if (shop != null) shop.Refund(item.Supply);
+            item.Gone = true;
             StartCoroutine(Shrink(item));
             RefreshBoard();
         }
@@ -460,6 +466,128 @@ namespace LLASO.Orders
         {
             TMP_Text t;
             if (board.TryGetValue(column, out t)) t.text = count.ToString();
+        }
+
+        // ---------------------------------------------------------------- saved games (LLASO_Save)
+
+        bool StillInTruck(Dock d, BeltLoad load) { return d.busy && load.s - load.half < d.lane.beltAt; }
+
+        // "number" gives a supply its place in the list of items. What is still in a truck isn't in that list.
+        public void Write(Mission m, System.Func<SupplyItem, int> number)
+        {
+            foreach (KeyValuePair<string, int> o in ordered) m.ordered.Add(new OrderCount { id = o.Key, count = o.Value });
+            m.orderedCount = orderedCount;
+            m.inspectedCount = inspectedCount;
+
+            foreach (Dock d in docks)
+            {
+                if (!d.busy) continue;
+                TruckState truck = new TruckState { dock = d.lane.dock };
+                foreach (BeltLoad load in d.lane.track.loads)
+                    if (load.item != null && StillInTruck(d, load)) truck.parcels.Add(new ParcelState { id = load.item.id, damaged = load.item.damaged });
+                Write(truck, d.inTruck);
+                if (d.order != null) Write(truck, d.order);
+                if (truck.parcels.Count > 0) m.trucks.Add(truck);
+            }
+            foreach (List<Parcel> order in waiting)
+            {
+                TruckState truck = new TruckState();
+                Write(truck, order);
+                m.trucks.Add(truck);
+            }
+
+            var tracks = new List<BeltTrack>(line.Tracks);
+            m.tracks = tracks.Count;
+            for (int t = 0; t < tracks.Count; t++)
+                foreach (BeltLoad load in tracks[t].loads)
+                {
+                    int i = load.item != null ? number(load.item) : -1;
+                    if (i >= 0) m.belts.Add(new RideState { item = i, track = t, from = load.from != null ? tracks.IndexOf(load.from) : -1, s = load.s });
+                }
+        }
+
+        static void Write(TruckState truck, IEnumerable<Parcel> parcels)
+        {
+            foreach (Parcel p in parcels) truck.parcels.Add(new ParcelState { id = p.supply.id, damaged = p.damaged });
+        }
+
+        public HashSet<SupplyItem> InTrucks()
+        {
+            var all = new HashSet<SupplyItem>();
+            foreach (Dock d in docks)
+                foreach (BeltLoad load in d.lane.track.loads) if (load.item != null && StillInTruck(d, load)) all.Add(load.item);
+            return all;
+        }
+
+        // Empties the belts and the docks. The supplies themselves are removed by GameSave.
+        public void Clear()
+        {
+            StopAllCoroutines();
+            foreach (DeliveryTruck truck in GetComponentsInChildren<DeliveryTruck>(true))
+            {
+                truck.gameObject.SetActive(false);
+                Destroy(truck.gameObject);
+            }
+            foreach (Dock d in docks)
+            {
+                d.busy = false;
+                d.order = null;
+                d.inTruck.Clear();
+                d.lane.track.gate = float.PositiveInfinity;
+            }
+            foreach (BeltTrack track in line.Tracks) { track.loads.Clear(); track.lastServed = null; }
+            waiting.Clear();
+            ordered.Clear();
+            offBelt.Clear();
+            orderedCount = inspectedCount = storedCount = 0;
+            RefreshBoard();
+        }
+
+        // After Clear. "items" are the supplies of the save file, already in the world. An entry is null when the catalog lost it.
+        // Returns the ones that Alpha let through and that are on their way to a cart.
+        public List<SupplyItem> Read(Mission m, List<SupplyItem> items, Dictionary<string, Supply> catalog)
+        {
+            foreach (OrderCount o in m.ordered) ordered[o.id] = o.count;
+            orderedCount = m.orderedCount;
+            inspectedCount = m.inspectedCount;
+
+            var tracks = new List<BeltTrack>(line.Tracks);
+            var riding = new HashSet<SupplyItem>();
+            var sorted = new List<SupplyItem>();
+            if (m.tracks == tracks.Count)                           // else the warehouse was rebuilt, and they are loose supplies
+                foreach (RideState r in m.belts)
+                {
+                    SupplyItem item = GameSave.At(items, r.item);
+                    if (item == null || r.track < 0 || r.track >= tracks.Count) continue;
+                    BeltLoad load = NewLoad(item);
+                    line.Put(tracks[r.track], load, r.s);
+                    if (r.from >= 0 && r.from < tracks.Count) load.from = tracks[r.from];
+                    item.Body.isKinematic = true;
+                    Vector3 position, forward;
+                    line.Pose(load, out position, out forward);
+                    item.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+                    riding.Add(item);
+                    BeltTrack on = tracks[r.track];
+                    if (item.inspected && (on == layout.trunk || on == layout.red || on == layout.cold)) sorted.Add(item);
+                }
+            foreach (SupplyItem item in items) if (item != null && !riding.Contains(item)) offBelt.Add(item);
+
+            foreach (TruckState truck in m.trucks)
+            {
+                var parcels = new List<Parcel>();
+                foreach (ParcelState p in truck.parcels)
+                {
+                    Supply s;
+                    if (catalog.TryGetValue(p.id, out s)) parcels.Add(new Parcel { supply = s, damaged = p.damaged });
+                }
+                if (parcels.Count == 0) continue;
+                Dock dock = docks.Find(d => d.lane.dock == truck.dock && !d.busy);
+                if (dock == null) dock = docks.Find(d => !d.busy);
+                if (dock != null) StartCoroutine(Deliver(dock, parcels));
+                else waiting.Enqueue(parcels);
+            }
+            RefreshBoard();
+            return sorted;
         }
 
         // ---------------------------------------------------------------- building the line from the warehouse's BeltPaths

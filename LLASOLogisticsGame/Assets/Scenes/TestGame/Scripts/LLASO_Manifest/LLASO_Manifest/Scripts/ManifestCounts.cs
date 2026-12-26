@@ -99,7 +99,7 @@ namespace LLASO.Manifest
             foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 Kind k;
-                if (!byId.TryGetValue(item.id, out k) || InTruck(item, trucks)) continue;
+                if (item.Gone || !byId.TryGetValue(item.id, out k) || InTruck(item, trucks)) continue;
                 k.arrived++;
                 if (item.Approved) k.sorted++;
                 if (item.Day > 0)
@@ -155,7 +155,7 @@ namespace LLASO.Manifest
             float bestScore = float.PositiveInfinity;
             foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (item.id != id || InTruck(item, trucks)) continue;
+                if (item.Gone || item.id != id || InTruck(item, trucks)) continue;
                 float score = Vector3.Distance(item.transform.position, from) + (IsLoaded(item) ? 100000f : 0f) + (item.Day > 0 && item.Day != day ? 1000000f : 0f);
                 if (score >= bestScore) continue;
                 bestScore = score;
