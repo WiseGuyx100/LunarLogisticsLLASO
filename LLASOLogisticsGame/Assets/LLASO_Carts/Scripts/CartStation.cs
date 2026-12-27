@@ -18,7 +18,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 3;
+        public const int Version = 4;
 
         public static CartStation Instance { get; private set; }
 
@@ -134,6 +134,7 @@ namespace LLASO.Carts
             Instance = this;
             ready = true;
             CartRobot.StartUp(this, font);
+            PackRobot.StartUp(this, font);
             Debug.Log("Carts: version " + Version + " is running, with " + bays.Count + " sorting carts.");
             return true;
         }
@@ -295,7 +296,8 @@ namespace LLASO.Carts
             float distance;
             SupplyItem hit;
             if (Instance != null && Instance.Aim(view, out distance, out hit) != null) return distance;
-            return CartRobot.Instance != null ? CartRobot.Instance.Distance(view, Reach) : float.PositiveInfinity;
+            RobotTalk.Nearest(view, Reach, out distance);
+            return distance;
         }
 
         SupplyCart Aim(Ray view, out float distance, out SupplyItem hit)
@@ -328,10 +330,11 @@ namespace LLASO.Carts
             SupplyItem hit;
             cart = Aim(view, out distance, out hit);
             if (cart != null && cart == robotHas) { action = Do.Robot; prompt = "Take over from " + CartRobot.Name; return; }
-            if (cart == null && (inspector == null || inspector.heldItem == null) && CartRobot.Instance != null && !float.IsPositiveInfinity(CartRobot.Instance.Distance(view, Reach)))
+            robot = cart == null && (inspector == null || inspector.heldItem == null) ? RobotTalk.Nearest(view, Reach, out distance) : null;
+            if (robot != null)
             {
-                prompt = CartRobot.Instance.Prompt;
-                action = CartRobot.Instance.Answers ? Do.Robot : prompt != "" ? Do.Explain : Do.Nothing;
+                prompt = robot.Prompt;
+                action = robot.Answers ? Do.Robot : prompt != "" ? Do.Explain : Do.Nothing;
                 return;
             }
             if (cart == null || (LoadingStation.Instance != null && LoadingStation.Instance.Distance(view) <= distance)) { cart = null; return; }
@@ -386,7 +389,8 @@ namespace LLASO.Carts
                     break;
                 case Do.Robot:
                     SwallowE();
-                    CartRobot.Instance.Use(cart != null);
+                    if (cart != null) CartRobot.Instance.Use(true);
+                    else if (robot != null) robot.Use(false);
                     break;
                 case Do.Push:
                     SwallowE();
@@ -577,6 +581,7 @@ namespace LLASO.Carts
         }
 
         SupplyCart robotHas;
+        ITalkingRobot robot;                                        // the one the player looks at
 
         public event System.Action<SupplyCart> PlayerTook, PlayerLeft;
         public float LastDrop { get; private set; }                 // when something last fell into a cart

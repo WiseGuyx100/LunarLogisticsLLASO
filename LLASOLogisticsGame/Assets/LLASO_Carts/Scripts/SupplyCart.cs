@@ -94,6 +94,14 @@ namespace LLASO.Carts
             return cart;
         }
 
+        // What lies in it now, without what is still dropping in.
+        public List<SupplyItem> Items()
+        {
+            var all = new List<SupplyItem>();
+            foreach (Thing t in things) if (!t.coming && t.fall <= 0f && t.item != null) all.Add(t.item);
+            return all;
+        }
+
         // ---------------------------------------------------------------- what goes in and out
 
         public CartFit Check(SupplyItem item)

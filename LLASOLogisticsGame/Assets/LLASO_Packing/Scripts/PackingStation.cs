@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Manifest;
 using LLASO.Orders;
+using LLASO.Robots;
 using LLASO.Saving;
 using TMPro;
 using UnityEngine;
@@ -15,14 +16,15 @@ namespace LLASO.Packing
     //   on a supply in the bag       take it out again
     //   on the bag's lid             close it. From then on it is a box to carry.
     //   with a CTB, at a free bench  open it again
+    //   with a CTB, at the belt      it rides through the inspection to the green rollers (PackingBelt)
     [DefaultExecutionOrder(-200)]       // looks at the E before FirstPersonPickup does
     public class PackingStation : MonoBehaviour
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 6;
+        public const int Version = 7;
 
-        [Header("PACKING VERSION 6 (December 26, 2026). Filled in by LLASO > Build Packing Station.")]
+        [Header("PACKING VERSION 7 (December 26, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
         [Tooltip("The closed CTB models, from 1U to 6U.")]
         public GameObject[] closedModels = new GameObject[5];
@@ -33,7 +35,7 @@ namespace LLASO.Packing
         [Header("Where a bag stands on a bench (metres from its middle, on the floor)")]
         public Vector3 onBench = new Vector3(-0.1f, 0.92f, 0f);
 
-        enum Do { Nothing, Explain, Screen, Put, Take, Close, Return, Reopen }
+        enum Do { Nothing, Explain, Screen, Put, Take, Close, Return, Reopen, Belt }
 
         class Bench
         {
@@ -48,6 +50,8 @@ namespace LLASO.Packing
         ComputerFocus focus;
         ItemInspector inspector;
         CtbLook look;
+        PackingBelt belt;
+        float beltAt;                                       // where on the belt the player wants to put it
         PackingScreen screen;
         Bounds kiosk;
         TMP_Text board;
@@ -112,6 +116,7 @@ namespace LLASO.Packing
             ManifestTablet tablet = FindFirstObjectByType<ManifestTablet>(FindObjectsInactive.Include);
             SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
             supplies = SupplyCatalog.Read(tablet != null && tablet.catalog != null ? tablet.catalog : shop != null ? shop.catalog : null);
+            belt = PackingBelt.StartUp(gameObject, warehouse.transform);
             ready = true;
             Debug.Log("Packing: station version " + Version + " is running, with " + benches.Count + " benches.");
         }
@@ -188,6 +193,7 @@ namespace LLASO.Packing
                 action = item != null ? Do.Take : bag.Count > 0 ? Do.Close : Do.Return;
                 prompt = item != null ? "Take out " + item.itemName : (bag.Count > 0 ? "Close the " : "Put away the ") + Name(bag);
             }
+            if (bag != null && bag.ByRobot) { item = null; action = Do.Explain; prompt = PackRobot.Name + " is packing this one."; }
             if (CartStation.Distance(view) < distance) { action = Do.Nothing; bag = null; return; }      // a cart stands in front of it
             // Something loose in front of it: E picks that up.
             RaycastHit near;
@@ -211,6 +217,7 @@ namespace LLASO.Packing
             if (bag == null) return;
 
             item = supply;
+            if (bag.ByRobot) { action = Do.Explain; prompt = PackRobot.Name + " is packing this one."; return; }
             Room room = bag.Check(supply);
             action = room == Room.Yes ? Do.Put : Do.Explain;
             prompt = room == Room.Yes ? "Pack " + supply.itemName : Why(room, bag, supply);
@@ -219,6 +226,16 @@ namespace LLASO.Packing
         void WithBag(Ray view, CtbBag carried)
         {
             if (carried.IsOpen) return;
+            float s;
+            if (belt != null && belt.Aim(view, reach, out s))
+            {
+                bag = carried;
+                beltAt = s;
+                bool past = belt.PastTheScanner(carried, s), room = !past && belt.Room(carried, ref s);
+                action = room ? Do.Belt : Do.Explain;
+                prompt = room ? "Put it on the belt" : past ? "Put it on the belt before the scanner." : "No room on the belt here.";
+                return;
+            }
             foreach (Bench b in benches)
             {
                 float d;
@@ -344,6 +361,7 @@ namespace LLASO.Packing
                     break;
                 case Do.Put:                                // the hands let go with this same E, then it is ours
                 case Do.Reopen:
+                case Do.Belt:
                     Wait(action, 2);
                     break;
             }
@@ -360,7 +378,7 @@ namespace LLASO.Packing
             if (swallowed) GiveBackE();
             foreach (Bench b in benches) if (b.bag != null && !b.bag.IsOpen) b.bag = null;      // closed: it is just a box now
             if (waiting == Do.Nothing) return;
-            bool gone = bag == null || (waiting != Do.Reopen && item == null);
+            bool gone = bag == null || (waiting != Do.Reopen && waiting != Do.Belt && item == null);
 
             if (!gone && waiting == Do.Take)
             {
@@ -373,6 +391,7 @@ namespace LLASO.Packing
                 if (held && Time.frameCount < waitUntil) return;
                 if (!held && waiting == Do.Put && bag.Put(item))
                     AIHelper.Report("Packed " + item.itemName + " in a " + Name(bag) + " (" + CtbBag.Items(bag.Count) + " in it now)");
+                if (!held && waiting == Do.Belt && belt.Put(bag, beltAt)) AIHelper.Report("Put a " + Name(bag) + " on the packing belt");
                 if (!held && waiting == Do.Reopen)
                 {
                     bag.OpenAt(StandOn(bench, bag.Kind), bench.place.rotation);
@@ -435,14 +454,43 @@ namespace LLASO.Packing
             Bench best = null;
             foreach (Bench b in benches)
                 if (IsFree(b, null) && (best == null || (b.place.position - from).sqrMagnitude < (best.place.position - from).sqrMagnitude)) best = b;
-            if (best == null) return null;
+            return best != null ? NewBag(best, size, cargo, day) : null;
+        }
 
+        CtbBag NewBag(Bench best, int size, CargoKind cargo, int day)
+        {
             CtbBag made = CtbBag.Create(CtbKinds.All[size], cargo, day, look, transform);
             made.transform.SetPositionAndRotation(StandOn(best, made.Kind), best.place.rotation);
             best.bag = made;
             bags.Add(made);
             AIHelper.Report("Got an empty " + Name(made) + " (" + made.Kind.name + ")");
             return made;
+        }
+
+        // ---------------------------------------------------------------- for the robots
+
+        public int Benches { get { return benches.Count; } }
+        public Transform BenchAt(int i) { return benches[i].place; }
+        public bool IsFree(int i) { return IsFree(benches[i], null); }
+        public CtbBag GetBagAt(int i, int size, CargoKind cargo, int day) { return IsFree(i) ? NewBag(benches[i], size, cargo, day) : null; }
+        public Vector3 StandOn(int i, CtbKind kind) { return StandOn(benches[i], kind); }
+
+        // The bench that a bag stands on, open or closed. -1 when it is somewhere else.
+        public int BenchOf(CtbBag b)
+        {
+            for (int i = 0; i < benches.Count; i++)
+            {
+                if (benches[i].bag == b) return i;
+                Vector3 p = benches[i].place.InverseTransformPoint(b.transform.position);
+                if (Mathf.Abs(p.x) < 0.9f && Mathf.Abs(p.z) < 0.4f && p.y > 0.9f && p.y < 1.4f) return i;
+            }
+            return -1;
+        }
+
+        public void PutAway(CtbBag b)
+        {
+            Forget(b);
+            Destroy(b.gameObject);
         }
 
         void Forget(CtbBag gone)
@@ -484,6 +532,7 @@ namespace LLASO.Packing
             bag = null;
             bench = null;
             item = null;
+            if (belt != null) belt.Clear();
             foreach (Bench b in benches) b.bag = null;
             foreach (CtbBag b in bags)
             {

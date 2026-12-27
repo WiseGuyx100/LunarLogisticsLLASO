@@ -22,6 +22,7 @@ namespace LLASO.Saving
     {
         public List<LessonState> alpha = new List<LessonState>();
         public string delta = "";               // CartRobot.Save()
+        public string hotel = "";               // PackRobot.Save()
     }
 
     [Serializable] public class LessonState { public string name; public int inARow; public bool known; }
@@ -60,6 +61,6 @@ namespace LLASO.Saving
     }
 
     [Serializable] public class CartState { public string cargo; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
-    [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
+    [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open, robot, scanned; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
     [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public List<PlaceState> things = new List<PlaceState>(); }
 }

@@ -23,6 +23,8 @@ namespace LLASO.Robots
         const float Creep = 0.4f, Cautious = 0.35f;                       // so a person who stands right next to it doesn't lock it in
         const float TurnArm = 0.9f;                         // a turn counts as driving this far from the middle
 
+        static readonly List<RobotDriver> all = new List<RobotDriver>();      // so they keep out of each other's way
+
         readonly Transform robot;
         readonly CharacterController body;
         readonly RobotMap map;
@@ -54,6 +56,8 @@ namespace LLASO.Robots
 
         public RobotDriver(Transform robot, CharacterController body, RobotMap map, Shape alone)
         {
+            all.RemoveAll(d => d.robot == null);
+            all.Add(this);
             this.robot = robot;
             this.body = body;
             this.map = map;
@@ -70,6 +74,7 @@ namespace LLASO.Robots
         List<Block> Things(bool people)
         {
             List<Block> all = others != null ? others() : new List<Block>();
+            foreach (RobotDriver d in Others()) foreach (Block b in d.shape.boxes) all.Add(b.For(d.At));
             var seen = new HashSet<Transform>();
             foreach (Rigidbody r in UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
             {
@@ -81,7 +86,7 @@ namespace LLASO.Robots
                 if (!seen.Contains(k.transform)) foreach (Collider c in k.GetComponentsInChildren<Collider>()) Add(all, c);
             foreach (CharacterController c in UnityEngine.Object.FindObjectsByType<CharacterController>(FindObjectsSortMode.None))
             {
-                if (c == body) continue;
+                if (c == body || RobotDriver.all.Exists(d => d.body == c)) continue;
                 bool machine = IsRobot(c);
                 if (!machine && !people) continue;
                 Vector3 p = c.transform.position;
@@ -94,6 +99,20 @@ namespace LLASO.Robots
             return all;
         }
 
+        IEnumerable<RobotDriver> Others()
+        {
+            foreach (RobotDriver d in RobotDriver.all) if (d != this && d.robot != null) yield return d;
+        }
+
+        // Would it touch another robot there, or what that one pushes?
+        bool Meets(Pose2 p, float gap)
+        {
+            foreach (RobotDriver d in Others())
+                foreach (Block theirs in d.shape.boxes)
+                    foreach (Block mine in shape.boxes) if (Block.Touch(mine.For(p), theirs.For(d.At), gap)) return true;
+            return false;
+        }
+
         static bool IsRobot(Collider c) { return c.GetComponentInParent<IComputerLinkRobot>() != null; }
 
         void Add(List<Block> all, Collider c)
@@ -102,7 +121,7 @@ namespace LLASO.Robots
             BoxCollider box = c as BoxCollider;
             Vector3 up = c.transform.up;
             if (box == null || Mathf.Abs(up.y) < 0.99f) { Add(all, c.bounds); return; }
-            if (c.bounds.min.y > map.floor + 1.4f || c.bounds.max.y < map.floor + 0.1f) return;
+            if (c.bounds.min.y > map.floor + map.high - 0.05f || c.bounds.max.y < map.floor + 0.1f) return;
             Pose2 p = Pose2.Of(c.transform.TransformPoint(box.center), c.transform.forward);
             Vector3 s = c.transform.lossyScale;
             all.Add(new Block(p, box.size.x * Mathf.Abs(s.x), box.size.z * Mathf.Abs(s.z)));
@@ -110,7 +129,7 @@ namespace LLASO.Robots
 
         void Add(List<Block> all, Bounds b)
         {
-            if (b.min.y > map.floor + 1.4f || b.max.y < map.floor + 0.1f) return;
+            if (b.min.y > map.floor + map.high - 0.05f || b.max.y < map.floor + 0.1f) return;
             all.Add(new Block(new Pose2(b.center.x, b.center.z, 0f), b.size.x, b.size.z));
         }
 
@@ -152,14 +171,18 @@ namespace LLASO.Robots
         IEnumerator Free()
         {
             Pose2 p = At;
+            bool ahead = true, back = true;                 // what is still worth a try
             for (float d = 0.1f; d < 1.6f; d += 0.1f)
                 for (int way = -1; way <= 1; way += 2)
                 {
+                    if (!(way < 0 ? back : ahead)) continue;
                     if (!shape.Fits(map, p.Moved(0f, d * way))) continue;
                     var line = new List<Pose2> { p };
                     RoutePlanner.Drive(line, p.Moved(0f, d * way));
                     yield return Follow(line, true, 0.5f);
                     if (Result != Trip.NoWay) yield break;
+                    if (way < 0) back = false;
+                    else ahead = false;
                 }
         }
 
@@ -231,6 +254,11 @@ namespace LLASO.Robots
                     nextLook = Time.time + 0.2f;
                     if (Blocked(i, along, braking + 0.45f + Going * 0.25f)) blockedFor += 0.2f;
                     else blockedFor = 0f;
+                }
+                if (!careful)                               // only another robot can come in between here
+                {
+                    int k = i;
+                    blockedFor = Meets(PlaceAt(ref k, Mathf.Min(end, along + braking + 0.12f)), 0.04f) && !Meets(At, 0.04f) ? blockedFor + dt : 0f;
                 }
                 WaitsForPerson = person;
                 WaitsForDoor = door;
@@ -381,18 +409,20 @@ namespace LLASO.Robots
         bool Blocked(int i, float along, float look)
         {
             int k = i;
-            float y = map.floor + 0.62f, end = lengths[lengths.Count - 1];
+            bool close = Meets(At, 0.1f);                   // too close already: it must be able to leave
+            float tall = (map.high - 0.55f) * 0.5f, y = map.floor + 0.17f + tall, end = lengths[lengths.Count - 1];
             for (float s = Mathf.Min(0.3f, look); s <= look + 0.01f; s += 0.3f)
             {
                 Pose2 p = PlaceAt(ref k, Mathf.Min(along + s, end));
+                if (!close && Meets(p, 0.1f)) return true;
                 foreach (Block b in shape.boxes)
                 {
                     Pose2 m = p.Moved(b.at.x, b.at.z);
-                    int n = Physics.OverlapBoxNonAlloc(new Vector3(m.x, y, m.z), new Vector3(b.halfWide - 0.02f, 0.45f, b.halfLong - 0.02f), hits, p.Rotation);
+                    int n = Physics.OverlapBoxNonAlloc(new Vector3(m.x, y, m.z), new Vector3(b.halfWide - 0.02f, tall, b.halfLong - 0.02f), hits, p.Rotation);
                     for (int h = 0; h < n; h++)
                     {
                         Collider c = hits[h];
-                        if (c.isTrigger || c.transform.IsChildOf(robot) || (c is CharacterController && !IsRobot(c)) || (ignore != null && ignore(c))) continue;
+                        if (c.isTrigger || c.transform.IsChildOf(robot) || (c is CharacterController && !IsRobot(c)) || (ignore != null && ignore(c)) || RobotDriver.all.Exists(d => d.body == c)) continue;
                         return true;
                     }
                 }

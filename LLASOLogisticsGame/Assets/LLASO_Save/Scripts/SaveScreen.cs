@@ -8,14 +8,14 @@ namespace LLASO.Saving
     // The SAVED GAME screen on the office computer, in the same look as Alpha's screen.
     public class SaveScreen
     {
-        const float W = 1080f, H = 700f;
+        const float W = 1080f, H = 792f;
         const int OnTop = 950;              // above the computer (900), below the tablet's pop-up (1000)
-        static readonly string[] Names = { "Mission", "Alpha", "Delta" };
+        static readonly string[] Names = { "Mission", "Alpha", "Delta", "Hotel" };
         const string Mission = "New mission", Everything = "Start all over", Sure = "Sure? Click again";
 
         readonly GameObject root;
         readonly TMP_FontAsset font;
-        readonly TextMeshProUGUI[] lines = new TextMeshProUGUI[3];
+        readonly TextMeshProUGUI[] lines = new TextMeshProUGUI[4];
         readonly TextMeshProUGUI mission, everything;
         int asked;                          // which button was clicked once: 1 or 2
 
@@ -62,9 +62,9 @@ namespace LLASO.Saving
 
         TextMeshProUGUI Choice(Transform panel, float x, Color color, string what, UnityEngine.Events.UnityAction click)
         {
-            Button b = Clickable("Choice", panel, x, 432f, 500f, 140f, color, "", 64f);
+            Button b = Clickable("Choice", panel, x, 524f, 500f, 140f, color, "", 64f);
             b.onClick.AddListener(click);
-            Look.Text("What", panel, font, x, 586f, 500f, 60f, what, 40f, Look.Soft, TextAlignmentOptions.Center);
+            Look.Text("What", panel, font, x, 678f, 500f, 60f, what, 40f, Look.Soft, TextAlignmentOptions.Center);
             return b.GetComponentInChildren<TextMeshProUGUI>(true);
         }
 

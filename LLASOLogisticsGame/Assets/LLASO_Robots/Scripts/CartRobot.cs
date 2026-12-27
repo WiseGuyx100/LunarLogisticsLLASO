@@ -14,9 +14,9 @@ namespace LLASO.Robots
     // CartStation adds this when the game starts, so there is nothing to set up in the scene. DeltaBotRemoteControl stays as it
     // is. While somebody steers Delta from the computer, this script keeps its hands off.
     [DefaultExecutionOrder(200)]
-    public class CartRobot : MonoBehaviour
+    public class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 5;
+        public const int Version = 6;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -127,6 +127,7 @@ namespace LLASO.Robots
             station.PlayerTook += PlayerTook;
             station.PlayerLeft += PlayerLeft;
             Instance = this;
+            RobotTalk.All.Add(this);
             StartCoroutine(Life());
             Debug.Log("Delta: cart lessons version " + Version + " are running. It learns after " + lesson.need + " good carts in a row.");
         }
@@ -158,6 +159,7 @@ namespace LLASO.Robots
         {
             if (station != null) { station.PlayerTook -= PlayerTook; station.PlayerLeft -= PlayerLeft; }
             if (sign != null) sign.Remove();
+            RobotTalk.All.Remove(this);
             if (Instance == this) Instance = null;
         }
 
@@ -329,13 +331,7 @@ namespace LLASO.Robots
         public float Distance(Ray view, float reach)
         {
             if (driver == null || steered) return float.PositiveInfinity;
-            Transform t = bot.transform;
-            Vector3 s = t.lossyScale;
-            Quaternion back = Quaternion.Inverse(t.rotation);
-            Ray local = new Ray(back * (view.origin - t.position), back * view.direction);
-            float d;
-            Bounds b = new Bounds(new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length));
-            return b.IntersectRay(local, out d) && d <= reach + 0.6f ? Mathf.Max(0f, d) : float.PositiveInfinity;
+            return RobotTalk.Distance(bot.transform, new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length), view, reach + 0.6f);
         }
 
         public bool Answers { get { return lesson.known && (unknown == null || onBreak); } }
@@ -710,6 +706,7 @@ namespace LLASO.Robots
             foreach (KeyValuePair<float, Pose2> t in tries)
             {
                 Pose2 p = t.Value, hold = Behind(p, c, 0f);
+                if (PackRobot.Instance != null && PackRobot.Instance.NeedsFree(p, c.Made.Outside)) continue;      // it works there
                 if (!RightPlace(c, p.At(0f)) || !driver.Map.Reached(hold.x, hold.z) || best.Exists(b => b.Distance(p) < 0.9f)) continue;
                 if (t.Key > 0.01f && !roomy.Fits(driver.Map, p)) continue;
                 if (!both.Fits(driver.Map, hold) || !driver.Alone.Fits(driver.Map, hold.Moved(0f, -0.6f))) continue;

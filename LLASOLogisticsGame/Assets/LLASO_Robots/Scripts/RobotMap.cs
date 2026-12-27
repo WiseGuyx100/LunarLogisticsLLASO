@@ -40,6 +40,27 @@ namespace LLASO.Robots
             float right = Mathf.Max(0f, Mathf.Abs(dx * c - dz * s) - halfWide), ahead = Mathf.Max(0f, Mathf.Abs(dx * s + dz * c) - halfLong);
             return Mathf.Sqrt(right * right + ahead * ahead);
         }
+
+        // The same box for a robot that stands at "p".
+        public Block For(Pose2 p) { Block b = this; b.at = p.Moved(at.x, at.z); b.at.turn = p.turn + at.turn; return b; }
+
+        // Is there less than "gap" between these two?
+        public static bool Touch(Block a, Block b, float gap)
+        {
+            Vector3 between = b.at.At(0f) - a.at.At(0f);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 way = new Pose2(0f, 0f, (i < 2 ? a.at.turn : b.at.turn) + i % 2 * 90f).Forward;
+                if (Mathf.Abs(Vector3.Dot(between, way)) >= a.Half(way) + b.Half(way) + gap) return false;
+            }
+            return true;
+        }
+
+        float Half(Vector3 way)
+        {
+            float ahead = Mathf.Abs(Vector3.Dot(at.Forward, way));
+            return halfLong * ahead + halfWide * Mathf.Sqrt(Mathf.Max(0f, 1f - ahead * ahead));
+        }
     }
 
     // The floor plan the robots plan their routes on, in squares of 10 cm. It is measured from the scene's own colliders once,
@@ -47,7 +68,8 @@ namespace LLASO.Robots
     public class RobotMap
     {
         public const float Cell = 0.1f;
-        const float Low = 0.09f, High = 1.45f;              // everything between these heights is in the way. Door sills are lower
+        const float Low = 0.09f;                            // everything between here and "high" is in the way. Door sills are lower
+        public readonly float high;
         const int Tile = 32, Far = 60000;
 
         public readonly int wide, deep;
@@ -61,8 +83,9 @@ namespace LLASO.Robots
 
         public bool Ready { get; private set; }
 
-        public RobotMap(Bounds area, float floor)
+        public RobotMap(Bounds area, float floor, float high = 1.45f)       // a taller robot needs a higher map
         {
+            this.high = high;
             this.floor = floor;
             left = area.min.x;
             bottom = area.min.z;
@@ -94,8 +117,8 @@ namespace LLASO.Robots
         void Look(int x, int z, int size)
         {
             float half = size * Cell * 0.5f;
-            Vector3 middle = new Vector3(left + x * Cell + half, floor + (Low + High) * 0.5f, bottom + z * Cell + half);
-            int n = Physics.OverlapBoxNonAlloc(middle, new Vector3(half, (High - Low) * 0.5f, half), found, Quaternion.identity);
+            Vector3 middle = new Vector3(left + x * Cell + half, floor + (Low + high) * 0.5f, bottom + z * Cell + half);
+            int n = Physics.OverlapBoxNonAlloc(middle, new Vector3(half, (high - Low) * 0.5f, half), found, Quaternion.identity);
             bool any = n == found.Length && size > 1;       // there may be more than we can see
             for (int i = 0; i < n && !any; i++) any = Stays(found[i]);
             if (!any) return;
@@ -116,6 +139,12 @@ namespace LLASO.Robots
                   c.GetComponentInParent<CargoRack>() == null && c.GetComponentInParent<DeliveryTruck>() == null && c.GetComponentInParent<ItemInfo>() == null && c.GetComponentInParent<CharacterController>() == null;
             for (Transform t = c.transform; yes && t != null; t = t.parent) if (curtains.Contains(t)) yes = false;
             return stays[c] = yes;
+        }
+
+        public bool Wall(float x, float z)
+        {
+            int i = Mathf.FloorToInt((x - left) / Cell), k = Mathf.FloorToInt((z - bottom) / Cell);
+            return i < 0 || k < 0 || i >= wide || k >= deep || walls[k * wide + i];
         }
 
         // ---------------------------------------------------------------- for one route
@@ -223,6 +252,22 @@ namespace LLASO.Robots
 
         // The same without the extra room around it.
         public Shape Tight() { return new Shape(margin - 0.09f, boxes.ToArray()); }
+
+        // Only looks at the building itself, square by square, not at what can move.
+        public bool FitsWalls(RobotMap map, Pose2 p)
+        {
+            foreach (Block b in boxes)
+            {
+                int nx = Mathf.CeilToInt(b.halfWide * 2f / 0.09f), nz = Mathf.CeilToInt(b.halfLong * 2f / 0.09f);
+                for (int i = 0; i <= nx; i++)
+                    for (int k = 0; k <= nz; k++)
+                    {
+                        Pose2 q = p.Moved(b.at.x + b.halfWide * (2f * i / nx - 1f), b.at.z + b.halfLong * (2f * k / nz - 1f));
+                        if (map.Wall(q.x, q.z)) return false;
+                    }
+            }
+            return true;
+        }
 
         public bool Fits(RobotMap map, Pose2 p)
         {

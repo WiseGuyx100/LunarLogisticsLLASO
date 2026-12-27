@@ -15,7 +15,7 @@ namespace LLASO.Packing
 
         static int made;
 
-        class Content { public SupplyItem item; public Spot spot; }
+        class Content { public SupplyItem item; public Spot spot; public bool carried; }     // carried: a robot still has it in its hands
 
         public CtbKind Kind { get; private set; }
         public CargoKind Cargo { get; private set; }            // only this kind of supplies goes in
@@ -26,6 +26,9 @@ namespace LLASO.Packing
         public float Load { get; private set; }                // kg of what is in it
         public float Filled { get; private set; }               // 0 to 1, by volume
         public int Count { get { return contents.Count; } }
+        public bool ByRobot { get; set; }                       // a robot packs it, or has packed it
+        public bool Scanned { get; set; }                       // it passed the inspection, and wasn't opened since
+        public bool Grown { get { return grown >= 1f; } }
 
         readonly List<Content> contents = new List<Content>();
         readonly List<Spot> spots = new List<Spot>();
@@ -117,6 +120,39 @@ namespace LLASO.Packing
             return true;
         }
 
+        // ---------------------------------------------------------------- for robots
+
+        // From here on the supply belongs to this bag and its place is kept, but the robot still moves it.
+        public bool PutCarried(SupplyItem item)
+        {
+            if (!Grown || !Put(item)) return false;
+            contents[contents.Count - 1].carried = true;
+            return true;
+        }
+
+        // It lies in the bag now, or slides there from where it is.
+        public void Release(SupplyItem item) { foreach (Content c in contents) if (c.item == item) c.carried = false; }
+
+        public void ReleaseAll() { foreach (Content c in contents) c.carried = false; }
+
+        // What the robot still has in its hands. What lies lowest in the bag comes first.
+        public List<SupplyItem> Carried()
+        {
+            var some = contents.FindAll(c => c.carried && c.item != null);
+            some.Sort((a, b) => a.spot.min.y.CompareTo(b.spot.min.y));
+            return some.ConvertAll(c => c.item);
+        }
+
+        // Where a supply belongs, seen from the middle of the bag.
+        public void PlaceOf(SupplyItem item, out Vector3 place, out Quaternion turn)
+        {
+            Content c = contents.Find(x => x.item == item);
+            turn = c != null ? BagSpace.Turns[c.spot.turn] : Quaternion.identity;
+            place = c != null ? PlaceOf(c) : Vector3.zero;
+        }
+
+        Vector3 PlaceOf(Content c) { return c.spot.Middle - Kind.size * 0.5f - BagSpace.Turns[c.spot.turn] * new Vector3(0f, c.item.size.y * 0.5f, 0f); }     // its pivot is on its floor
+
         // Lets a supply go, in the place where it lies. The caller (the player's hands) has to take it.
         public void Take(SupplyItem item)
         {
@@ -149,6 +185,7 @@ namespace LLASO.Packing
         public void OpenAt(Vector3 position, Quaternion rotation)
         {
             if (IsOpen) return;
+            Scanned = ByRobot = false;
             BeOpen(true);
             transform.SetPositionAndRotation(position, rotation);
             lidAt = 0f;
@@ -184,7 +221,7 @@ namespace LLASO.Packing
             if (!IsOpen) return;
 
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
-            foreach (Content c in contents) Settle(c, k);
+            foreach (Content c in contents) if (!c.carried) Settle(c, k);
             if (!Busy) return;
 
             lidAt = Mathf.MoveTowards(lidAt, lidGoal, Time.deltaTime / LidTime);
@@ -195,6 +232,7 @@ namespace LLASO.Packing
 
         void Shut()
         {
+            ReleaseAll();
             foreach (Content c in contents) Settle(c, 1f);
             Body.mass = Kind.empty + Load;
             GetComponent<ItemInfo>().units = contents.Count;
@@ -205,7 +243,7 @@ namespace LLASO.Packing
         // For saved games. A lid that is just closing counts as closed.
         public CtbState Write(System.Func<SupplyItem, int> number)
         {
-            CtbState state = new CtbState { kind = System.Array.IndexOf(CtbKinds.All, Kind), cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, at = transform.position, turn = transform.rotation };
+            CtbState state = new CtbState { kind = System.Array.IndexOf(CtbKinds.All, Kind), cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, robot = ByRobot, scanned = Scanned, at = transform.position, turn = transform.rotation };
             foreach (Content c in contents)
             {
                 int i = c.item != null ? number(c.item) : -1;
@@ -218,6 +256,8 @@ namespace LLASO.Packing
         public void Read(CtbState state, List<SupplyItem> items, bool open)
         {
             grown = 1f;
+            ByRobot = state.robot;
+            Scanned = state.scanned && !open;
             transform.localScale = Vector3.one;
             foreach (PlaceState p in state.things)
             {
@@ -238,9 +278,8 @@ namespace LLASO.Packing
         void Settle(Content c, float k)
         {
             Quaternion turn = BagSpace.Turns[c.spot.turn];
-            Vector3 place = c.spot.Middle - Kind.size * 0.5f - turn * new Vector3(0f, c.item.size.y * 0.5f, 0f);     // its pivot is on its floor
             Transform t = c.item.transform;
-            t.localPosition = Vector3.Lerp(t.localPosition, place, k);
+            t.localPosition = Vector3.Lerp(t.localPosition, PlaceOf(c), k);
             t.localRotation = Quaternion.Slerp(t.localRotation, turn, k);
         }
 
@@ -294,7 +333,7 @@ namespace LLASO.Packing
             distance = float.PositiveInfinity;
             float d;
             foreach (Content c in contents)
-                if (Meets(from, along, c.spot.Middle - Kind.size * 0.5f, c.spot.size, out d) && d < distance)
+                if (!c.carried && Meets(from, along, c.spot.Middle - Kind.size * 0.5f, c.spot.size, out d) && d < distance)
                 {
                     distance = d;
                     item = c.item;
