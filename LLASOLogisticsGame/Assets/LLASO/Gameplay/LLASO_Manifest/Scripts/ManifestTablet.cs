@@ -93,7 +93,7 @@ namespace LLASO.Manifest
             AIHelper.Report("Opened the manifest on the tablet (" + counts.Loaded + " of " + counts.Needed + " needed items are in the cargo container, " + (counts.DayToPack > 0 ? "day " + counts.DayToPack + " is being packed)" : counts.DayToLoad > 0 ? "day " + counts.DayToLoad + " is being loaded)" : "everything is loaded)"));
         }
 
-        // Opens on the day to work on: the first one that isn't packed, or once all are, the last one that isn't loaded.
+        // Opens on the day to work on: the first one that isn't packed, or once all are, the first one that isn't loaded.
         void GoToCurrentDay()
         {
             int now = counts.DayToPack > 0 ? counts.DayToPack : counts.DayToLoad;

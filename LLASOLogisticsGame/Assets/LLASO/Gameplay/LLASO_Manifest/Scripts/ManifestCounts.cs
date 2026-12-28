@@ -35,8 +35,7 @@ namespace LLASO.Manifest
     //   packed  = in a CTB for this day
     //   loaded  = put down inside the cargo container (CargoGrid), after Alpha let it through. What belongs in a CTB only
     //             counts in a closed one.
-    // A CTB has a day of its own. Everything else goes to the earliest day that still misses one. Only what is loaded without
-    // a CTB (water, gas, suits) is counted from day 14 down, because the last day is loaded first.
+    // A CTB has a day of its own. Everything else goes to the first day that still misses one, from day 14 down.
     public class ManifestCounts
     {
         // The packing station (LLASO_Packing) sets this. Without it nothing has to be packed, and the tablet shows "-".
@@ -50,12 +49,12 @@ namespace LLASO.Manifest
         {
             public Supply supply;
             public readonly ManifestLine[] lines = new ManifestLine[MissionDays.Count + 1];
-            public int arrived, sorted, loadedLoose;
+            public int arrived, sorted, allLoaded;
             public int[] packed, open, loaded;
 
             public void Clear()
             {
-                arrived = sorted = loadedLoose = 0;
+                arrived = sorted = allLoaded = 0;
                 packed = new int[MissionDays.Count + 1];
                 open = new int[MissionDays.Count + 1];
                 loaded = new int[MissionDays.Count + 1];
@@ -66,9 +65,9 @@ namespace LLASO.Manifest
         public int Needed { get; private set; }
         public int Loaded { get; private set; }
 
-        // Packing goes from day 1 up, loading from day 14 down. 0 = nothing left to do.
+        // Packing and loading both go from day 14 down, the order of "days". 0 = nothing left to do.
         public int DayToPack { get { ManifestDay d = days.Find(x => !x.Ready); return d != null ? d.day : 0; } }
-        public int DayToLoad { get { ManifestDay d = days.FindLast(x => !x.Loaded); return d != null ? d.day : 0; } }
+        public int DayToLoad { get { ManifestDay d = days.Find(x => !x.Loaded); return d != null ? d.day : 0; } }
 
         readonly Dictionary<string, Kind> byId = new Dictionary<string, Kind>();
         readonly GridContainer container;
@@ -76,7 +75,7 @@ namespace LLASO.Manifest
         public ManifestCounts(TextAsset catalog, GridContainer container)
         {
             this.container = container;
-            for (int d = 1; d <= MissionDays.Count; d++) days.Add(new ManifestDay { day = d });
+            foreach (int d in MissionDays.InOrder) days.Add(new ManifestDay { day = d });
             foreach (Supply s in SupplyCatalog.Read(catalog))
             {
                 if (s.needed <= 0) continue;
@@ -102,20 +101,19 @@ namespace LLASO.Manifest
                 if (item.Gone || !byId.TryGetValue(item.id, out k) || InTruck(item, trucks)) continue;
                 k.arrived++;
                 if (item.Approved) k.sorted++;
-                if (item.Day > 0)
-                {
-                    k.packed[item.Day]++;
-                    if (item.Carrier == null) k.open[item.Day]++;
-                    if (IsLoaded(item)) k.loaded[item.Day]++;
-                }
-                else if (IsLoaded(item)) k.loadedLoose++;
+                bool isLoaded = IsLoaded(item);
+                if (isLoaded) k.allLoaded++;
+                if (item.Day == 0) continue;
+                k.packed[item.Day]++;
+                if (item.Carrier == null) k.open[item.Day]++;
+                if (isLoaded) k.loaded[item.Day]++;
             }
 
             DeliveryManager deliveries = DeliveryManager.Instance;
             foreach (Kind k in byId.Values)
             {
                 Supply s = k.supply;
-                int[] loaded = MissionDays.ShareFromTheEnd(s, k.loadedLoose, k.loaded);
+                int[] loaded = MissionDays.Share(s, k.allLoaded, k.loaded);
                 var have = new int[MissionDays.Count + 1];                              // these belong to a day already
                 for (int d = 1; d < have.Length; d++) have[d] = Mathf.Max(k.packed[d], loaded[d]);
                 int[] sorted = MissionDays.Share(s, k.sorted, have);

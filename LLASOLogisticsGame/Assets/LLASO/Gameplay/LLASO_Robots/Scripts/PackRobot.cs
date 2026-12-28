@@ -630,7 +630,7 @@ namespace LLASO.Robots
             return n > lastCount;
         }
 
-        // Everything in the carts by the benches that a CTB still needs, for the earliest day that needs it.
+        // Everything in the carts by the benches that a CTB still needs, for the first day from day 14 down that needs it.
         List<Group> Groups()
         {
             var all = new List<Group>();
@@ -648,7 +648,7 @@ namespace LLASO.Robots
                         left[i.id] = days = new int[MissionDays.Count + 1];
                         for (int d = 1; d <= MissionDays.Count; d++) days[d] = packing.ToPack(i.Supply, d);
                     }
-                    int day = System.Array.FindIndex(days, n => n > 0);
+                    int day = System.Array.FindLastIndex(days, n => n > 0);
                     if (day < 1) continue;                      // there are enough of these
                     days[day]--;
                     CargoKind kind = CargoKind.Of(i.Supply);
@@ -671,7 +671,7 @@ namespace LLASO.Robots
             if (count != lastCount) { lastCount = count; lastChange = Time.time; }
             if (count == 0) yield break;
 
-            // What is complete goes first, or enough for the biggest CTB. The rest waits a little for the next cart. Then by day.
+            // What is complete goes first, or enough for the biggest CTB. The rest waits a little for the next cart. Then day 14 before day 13.
             CtbKind biggest = CtbKinds.All[CtbKinds.All.Length - 1];
             bool quiet = Time.time - lastChange > WaitForMore;
             Group best = null;
@@ -680,7 +680,7 @@ namespace LLASO.Robots
             {
                 bool done = g.picks.Count >= packing.ToPack(g.day, g.kind) || g.kg >= biggest.limit || g.volume >= biggest.Volume * 0.7f;
                 if (!done && !quiet) continue;
-                if (best != null && (bestDone && !done || (bestDone == done && best.day <= g.day))) continue;
+                if (best != null && (bestDone && !done || (bestDone == done && best.day >= g.day))) continue;
                 best = g;
                 bestDone = done;
             }

@@ -56,34 +56,36 @@ namespace LLASO.Orders
         public Color Ink { get { return color.r * 0.3f + color.g * 0.59f + color.b * 0.11f > 0.45f ? new Color(0.03f, 0.03f, 0.06f) : Color.white; } }
     }
 
-    // The mission's days. Two of the same item are the same thing, so which day an ordered one is for is only a matter of
-    // counting: the earliest day that still misses one gets it.
+    // The mission's days. Everything goes from day 14 down to day 1: ordering, packing and loading. That way day 14 ends up at the
+    // very back of the container and day 1 by the door. Two of the same item are the same thing, so which day an ordered one is
+    // for is only a matter of counting: the first day in that order that still misses one gets it.
     public static class MissionDays
     {
         public const int Count = 14;
 
-        // Shares "total" of a supply out over the days, from day 1 up. "have" are the ones that already belong to a day.
+        // 14, 13, 12 ... 1: the order in which the days are worked on, and shown on every screen.
+        public static readonly int[] InOrder = CountDown();
+
+        static int[] CountDown()
+        {
+            var days = new int[Count];
+            for (int i = 0; i < Count; i++) days[i] = Count - i;
+            return days;
+        }
+
+        // Shares "total" of a supply out over the days, from day 14 down. "have" are the ones that already belong to a day.
         public static int[] Share(Supply s, int total, int[] have)
         {
             var share = new int[Count + 1];
             for (int d = 1; d <= Count; d++) { share[d] = have != null ? have[d] : 0; total -= share[d]; }
-            for (int d = 1; d <= Count && total > 0; d++) total -= Add(s, share, d, total);
+            foreach (int d in InOrder)
+            {
+                if (total <= 0) break;
+                int n = Mathf.Clamp(s.days[d] - share[d], 0, total);
+                share[d] += n;
+                total -= n;
+            }
             return share;
-        }
-
-        // The same from day 14 down, because the last day is loaded first.
-        public static int[] ShareFromTheEnd(Supply s, int total, int[] have)
-        {
-            var share = (int[])have.Clone();
-            for (int d = Count; d >= 1 && total > 0; d--) total -= Add(s, share, d, total);
-            return share;
-        }
-
-        static int Add(Supply s, int[] share, int day, int left)
-        {
-            int n = Mathf.Clamp(s.days[day] - share[day], 0, left);
-            share[day] += n;
-            return n;
         }
 
         // "1:4 8:4" means 4 for day 1 and 4 for day 8. What isn't written down there is for day 1.

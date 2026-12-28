@@ -32,7 +32,7 @@ namespace LLASO.Packing
         public PackingScreen(Transform parent, TMP_FontAsset font, PackingStation station)
         {
             this.station = station;
-            PickedDay = 1;
+            PickedDay = MissionDays.Count;
             root = new GameObject("CTB Screen (made in Play)", typeof(RectTransform));
             root.transform.SetParent(parent, false);
             Canvas canvas = root.AddComponent<Canvas>();
@@ -64,10 +64,10 @@ namespace LLASO.Packing
             close.onClick.AddListener(station.Close);
 
             Look.Text("Day", panel, font, 36f, 112f, 110f, 76f, "DAY", 60f, Look.Soft);
-            for (int d = 1; d <= MissionDays.Count; d++)
+            foreach (int d in MissionDays.InOrder)
             {
                 int n = d;
-                dayBack[d] = Look.Box("Day " + d, panel, 148f + (d - 1) * 108f, 112f, 96f, 76f, Look.Panel);
+                dayBack[d] = Look.Box("Day " + d, panel, 148f + (MissionDays.Count - d) * 108f, 112f, 96f, 76f, Look.Panel);
                 Clickable(dayBack[d]).onClick.AddListener(() => PickDay(n));
                 dayText[d] = Look.Text("Text", dayBack[d].transform, font, 0f, 0f, 96f, 76f, d.ToString(), 60f, Color.white, TextAlignmentOptions.Center);
             }

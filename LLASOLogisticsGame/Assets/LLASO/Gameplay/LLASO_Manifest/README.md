@@ -25,7 +25,7 @@ The keys are the same as before, plus up and down.
 Key 2 still opens the tablet's own home screen.
 
 ## The mission days
-The checklist has one page for every mission day. Order and pack from day 1 up. Then load from day 14 down, so that day 1 ends
+The checklist has one page for every mission day. Order, pack and load from day 14 down, so that day 1 ends
 up closest to the door. The tablet opens on the day to work on, and tells which day goes in the container next. It only tells:
 loading in another order still counts.
 
@@ -33,8 +33,8 @@ Which items belong to which day is in the `Days` column of the shop's `LunarItem
 4 for day 8. The numbers should add up to `Qty`; whatever is missing goes to day 1. The shop, the tablet and the CTB screen all
 follow that column.
 
-Two of the same item are the same thing. What is ordered or arrives goes to the earliest day that still misses one, until it is
-packed in a CTB, which has a day of its own. Water, gas, suits and cold lockers have no CTB: once loaded they count from day 14 down.
+Two of the same item are the same thing. What is ordered or arrives goes to the first day, from day 14 down, that still misses one, until it is
+packed in a CTB, which has a day of its own. Water, gas, suits and cold lockers have no CTB: once loaded they count from day 14 down too.
 
 ## What the columns count
 | Column | Counts |

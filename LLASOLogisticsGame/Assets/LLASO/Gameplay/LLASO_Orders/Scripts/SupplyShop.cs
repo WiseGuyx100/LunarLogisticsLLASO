@@ -112,7 +112,7 @@ namespace LLASO.Orders
             day = 0;
             ClearList("CATALOG");
             CountPacked();
-            for (int d = 1; d <= MissionDays.Count; d++)
+            foreach (int d in MissionDays.InOrder)
             {
                 int n = d, left = 0;
                 foreach (Supply s in supplies) left += Mathf.Max(0, s.days[n] - Ordered(s)[n]);
@@ -271,6 +271,11 @@ namespace LLASO.Orders
                 return;
             }
             int[] before = Ordered(selected, true);
+            if (day > 0 && amount > 0 && before[day] >= selected.days[day])      // one more would be for another day, and no CTB of this day would take it
+            {
+                statusText.text = "DAY " + day + " ONLY NEEDS " + selected.days[day] + " OF THESE";
+                return;
+            }
             int n = Mathf.Max(0, InCart(selected) + amount);
             if (n > 0) cart[selected] = n;
             else cart.Remove(selected);
@@ -278,7 +283,7 @@ namespace LLASO.Orders
             if (day > 0 && amount > 0)
             {
                 int[] after = Ordered(selected, true);
-                for (int d = 1; d < day; d++) if (after[d] > before[d]) statusText.text = "THIS ONE GOES TO DAY " + d + ", WHICH STILL MISSES IT";
+                for (int d = day + 1; d <= MissionDays.Count; d++) if (after[d] > before[d]) statusText.text = "THIS ONE GOES TO DAY " + d + ", WHICH STILL MISSES IT";
             }
             RefreshRow(selected);
             RefreshOrder();

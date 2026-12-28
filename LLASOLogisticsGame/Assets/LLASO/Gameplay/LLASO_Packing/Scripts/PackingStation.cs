@@ -23,9 +23,9 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 7;
+        public const int Version = 8;
 
-        [Header("PACKING VERSION 7 (December 26, 2026). Filled in by LLASO > Build Packing Station.")]
+        [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
         [Tooltip("The closed CTB models, from 1U to 6U.")]
         public GameObject[] closedModels = new GameObject[5];
@@ -312,16 +312,16 @@ namespace LLASO.Packing
             return n;
         }
 
-        // The first day that still needs this supply packed, 0 when none does.
+        // The first day, from day 14 down, that still needs this supply packed. 0 when none does.
         int NextDay(Supply s)
         {
-            for (int d = 1; d <= MissionDays.Count; d++) if (ToPack(s, d) > 0) return d;
+            foreach (int d in MissionDays.InOrder) if (ToPack(s, d) > 0) return d;
             return 0;
         }
 
         int NextDay()
         {
-            for (int d = 1; d <= MissionDays.Count; d++) if (ToPack(d) > 0) return d;
+            foreach (int d in MissionDays.InOrder) if (ToPack(d) > 0) return d;
             return 0;
         }
 
@@ -336,7 +336,9 @@ namespace LLASO.Packing
                     return "Not in a " + bag.Cargo.name + " CTB. " + kind.name + " is " + kind.colorName + ".";
                 case Room.OtherDay:
                     int next = Instance != null ? Instance.NextDay(item.Supply) : 0;
-                    return next > 0 ? "Not for day " + bag.Day + ". This one is for day " + next + "." : "Every day already has enough of these.";
+                    if (next == 0) return "Every day already has enough of these.";
+                    int needed = item.Supply.days[bag.Day];
+                    return "Day " + bag.Day + (needed == 0 ? " doesn't need this." : needed == 1 ? " already has the one it needs." : " already has all " + needed + " it needs.") + " This one is for day " + next + ".";
                 case Room.TooHeavy: return "Too heavy for this " + bag.Kind.name + ". It holds " + bag.Kind.limit.ToString("0.#") + " kg.";
                 case Room.Full: return "No room left for this one.";
                 case Room.TooBig:
