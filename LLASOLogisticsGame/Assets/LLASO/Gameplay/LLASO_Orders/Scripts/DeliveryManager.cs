@@ -1,0 +1,711 @@
+using System.Collections;
+using System.Collections.Generic;
+using LLASO.PlayMode;
+using LLASO.Saving;
+using TMPro;
+using UnityEngine;
+
+namespace LLASO.Orders
+{
+    // Runs the deliveries: every order gets a truck at a free dock, the truck puts its supplies on the belt, and the belts
+    // carry them through Alpha to the red or blue pickup. Lives on the LLASO_Orders object and finds the warehouse itself,
+    // so the warehouse can be rebuilt without setting anything up again.
+    [DefaultExecutionOrder(-100)]       // lets go of a supply before FirstPersonPickup starts to move it
+    public class DeliveryManager : MonoBehaviour, IPlayModeLook
+    {
+        public static DeliveryManager Instance { get; private set; }
+
+        [Header("Setup (filled in by LLASO > Build Shop Deliveries)")]
+        public DeliveryTruck truckPrefab;
+        public string warehouseName = "LLASO_Warehouse_Playable";
+
+        [Header("Belts")]
+        public float beltSpeed = 0.8f;
+        public float gapBetweenItems = 0.12f;
+
+        [Header("Orders")]
+        [Tooltip("Orders that may wait while all four docks are busy.")]
+        public int maxWaitingOrders = 4;
+
+        [Header("Inspection (only used while the sorting station is in the scene)")]
+        [Tooltip("How many of the supplies arrive damaged. 0.1 = one in ten.")]
+        [Range(0f, 1f)] public float damagedShare = 0.1f;
+
+        const float SlotReach = 0.6f;           // a supply this close to a rack slot counts as stored
+
+        class Parcel
+        {
+            public Supply supply;
+            public bool damaged;
+        }
+
+        class Dock
+        {
+            public LineLayout.Lane lane;
+            public Transform items;
+            public readonly Queue<Parcel> inTruck = new Queue<Parcel>();    // didn't fit in the truck's row yet
+            public bool busy;
+            public List<Parcel> order;          // for the truck that isn't here yet
+        }
+
+        readonly List<Dock> docks = new List<Dock>();
+        readonly Queue<List<Parcel>> waiting = new Queue<List<Parcel>>();
+        readonly List<bool> damageBag = new List<bool>();
+        float bagShare = -1f;
+        readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
+        readonly Dictionary<string, TMP_Text> board = new Dictionary<string, TMP_Text>();
+        readonly Dictionary<Mesh, Material> beltMaterials = new Dictionary<Mesh, Material>();
+        readonly Dictionary<Material, float> beltTiles = new Dictionary<Material, float>();
+        readonly BeltLine line = new BeltLine();
+        readonly List<SupplyItem> offBelt = new List<SupplyItem>();     // carried, stored or lying around
+        readonly List<Vector3> rackSlots = new List<Vector3>();
+        LineLayout layout;
+        float nextCount;
+        int orderedCount, inspectedCount, storedCount;
+
+        // Where a kind of supply leaves the belt, when it is sorted into carts (LLASO_Carts).
+        public class Exit
+        {
+            public bool cold;               // on the blue side of the sorter
+            public float at;                // metres from the middle of the sorter
+        }
+
+        System.Func<Supply, Exit> exits;
+        System.Func<SupplyItem, bool> takeOff;
+
+        public bool Ready { get { return docks.Count > 0 && truckPrefab != null; } }
+        public bool CanOrder { get { return Ready && waiting.Count < maxWaitingOrders; } }
+
+        // How many of this item were ordered so far.
+        public int Ordered(string id)
+        {
+            int n;
+            return ordered.TryGetValue(id, out n) ? n : 0;
+        }
+
+        void Awake()
+        {
+            Instance = this;
+            if (GetComponent<ComputerFocus>() == null) gameObject.AddComponent<ComputerFocus>();
+            if (GetComponent<GameSave>() == null) gameObject.AddComponent<GameSave>();
+            GameObject warehouse = GameObject.Find(warehouseName);
+            Transform paths = warehouse != null ? warehouse.transform.Find("BeltPaths") : null;
+            if (paths == null)
+            {
+                Debug.LogError("Deliveries: " + warehouseName + " isn't in the scene (or is switched off). Run LLASO > Build Warehouse.");
+                return;
+            }
+            line.speed = beltSpeed;
+            line.gap = gapBetweenItems;
+            BuildLine(paths);
+            SetUpBelts(warehouse.transform);
+            foreach (TMP_Text t in warehouse.GetComponentsInChildren<TMP_Text>(true))
+                if (t.name.StartsWith("Count_")) board[t.name.Substring(6)] = t;
+            foreach (Transform t in warehouse.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Slot_L")) rackSlots.Add(t.position);
+            RefreshBoard();
+        }
+
+        // ---------------------------------------------------------------- orders
+
+        // Sends a truck. Returns the dock number, or 0 when the order waits for a free dock.
+        public int PlaceOrder(List<Supply> supplies)
+        {
+            foreach (Supply s in supplies) ordered[s.id] = Ordered(s.id) + 1;
+            orderedCount += supplies.Count;
+            RefreshBoard();
+
+            var parcels = new List<Parcel>();
+            int broken = 0;
+            foreach (Supply s in supplies)
+            {
+                Parcel p = new Parcel { supply = s, damaged = Inspecting && NextIsDamaged() };
+                if (p.damaged) broken++;
+                parcels.Add(p);
+            }
+            if (Inspecting) Debug.Log("Deliveries: " + broken + " of the " + parcels.Count + " supplies in this order arrive damaged.");
+
+            foreach (Dock d in docks)
+            {
+                if (d.busy) continue;
+                StartCoroutine(Deliver(d, parcels));
+                return d.lane.dock;
+            }
+            waiting.Enqueue(parcels);
+            return 0;
+        }
+
+        // Like drawing cards: out of every ten supplies exactly one is damaged (at 0.1), but nobody knows which one.
+        // Pure chance could leave a whole truck without any.
+        bool NextIsDamaged()
+        {
+            if (damagedShare <= 0f) return false;
+            if (damageBag.Count == 0 || bagShare != damagedShare)
+            {
+                bagShare = damagedShare;
+                damageBag.Clear();
+                int size = damagedShare >= 0.1f ? 10 : Mathf.RoundToInt(1f / damagedShare);
+                int broken = Mathf.Max(1, Mathf.RoundToInt(size * damagedShare));
+                for (int i = 0; i < size; i++) damageBag.Add(i < broken);
+            }
+            int n = Random.Range(0, damageBag.Count);
+            bool damaged = damageBag[n];
+            damageBag.RemoveAt(n);
+            return damaged;
+        }
+
+        IEnumerator Deliver(Dock dock, List<Parcel> supplies)
+        {
+            dock.busy = true;
+            dock.order = supplies;
+            while (SomeoneInTheWay(dock)) yield return null;
+
+            DeliveryTruck truck = Instantiate(truckPrefab, dock.lane.truckPosition, Quaternion.LookRotation(dock.lane.direction), transform);
+            truck.name = "Truck_Dock" + dock.lane.dock;
+            yield return truck.Appear();
+
+            dock.lane.track.gate = dock.lane.doorAt;
+            FillTruck(dock, supplies);
+            dock.order = null;
+            yield return truck.Open();
+
+            dock.lane.track.gate = float.PositiveInfinity;
+            while (!Unloaded(dock)) yield return null;
+
+            yield return truck.Close();
+            yield return truck.Vanish();
+            Destroy(truck.gameObject);
+
+            dock.busy = false;
+            if (waiting.Count > 0) StartCoroutine(Deliver(dock, waiting.Dequeue()));
+        }
+
+        // Never drops a truck on top of the player.
+        bool SomeoneInTheWay(Dock dock)
+        {
+            Vector3 middle = dock.lane.truckPosition + Vector3.up * 2f - dock.lane.direction * 9.5f;
+            foreach (Collider c in Physics.OverlapBox(middle, new Vector3(1.6f, 2f, 10f), Quaternion.LookRotation(dock.lane.direction)))
+                if (c is CharacterController) return true;
+            return false;
+        }
+
+        // The first item stands at the door, the rest in a row behind it. What doesn't fit moves up from the front later.
+        void FillTruck(Dock dock, List<Parcel> supplies)
+        {
+            float s = dock.lane.doorAt - 0.05f;
+            foreach (Parcel supply in supplies)
+            {
+                float length = supply.supply.size.z;
+                if (dock.inTruck.Count > 0 || s - length < 0f)
+                {
+                    dock.inTruck.Enqueue(supply);
+                    continue;
+                }
+                Spawn(dock, supply, s - length / 2f);
+                s -= length + line.gap;
+            }
+        }
+
+        void Spawn(Dock dock, Parcel parcel, float s)
+        {
+            Supply supply = parcel.supply;
+            BeltLoad load = NewLoad(SupplyItem.Create(supply, dock.items, parcel.damaged));
+            line.Put(dock.lane.track, load, s);
+            Vector3 position, forward;
+            line.Pose(load, out position, out forward);
+            load.item.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+        }
+
+        BeltLoad NewLoad(SupplyItem item)
+        {
+            BeltLoad load = new BeltLoad { half = item.size.z / 2f, wide = item.size.x / 2f, cold = item.cold, item = item, passed = item.inspected };
+            Exit exit = exits != null ? exits(item.Supply) : null;
+            if (exit == null) return load;
+            load.cold = exit.cold;
+            load.exitAt = exit.at;
+            return load;
+        }
+
+        bool Unloaded(Dock dock)
+        {
+            BeltLoad last = dock.lane.track.Last;
+            return dock.inTruck.Count == 0 && (last == null || last.s - last.half >= dock.lane.beltAt);
+        }
+
+        // ---------------------------------------------------------------- moving
+
+        void FixedUpdate()
+        {
+            if (docks.Count == 0) return;
+            LetGoOfTaken();
+
+            foreach (Dock d in docks)
+                if (d.inTruck.Count > 0 && line.HasRoom(d.lane.track, d.inTruck.Peek().supply.size.z / 2f))
+                {
+                    Parcel next = d.inTruck.Dequeue();
+                    Spawn(d, next, next.supply.size.z / 2f);
+                }
+
+            int before = layout.red.loads.Count + layout.cold.loads.Count;
+            line.Step(Time.fixedDeltaTime);
+            int through = layout.red.loads.Count + layout.cold.loads.Count - before;
+            if (through > 0)
+            {
+                inspectedCount += through;                      // they have been through Alpha
+                RefreshBoard();
+            }
+
+            TakeOff(layout.red);
+            TakeOff(layout.cold);
+            foreach (BeltTrack track in line.Tracks) Move(track);
+            if (Time.time >= nextCount)
+            {
+                nextCount = Time.time + 1f;
+                CountStored();
+            }
+        }
+
+        // The player can take a supply from anywhere on the line. The ones behind it move up.
+        void LetGoOfTaken()
+        {
+            foreach (BeltTrack track in line.Tracks)
+                for (int i = track.loads.Count - 1; i >= 0; i--)
+                {
+                    SupplyItem item = track.loads[i].item;
+                    if (item != null && !item.Held) continue;
+                    track.loads.RemoveAt(i);
+                    if (item == null) continue;
+                    item.LeaveBelt();
+                    offBelt.Add(item);
+                }
+        }
+
+        // Called by ConveyorBelt when a loose supply lies on a belt. False while there is no gap for it.
+        public bool PutBack(SupplyItem item)
+        {
+            if (docks.Count == 0) return false;
+            BeltLoad load = NewLoad(item);
+            if (!line.TryJoin(load, item.transform.position)) return false;
+            bool afterAlpha = load.track == layout.red || load.track == layout.cold;
+            if (exits != null && afterAlpha && (!item.inspected || load.track != (load.cold ? layout.cold : layout.red)))
+            {
+                line.Remove(load);                      // Alpha hasn't seen it, or its cart is on the other side
+                return false;
+            }
+            item.JoinBelt();
+            offBelt.Remove(item);
+            return true;
+        }
+
+        void Move(BeltTrack track)
+        {
+            foreach (BeltLoad load in track.loads)
+            {
+                if (load.item == null) continue;
+                Vector3 position, forward;
+                line.Pose(load, out position, out forward);
+                load.item.Ride(position, Quaternion.LookRotation(forward), Time.fixedDeltaTime);
+            }
+        }
+
+        void LateUpdate()
+        {
+            foreach (KeyValuePair<Material, float> m in beltTiles)
+                m.Key.mainTextureOffset = new Vector2(0f, -Mathf.Repeat(Time.time * beltSpeed / m.Value, 1f));
+        }
+
+        // ---------------------------------------------------------------- inspection (LLASO_Sorting)
+
+        public bool Inspecting { get; private set; }
+
+        // Every supply stops in the middle of Alpha from now on, until PassInspection or SendBack is called.
+        public void StartInspecting()
+        {
+            if (layout == null) return;
+            Inspecting = true;
+            layout.trunk.stopAt = layout.trunk.Length / 2f;
+        }
+
+        public Vector3 InspectionPoint { get { return layout != null ? layout.trunk.Point(layout.trunk.Length / 2f) : transform.position; } }
+
+        // The supply that stands still under Alpha, or null.
+        public SupplyItem UnderAlpha()
+        {
+            BeltLoad load = Stopped();
+            return load != null ? load.item : null;
+        }
+
+        BeltLoad Stopped()
+        {
+            if (!Inspecting) return null;
+            foreach (BeltLoad load in layout.trunk.loads)
+                if (!load.passed && Mathf.Abs(load.s - layout.trunk.stopAt) < 0.002f) return load.item != null ? load : null;
+            return null;
+        }
+
+        // It is fine: on to the red or the cold pickup.
+        public void PassInspection()
+        {
+            BeltLoad load = Stopped();
+            if (load == null) return;
+            load.passed = true;
+            load.item.inspected = true;
+        }
+
+        // It is damaged: it goes back to the seller. The price is refunded, and it no longer counts as ordered.
+        public void SendBack()
+        {
+            BeltLoad load = Stopped();
+            if (load == null) return;
+            line.Remove(load);
+            SupplyItem item = load.item;
+            ordered[item.id] = Mathf.Max(0, Ordered(item.id) - 1);
+            orderedCount = Mathf.Max(0, orderedCount - 1);
+            SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
+            if (shop != null) shop.Refund(item.Supply);
+            item.Gone = true;
+            StartCoroutine(Shrink(item));
+            RefreshBoard();
+        }
+
+        IEnumerator Shrink(SupplyItem item)
+        {
+            foreach (Collider c in item.GetComponents<Collider>()) c.enabled = false;       // too late to grab it
+            for (float t = 0f; t < 0.35f && item != null; t += Time.deltaTime)
+            {
+                item.transform.localScale = Vector3.one * Mathf.SmoothStep(1f, 0.01f, t / 0.35f);
+                yield return null;
+            }
+            if (item != null) Destroy(item.gameObject);
+        }
+
+        // ---------------------------------------------------------------- sorting into carts (LLASO_Carts)
+
+        // From now on everything rides to an exit of its own behind the sorter. "take" is asked about each supply that stands at
+        // its exit, and says true when it has taken it. Until then it waits there.
+        public void SortInto(float beltLength, System.Func<Supply, Exit> exitOf, System.Func<SupplyItem, bool> take)
+        {
+            exits = exitOf;
+            takeOff = take;
+            layout.red.EndAt(beltLength);
+            layout.cold.EndAt(beltLength);
+        }
+
+        // A point on the belt behind the sorter, "s" metres from the sorter's middle.
+        public Vector3 BehindSorter(bool coldSide, float s) { return (coldSide ? layout.cold : layout.red).Point(s); }
+
+        void TakeOff(BeltTrack track)
+        {
+            if (takeOff == null) return;
+            for (int i = track.loads.Count - 1; i >= 0; i--)
+            {
+                BeltLoad load = track.loads[i];
+                if (load.item == null || load.s < load.exitAt - 0.002f || !takeOff(load.item)) continue;
+                track.loads.RemoveAt(i);
+                offBelt.Add(load.item);
+            }
+        }
+
+        // ---------------------------------------------------------------- pickups
+
+        // For the robots: the supply waiting at the end of the red or the blue line, or null. It stays there until it is taken.
+        public SupplyItem WaitingAtPickup(bool coldSide)
+        {
+            BeltLoad load = Arrived(coldSide);
+            return load != null ? load.item : null;
+        }
+
+        // Takes that supply off the line. The caller moves it from here on (it is kinematic), and the next one rolls up.
+        public SupplyItem TakeFromPickup(bool coldSide)
+        {
+            BeltLoad load = Arrived(coldSide);
+            if (load == null) return null;
+            line.Remove(load);
+            offBelt.Add(load.item);
+            return load.item;
+        }
+
+        BeltLoad Arrived(bool coldSide)
+        {
+            if (layout == null) return null;
+            BeltTrack track = coldSide ? layout.cold : layout.red;
+            if (track.loads.Count == 0) return null;
+            BeltLoad front = track.loads[0];
+            return front.s + front.half > track.Length - 0.01f ? front : null;
+        }
+
+        // Stored = put down on one of the warehouse racks.
+        void CountStored()
+        {
+            int n = 0;
+            for (int i = offBelt.Count - 1; i >= 0; i--)
+            {
+                SupplyItem item = offBelt[i];
+                if (item == null) offBelt.RemoveAt(i);
+                else if (!item.Held && OnRack(item.Place)) n++;
+            }
+            if (n == storedCount) return;
+            storedCount = n;
+            RefreshBoard();
+        }
+
+        bool OnRack(Vector3 place)
+        {
+            foreach (Vector3 slot in rackSlots)
+                if ((slot - place).sqrMagnitude < SlotReach * SlotReach) return true;
+            return false;
+        }
+
+        void RefreshBoard()
+        {
+            Show("Ordered", orderedCount);
+            Show("Inspected", inspectedCount);
+            Show("Stored", storedCount);
+        }
+
+        void Show(string column, int count)
+        {
+            TMP_Text t;
+            if (board.TryGetValue(column, out t)) t.text = count.ToString();
+        }
+
+        // ---------------------------------------------------------------- saved games (LLASO_Save)
+
+        bool StillInTruck(Dock d, BeltLoad load) { return d.busy && load.s - load.half < d.lane.beltAt; }
+
+        // "number" gives a supply its place in the list of items. What is still in a truck isn't in that list.
+        public void Write(Mission m, System.Func<SupplyItem, int> number)
+        {
+            foreach (KeyValuePair<string, int> o in ordered) m.ordered.Add(new OrderCount { id = o.Key, count = o.Value });
+            m.orderedCount = orderedCount;
+            m.inspectedCount = inspectedCount;
+
+            foreach (Dock d in docks)
+            {
+                if (!d.busy) continue;
+                TruckState truck = new TruckState { dock = d.lane.dock };
+                foreach (BeltLoad load in d.lane.track.loads)
+                    if (load.item != null && StillInTruck(d, load)) truck.parcels.Add(new ParcelState { id = load.item.id, damaged = load.item.damaged });
+                Write(truck, d.inTruck);
+                if (d.order != null) Write(truck, d.order);
+                if (truck.parcels.Count > 0) m.trucks.Add(truck);
+            }
+            foreach (List<Parcel> order in waiting)
+            {
+                TruckState truck = new TruckState();
+                Write(truck, order);
+                m.trucks.Add(truck);
+            }
+
+            var tracks = new List<BeltTrack>(line.Tracks);
+            m.tracks = tracks.Count;
+            for (int t = 0; t < tracks.Count; t++)
+                foreach (BeltLoad load in tracks[t].loads)
+                {
+                    int i = load.item != null ? number(load.item) : -1;
+                    if (i >= 0) m.belts.Add(new RideState { item = i, track = t, from = load.from != null ? tracks.IndexOf(load.from) : -1, s = load.s });
+                }
+        }
+
+        static void Write(TruckState truck, IEnumerable<Parcel> parcels)
+        {
+            foreach (Parcel p in parcels) truck.parcels.Add(new ParcelState { id = p.supply.id, damaged = p.damaged });
+        }
+
+        public HashSet<SupplyItem> InTrucks()
+        {
+            var all = new HashSet<SupplyItem>();
+            foreach (Dock d in docks)
+                foreach (BeltLoad load in d.lane.track.loads) if (load.item != null && StillInTruck(d, load)) all.Add(load.item);
+            return all;
+        }
+
+        // Empties the belts and the docks. The supplies themselves are removed by GameSave.
+        public void Clear()
+        {
+            StopAllCoroutines();
+            foreach (DeliveryTruck truck in GetComponentsInChildren<DeliveryTruck>(true))
+            {
+                truck.gameObject.SetActive(false);
+                Destroy(truck.gameObject);
+            }
+            foreach (Dock d in docks)
+            {
+                d.busy = false;
+                d.order = null;
+                d.inTruck.Clear();
+                d.lane.track.gate = float.PositiveInfinity;
+            }
+            foreach (BeltTrack track in line.Tracks) { track.loads.Clear(); track.lastServed = null; }
+            waiting.Clear();
+            ordered.Clear();
+            offBelt.Clear();
+            orderedCount = inspectedCount = storedCount = 0;
+            RefreshBoard();
+        }
+
+        // After Clear. "items" are the supplies of the save file, already in the world. An entry is null when the catalog lost it.
+        // Returns the ones that Alpha let through and that are on their way to a cart.
+        public List<SupplyItem> Read(Mission m, List<SupplyItem> items, Dictionary<string, Supply> catalog)
+        {
+            foreach (OrderCount o in m.ordered) ordered[o.id] = o.count;
+            orderedCount = m.orderedCount;
+            inspectedCount = m.inspectedCount;
+
+            var tracks = new List<BeltTrack>(line.Tracks);
+            var riding = new HashSet<SupplyItem>();
+            var sorted = new List<SupplyItem>();
+            if (m.tracks == tracks.Count)                           // else the warehouse was rebuilt, and they are loose supplies
+                foreach (RideState r in m.belts)
+                {
+                    SupplyItem item = GameSave.At(items, r.item);
+                    if (item == null || r.track < 0 || r.track >= tracks.Count) continue;
+                    BeltLoad load = NewLoad(item);
+                    line.Put(tracks[r.track], load, r.s);
+                    if (r.from >= 0 && r.from < tracks.Count) load.from = tracks[r.from];
+                    item.Body.isKinematic = true;
+                    Vector3 position, forward;
+                    line.Pose(load, out position, out forward);
+                    item.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+                    riding.Add(item);
+                    BeltTrack on = tracks[r.track];
+                    if (item.inspected && (on == layout.trunk || on == layout.red || on == layout.cold)) sorted.Add(item);
+                }
+            foreach (SupplyItem item in items) if (item != null && !riding.Contains(item)) offBelt.Add(item);
+
+            foreach (TruckState truck in m.trucks)
+            {
+                var parcels = new List<Parcel>();
+                foreach (ParcelState p in truck.parcels)
+                {
+                    Supply s;
+                    if (catalog.TryGetValue(p.id, out s)) parcels.Add(new Parcel { supply = s, damaged = p.damaged });
+                }
+                if (parcels.Count == 0) continue;
+                Dock dock = docks.Find(d => d.lane.dock == truck.dock && !d.busy);
+                if (dock == null) dock = docks.Find(d => !d.busy);
+                if (dock != null) StartCoroutine(Deliver(dock, parcels));
+                else waiting.Enqueue(parcels);
+            }
+            RefreshBoard();
+            return sorted;
+        }
+
+        // ---------------------------------------------------------------- building the line from the warehouse's BeltPaths
+
+        void BuildLine(Transform paths)
+        {
+            layout = Plan(line, paths);
+            foreach (LineLayout.Lane lane in layout.lanes)
+            {
+                Dock d = new Dock { lane = lane, items = new GameObject("Items_Dock" + lane.dock).transform };
+                d.items.SetParent(transform, false);
+                docks.Add(d);
+            }
+        }
+
+        static LineLayout Plan(BeltLine line, Transform paths)
+        {
+            var lanes = new Vector3[4][];
+            for (int i = 0; i < 4; i++) lanes[i] = Points(paths, "Path_Dock" + (i + 1) + "_To_Sorter");
+            return new LineLayout(line, lanes, Points(paths, "Path_Sorter_To_Red"), Points(paths, "Path_Sorter_To_Cold"));
+        }
+
+        // The same outside of Play. Null when the warehouse isn't there.
+        public LineLayout Plan()
+        {
+            GameObject warehouse = GameObject.Find(warehouseName);
+            Transform paths = warehouse != null ? warehouse.transform.Find("BeltPaths") : null;
+            return paths != null ? Plan(new BeltLine(), paths) : null;
+        }
+
+        // LLASO > Transform to Play Mode. A truck only comes with an order, so its place gets lines.
+        public void ShowInScene(PlayLook look)
+        {
+            LineLayout plan = Plan();
+            if (plan == null) return;
+            foreach (LineLayout.Lane lane in plan.lanes)
+                look.Mark("Truck, dock " + lane.dock, lane.truckPosition + Vector3.up * 2f - lane.direction * 9.5f, Quaternion.LookRotation(lane.direction), new Vector3(2.6f, 4f, 19f));
+        }
+
+        static Vector3[] Points(Transform paths, string name)
+        {
+            Transform path = paths.Find(name);
+            var points = new Vector3[path.childCount];
+            for (int i = 0; i < points.Length; i++) points[i] = path.Find("P" + i).position;
+            return points;
+        }
+
+        // ---------------------------------------------------------------- the belts themselves
+
+        void SetUpBelts(Transform warehouse)
+        {
+            foreach (MeshRenderer r in warehouse.GetComponentsInChildren<MeshRenderer>())
+            {
+                Transform belt = r.transform;
+                while (belt != warehouse && !belt.name.EndsWith("_Belt")) belt = belt.parent;
+                if (belt == warehouse) continue;
+                ScrollBelt(r);
+                Push(r.gameObject, belt.position, belt.forward);
+            }
+            Vector3 along = (layout.trunk.Point(layout.trunk.Length) - layout.trunk.Point(0f)).normalized;
+            Vector3 toRed = (layout.red.Point(1f) - layout.red.Point(0f)).normalized;
+            Deck(warehouse, "MainBelt/MergeDeck", along);
+            Deck(warehouse, "MainBelt/SorterDeck", toRed);
+            Deck(warehouse, "RedLine/Pickup_Red", toRed);
+            Deck(warehouse, "ColdLine/Pickup_Cold", (layout.cold.Point(1f) - layout.cold.Point(0f)).normalized);
+            Deck(warehouse, "PackingLine/Pickup_Packed", null);
+
+            // Alpha has no collider, so loose boxes get an invisible bed through it
+            GameObject bed = new GameObject("AlphaBed");
+            bed.transform.SetParent(transform, false);
+            bed.transform.SetPositionAndRotation(layout.trunk.Point(layout.trunk.Length / 2f), Quaternion.LookRotation(along));
+            bed.transform.position = new Vector3(bed.transform.position.x, layout.trunk.Point(0f).y - LineLayout.OnBelt - 0.05f, bed.transform.position.z);
+            bed.AddComponent<BoxCollider>().size = new Vector3(0.9f, 0.1f, 2.44f);
+            Push(bed, bed.transform.position, along);
+        }
+
+        void Deck(Transform warehouse, string path, Vector3? direction)
+        {
+            Transform deck = warehouse.Find(path);
+            if (deck == null) return;
+            foreach (Collider c in deck.GetComponentsInChildren<Collider>()) Push(c.gameObject, deck.position, direction ?? deck.forward);
+        }
+
+        void Push(GameObject surface, Vector3 center, Vector3 direction)
+        {
+            ConveyorBelt b = surface.AddComponent<ConveyorBelt>();
+            b.center = center;
+            b.direction = direction;
+            b.speed = beltSpeed;
+        }
+
+        // All belts of one length share a material, so the arrows run at the real speed and cost next to nothing.
+        void ScrollBelt(MeshRenderer r)
+        {
+            MeshFilter mf = r.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) return;
+            Material[] mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || mats[i].mainTexture == null || !mats[i].mainTexture.name.EndsWith("belt")) continue;
+                Material moving;
+                if (!beltMaterials.TryGetValue(mf.sharedMesh, out moving))
+                {
+                    moving = new Material(mats[i]);
+                    beltMaterials[mf.sharedMesh] = moving;
+                    float length = mf.sharedMesh.bounds.size.z;
+                    beltTiles[moving] = length / Mathf.Max(1f, Mathf.Round(length / 0.9f));     // one picture is about 0.9 m
+                }
+                mats[i] = moving;
+            }
+            r.sharedMaterials = mats;
+        }
+
+        void OnDestroy()
+        {
+            foreach (Material m in beltMaterials.Values) Destroy(m);
+            if (Instance == this) Instance = null;
+        }
+    }
+}

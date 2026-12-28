@@ -1,9 +1,10 @@
 using System;
 using System.Collections;
+using LLASO.PlayMode;
 using TMPro;
 using UnityEngine;
 
-public class ComputerScreen : MonoBehaviour
+public class ComputerScreen : MonoBehaviour, IPlayModeLook
 {
     [Header("Whole computer UI")]
     public GameObject computerUI;
@@ -99,6 +100,13 @@ public class ComputerScreen : MonoBehaviour
         PlayerPrefs.DeleteKey(LoginKey);
         PlayerPrefs.Save();
         Debug.Log("[LLASO] The computer asks for the login again.");
+    }
+
+    // LLASO > Transform to Play Mode: the sticky note is there, and the computer is off.
+    public void ShowInScene(PlayLook look)
+    {
+        if (stickyNote && gameObject.name.StartsWith("Monitor")) LoginNote.Attach(look.Copy(transform), correctUser, correctPassword);
+        look.Hide(computerUI);
     }
 
     void Start()
