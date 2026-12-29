@@ -23,6 +23,7 @@ namespace LLASO.Saving
         public List<LessonState> alpha = new List<LessonState>();
         public string delta = "";               // CartRobot.Save()
         public string hotel = "";               // PackRobot.Save()
+        public string bob = "";                 // BobCrane.Save()
     }
 
     [Serializable] public class LessonState { public string name; public int inARow; public bool known; }
@@ -40,6 +41,7 @@ namespace LLASO.Saving
         public List<CartState> carts = new List<CartState>();
         public List<CtbState> ctbs = new List<CtbState>();
         public List<RackState> racks = new List<RackState>();
+        public List<ShelfState> shelves = new List<ShelfState>();
     }
 
     [Serializable] public class ItemState { public string id; public bool damaged, inspected; public Vector3 at; public Quaternion turn; }
@@ -60,7 +62,10 @@ namespace LLASO.Saving
         public bool coming;                     // still on the belt, but its place in the cart is taken
     }
 
-    [Serializable] public class CartState { public string cargo; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
+    // "stored" is the place on top of a red rack, or empty.
+    [Serializable] public class CartState { public string cargo, stored = ""; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
     [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open, robot, scanned; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
     [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public List<PlaceState> things = new List<PlaceState>(); }
+    // One part of a shelf in a red rack.
+    [Serializable] public class ShelfState { public string shelf; public List<PlaceState> things = new List<PlaceState>(); }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Orders;
 using LLASO.PlayMode;
+using LLASO.Storage;
 using TMPro;
 using UnityEngine;
 
@@ -17,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 7;
+        public const int Version = 8;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -57,6 +58,7 @@ namespace LLASO.Robots
         public RobotDriver Driver { get { return driver; } }
         public bool Pushes { get { return pushes; } }
         public string Doing { get { return doing; } }
+        public SupplyCart Target { get { return target; } }
         public bool Works { get { return lesson.known && !onBreak && bot != null && !bot.IsControlled; } }
 
         // For saved games (LLASO_Save): everything Delta has learned, as text. Load with an empty text makes it forget everything.
@@ -258,7 +260,7 @@ namespace LLASO.Robots
         {
             if (seen == null || seen.leftAt < 0f) return;
             SupplyCart c = seen.cart;
-            if (c == null) { seen = null; return; }
+            if (c == null || station.IsUp(c)) { seen = null; return; }     // Bob has it now
             float since = Time.time - seen.leftAt;
             bool good = RightPlace(c, c.transform.position);
             if (good ? since < 1f && !now : !now && since < 12f && !(since > 3f && PlayerAway(c.transform.position) > 6f)) return;
@@ -577,6 +579,7 @@ namespace LLASO.Robots
             {
                 if (c.Count == 0 || !c.Ready || c == station.Pushed || c == station.RobotHas || later.ContainsKey(c)) continue;
                 if (Time.time < fullUntil[IsGear(c) ? 1 : 0]) continue;
+                if (c == station.CraneWants || (BobCrane.Instance != null && BobCrane.Instance.Keeps(c))) continue;      // that one goes to the storage
                 float score = habits.Score(KindOf(c), c.Filled);
                 if (station.InPlace(c))
                 {
@@ -606,7 +609,7 @@ namespace LLASO.Robots
         IEnumerator Move(SupplyCart c)
         {
             target = c;
-            driver.stop = () => bot.IsControlled || giveUp || c == null || c == station.Pushed;
+            driver.stop = () => bot.IsControlled || giveUp || c == null || c == station.Pushed || station.IsUp(c);
             yield return driver.Look();
             if (c == null) yield break;
 
@@ -651,7 +654,7 @@ namespace LLASO.Robots
                 yield return driver.Look();
             }
             if (!found) { NotNow(c); yield break; }
-            if (c == null || c == station.Pushed || Pose2.Of(c.transform).Distance(cart) > 0.05f) yield break;
+            if (c == null || c == station.Pushed || station.IsUp(c) || Pose2.Of(c.transform).Distance(cart) > 0.05f) yield break;
 
             PassThroughCarts();
             yield return driver.Straight(wait);

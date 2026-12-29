@@ -9,6 +9,7 @@ using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.Robots;
 using LLASO.Sorting;
+using LLASO.Storage;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,8 +18,8 @@ using UnityEngine.UI;
 namespace LLASO.Saving
 {
     // Saved games. Saves by itself every few seconds and when the game stops, and loads by itself when it starts.
-    //   training   what Alpha, Delta and Hotel have learned
-    //   mission    money, orders, trucks, belts, carts, CTBs, racks, and every supply that lies around
+    //   training   what Alpha, Delta, Hotel and Bob have learned
+    //   mission    money, orders, trucks, belts, carts, the red racks, CTBs, rolling racks, and every supply that lies around
     // The file is on this computer only (LLASO > Saved Game > Show the Save File). Start again with the SAVED GAME button on the
     // office computer, or in the same menu.
     //
@@ -26,7 +27,7 @@ namespace LLASO.Saving
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 2;           // of these scripts
+        public const int Version = 3;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
 
@@ -106,6 +107,7 @@ namespace LLASO.Saving
             if (alpha != null && alpha.Ready) file.training.alpha = alpha.WriteLessons();
             if (CartRobot.Instance != null) file.training.delta = CartRobot.Instance.Save();
             if (PackRobot.Instance != null) file.training.hotel = PackRobot.Instance.Save();
+            if (BobCrane.Instance != null) file.training.bob = BobCrane.Instance.Save();
             if (!canSaveMission || !StationsReady()) return;
 
             Mission m = new Mission();
@@ -125,6 +127,7 @@ namespace LLASO.Saving
             };
             deliveries.Write(m, number);
             CartStation.Instance.Write(m, number);
+            if (StorageStation.Instance != null) StorageStation.Instance.Write(m, number);
             LoadingStation.Instance.Write(m, number, PackingStation.Instance.Write(m, number));
             file.mission = m;
             file.hasMission = true;
@@ -209,6 +212,7 @@ namespace LLASO.Saving
             if (AlphaStation.Instance != null && AlphaStation.Instance.Ready) AlphaStation.Instance.ReadLessons(file.training.alpha);
             if (CartRobot.Instance != null) CartRobot.Instance.Load(file.training.delta);
             if (PackRobot.Instance != null) PackRobot.Instance.Load(file.training.hotel);
+            if (BobCrane.Instance != null) BobCrane.Instance.Load(file.training.bob);
         }
 
         // Clears the whole warehouse and puts everything back the way it is in "file". All in one frame.
@@ -217,6 +221,7 @@ namespace LLASO.Saving
             Mission m = file.mission;
             if (CartRobot.Instance != null) CartRobot.Instance.StartFresh();
             if (PackRobot.Instance != null) PackRobot.Instance.StartFresh();
+            if (BobCrane.Instance != null) BobCrane.Instance.StartFresh();
             LoadingStation.Instance.Clear();
             PackingStation.Instance.Clear();
             CartStation.Instance.Clear();
@@ -329,12 +334,13 @@ namespace LLASO.Saving
             foreach (ComputerScreen c in computers) if (c != null) c.inputLocked = false;
         }
 
-        // The four lines on the screen.
+        // The five lines on the screen.
         public string[] Summary()
         {
             AlphaStation alpha = AlphaStation.Instance;
             CartRobot delta = CartRobot.Instance;
             PackRobot hotel = PackRobot.Instance;
+            BobCrane bob = BobCrane.Instance;
             LoadingStation loading = LoadingStation.Instance;
             return new[]
             {
@@ -342,6 +348,7 @@ namespace LLASO.Saving
                 alpha != null && alpha.Ready ? "Knows " + alpha.Lessons.Known + " of " + alpha.Lessons.lessons.Count : "-",
                 delta == null ? "-" : delta.Lesson.known ? "Moves the carts alone" : "Watched " + delta.Lesson.inARow + " of " + delta.Lesson.need,
                 hotel == null ? "-" : hotel.Lesson.known ? "Packs CTBs alone" : "Watched " + hotel.Lesson.inARow + " of " + hotel.Lesson.need,
+                bob == null ? "-" : bob.Lesson.known ? "Stores the carts alone" : "Watched " + bob.Lesson.inARow + " of " + bob.Lesson.need,
             };
         }
 

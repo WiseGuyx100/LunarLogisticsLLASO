@@ -18,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(210)]
     public class PackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const string Name = "Hotel";
         public static PackRobot Instance { get; private set; }
 
@@ -620,7 +620,7 @@ namespace LLASO.Robots
             return false;
         }
 
-        bool Free(SupplyCart c) { return c != null && c != station.Pushed && c != station.RobotHas && ByTheBenches(c); }
+        bool Free(SupplyCart c) { return c != null && c != station.Pushed && c != station.RobotHas && !station.IsUp(c) && ByTheBenches(c); }
 
         // Did a cart arrive, or something else change, since it last thought about it?
         bool SomethingNew()

@@ -8,14 +8,14 @@ namespace LLASO.Saving
     // The SAVED GAME screen on the office computer, in the same look as Alpha's screen.
     public class SaveScreen
     {
-        const float W = 1080f, H = 792f;
+        const float W = 1080f, H = 812f;
         const int OnTop = 950;              // above the computer (900), below the tablet's pop-up (1000)
-        static readonly string[] Names = { "Mission", "Alpha", "Delta", "Hotel" };
+        static readonly string[] Names = { "Mission", "Alpha", "Delta", "Hotel", "Bob" };
         const string Mission = "New mission", Everything = "Start all over", Sure = "Sure? Click again";
 
         readonly GameObject root;
         readonly TMP_FontAsset font;
-        readonly TextMeshProUGUI[] lines = new TextMeshProUGUI[4];
+        readonly TextMeshProUGUI[] lines = new TextMeshProUGUI[Names.Length];
         readonly TextMeshProUGUI mission, everything;
         int asked;                          // which button was clicked once: 1 or 2
 
@@ -50,9 +50,9 @@ namespace LLASO.Saving
 
             for (int i = 0; i < lines.Length; i++)
             {
-                Transform row = Look.Box("Row", panel, 32f, 128f + i * 92f, W - 64f, 80f, Look.Panel).transform;
-                Look.Text("Name", row, font, 24f, 0f, 260f, 80f, Names[i], 52f, Look.Soft);
-                lines[i] = Look.Text("Text", row, font, 300f, 0f, W - 388f, 80f, "", 52f, Color.white);
+                Transform row = Look.Box("Row", panel, 32f, 118f + i * 82f, W - 64f, 72f, Look.Panel).transform;
+                Look.Text("Name", row, font, 24f, 0f, 260f, 72f, Names[i], 50f, Look.Soft);
+                lines[i] = Look.Text("Text", row, font, 300f, 0f, W - 388f, 72f, "", 50f, Color.white);
             }
 
             mission = Choice(panel, 32f, Look.Blue, "The robots keep their training.", () => Click(1, save));
@@ -62,9 +62,9 @@ namespace LLASO.Saving
 
         TextMeshProUGUI Choice(Transform panel, float x, Color color, string what, UnityEngine.Events.UnityAction click)
         {
-            Button b = Clickable("Choice", panel, x, 524f, 500f, 140f, color, "", 64f);
+            Button b = Clickable("Choice", panel, x, 548f, 500f, 140f, color, "", 64f);
             b.onClick.AddListener(click);
-            Look.Text("What", panel, font, x, 678f, 500f, 60f, what, 40f, Look.Soft, TextAlignmentOptions.Center);
+            Look.Text("What", panel, font, x, 700f, 500f, 60f, what, 40f, Look.Soft, TextAlignmentOptions.Center);
             return b.GetComponentInChildren<TextMeshProUGUI>(true);
         }
 

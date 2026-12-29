@@ -5,6 +5,7 @@ using LLASO.Packing;
 using LLASO.PlayMode;
 using LLASO.Robots;
 using LLASO.Saving;
+using LLASO.Storage;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +20,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 5;
+        public const int Version = 6;
 
         public static CartStation Instance { get; private set; }
 
@@ -56,6 +57,7 @@ namespace LLASO.Carts
 
         readonly List<Bay> bays = new List<Bay>();
         readonly List<SupplyCart> carts = new List<SupplyCart>();
+        readonly List<SupplyCart> up = new List<SupplyCart>();         // hanging from Bob, or on top of a red rack
         readonly List<SupplyCart> folding = new List<SupplyCart>();
         DeliveryManager deliveries;
         ComputerFocus focus;
@@ -79,7 +81,8 @@ namespace LLASO.Carts
         string message;
         float messageUntil;
 
-        public IReadOnlyList<SupplyCart> Carts { get { return carts; } }
+        public IReadOnlyList<SupplyCart> Carts { get { return carts; } }           // the ones on the floor
+        public IReadOnlyList<SupplyCart> Up { get { return up; } }
         public SupplyCart Pushed { get { return pushing; } }
         public static bool IsPushing { get { return Instance != null && Instance.pushing != null; } }
 
@@ -125,6 +128,7 @@ namespace LLASO.Carts
             from.SortInto(BeltEnd, s => BayOf(s).exit, Drop);
             Instance = this;
             ready = true;
+            StorageStation.StartUp(this, warehouse.transform, font);         // first: the robots have to know where its control post stands
             CartRobot.StartUp(this, font);
             PackRobot.StartUp(this, font);
             Debug.Log("Carts: version " + Version + " is running, with " + bays.Count + " sorting carts.");
@@ -198,6 +202,7 @@ namespace LLASO.Carts
                     look.Cart(place, SupplyCart.ModelOf(kind), kind);
                 });
             }
+            StorageStation.ShowInScene(show, warehouse, font);
             CartRobot.ShowInScene(show, look, font);
             PackRobot.ShowInScene(show, font);
         }
@@ -413,7 +418,7 @@ namespace LLASO.Carts
                 action = robot.Answers ? Do.Robot : prompt != "" ? Do.Explain : Do.Nothing;
                 return;
             }
-            if (cart == null || (LoadingStation.Instance != null && LoadingStation.Instance.Distance(view) <= distance)) { cart = null; return; }
+            if (cart == null || (LoadingStation.Instance != null && LoadingStation.Instance.Distance(view) <= distance) || StorageStation.Distance(view) <= distance) { cart = null; return; }
 
             ItemInfo held = inspector != null ? inspector.heldItem : null;
             if (held != null)
@@ -561,6 +566,12 @@ namespace LLASO.Carts
                 state.inPlace = InPlace(c);
                 if (state.inPlace || c.Count > 0) m.carts.Add(state);
             }
+            foreach (SupplyCart c in up)
+            {
+                CartState state = c.Write(number);
+                if (StorageStation.Instance != null) StorageStation.Instance.WriteCart(c, state);
+                if (c.Count > 0) m.carts.Add(state);
+            }
         }
 
         // Takes all carts away. New ones roll up by themselves, unless Read puts others there in the same frame.
@@ -575,6 +586,9 @@ namespace LLASO.Carts
             message = null;
             carts.AddRange(folding);
             folding.Clear();
+            carts.AddRange(up);
+            up.Clear();
+            if (StorageStation.Instance != null) StorageStation.Instance.Clear();
             foreach (SupplyCart c in carts)
             {
                 c.gameObject.SetActive(false);
@@ -601,12 +615,14 @@ namespace LLASO.Carts
                 SupplyCart c = SupplyCart.Create(b.kind, look, transform);
                 c.transform.SetPositionAndRotation(inPlace ? b.place.position : state.at, inPlace ? b.place.rotation : state.turn);
                 c.Read(state, items);
+                if (!string.IsNullOrEmpty(state.stored) && StorageStation.Instance != null && StorageStation.Instance.ReadCart(c, state.stored)) { c.ForgetAll(); up.Add(c); continue; }
                 carts.Add(c);
                 if (inPlace) b.cart = c;
                 else c.ForgetAll();
             }
             foreach (SupplyItem s in sorted) BayOf(s.Supply).coming.Add(s);
             foreach (Bay b in bays) KeepPlaces(b);
+            if (StorageStation.Instance != null) StorageStation.Instance.Read(m, items);
         }
 
         // ---------------------------------------------------------------- pushing
@@ -697,6 +713,27 @@ namespace LLASO.Carts
             robotHas = null;
             if (b != null) BackInPlace(b);
         }
+
+        // ---- Bob, who lifts them (LLASO_Storage)
+
+        public SupplyCart CraneWants { get; set; }                  // he is on his way to this one
+        public bool IsUp(SupplyCart c) { return up.Contains(c); }
+
+        // From here on it hangs from the crane. False when somebody has it.
+        public bool CraneTakes(SupplyCart c)
+        {
+            if (up.Contains(c)) return true;                        // from the top of a rack
+            if (c == null || Held(c) || !c.Ready || c == leavingFrom || (waiting != Do.Nothing && c == cart) || !carts.Contains(c)) return false;
+            c.ForgetAll();
+            carts.Remove(c);
+            up.Add(c);
+            Bay b = bays.Find(q => q.cart == c);
+            if (b != null) b.cart = null;                           // a new one comes as soon as this one is in the air
+            return true;
+        }
+
+        // Back on the floor.
+        public void CraneLeaves(SupplyCart c) { if (up.Remove(c)) carts.Add(c); }
 
         // Out of its place, so a new one can come.
         void OnItsWay(SupplyCart c)
@@ -893,8 +930,13 @@ namespace LLASO.Carts
             DrawCart(shown, y + h + size * 0.45f, size);
         }
 
-        static void Line(string words, bool key, float y, float size, float h)
+        static void Line(string words, bool key, float y, float size, float h) { Line(words, key ? "E" : null, y, size, h); }
+
+        // Also for the storage. "letter" is the key to press, null when it is only an explanation.
+        public static void Line(string words, string letter, float y, float size, float h)
         {
+            bool key = letter != null;
+            if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             style.fontSize = Mathf.RoundToInt(size * (key ? 1f : 0.8f));
             GUIContent label = new GUIContent(words);
             float text = style.CalcSize(label).x, pad = size * 0.6f, cap = key ? size * 1.5f : 0f;
@@ -908,7 +950,7 @@ namespace LLASO.Carts
                 Fill(new Rect(c.x - 2f, c.y - 2f, cap + 4f, cap + 4f), Green);
                 Fill(c, Color.white);
                 style.normal.textColor = Dark;
-                GUI.Label(c, "E", style);
+                GUI.Label(c, letter, style);
             }
             style.normal.textColor = Color.white;
             GUI.Label(new Rect(panel.xMax - pad - text - 4f, panel.y, text + 4f, h), label, style);
