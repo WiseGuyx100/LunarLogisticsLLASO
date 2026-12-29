@@ -82,7 +82,16 @@ namespace LLASO.Packing
             GameObject g = new GameObject("Closed");
             g.transform.SetParent(parent, false);
             AddLabels(g.transform, kind.size, cargo, day);
-            GameObject model = models[System.Array.IndexOf(CtbKinds.All, kind)];
+            GameObject model = models[kind.id];
+            Transform holder = g.transform;
+            CtbKind like = model == null && kind.like != null ? CtbKinds.Named(kind.like) : null;
+            if (like != null && models[like.id] != null)            // a size without a model of its own: the other one, made to fit
+            {
+                model = models[like.id];
+                holder = new GameObject("Fitted").transform;
+                holder.SetParent(g.transform, false);
+                holder.localScale = new Vector3(kind.size.x / like.size.x, kind.size.y / like.size.y, kind.size.z / like.size.z);
+            }
             if (model == null)
             {
                 Vector3 s = kind.size;
@@ -95,7 +104,7 @@ namespace LLASO.Packing
             foreach (MeshRenderer r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
                 GameObject part = new GameObject(r.name);
-                part.transform.SetParent(g.transform, false);
+                part.transform.SetParent(holder, false);
                 if (r.transform != root)
                 {
                     part.transform.localPosition = r.transform.localPosition;

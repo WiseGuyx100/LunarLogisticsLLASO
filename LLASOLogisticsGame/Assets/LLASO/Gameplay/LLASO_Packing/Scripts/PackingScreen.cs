@@ -6,10 +6,10 @@ using UnityEngine.UI;
 
 namespace LLASO.Packing
 {
-    // The CTB screen between the packing benches: fourteen days, five sizes, one color for each kind of cargo, one button.
+    // The CTB screen between the packing benches: fourteen days, six sizes, one color for each kind of cargo, one button.
     public class PackingScreen
     {
-        const float W = 1680f, H = 1030f, CardW = 312f, CardH = 470f, PerMetre = 270f;
+        const float W = 1680f, H = 1030f, CardW = 257f, CardH = 470f, PerMetre = 230f;
         const int OnTop = 950;              // the same height as Alpha's screen
 
         class Card { public Image back; public TextMeshProUGUI name; public Image rimTop, rimLeft, rimRight; }

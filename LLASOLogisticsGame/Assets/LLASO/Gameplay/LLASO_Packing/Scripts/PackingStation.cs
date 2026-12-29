@@ -23,11 +23,11 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 10;
+        public const int Version = 11;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
-        [Tooltip("The closed CTB models, from 1U to 6U.")]
+        [Tooltip("The closed CTB models, in the order of CtbKind.id.")]
         public GameObject[] closedModels = new GameObject[5];
 
         [Header("Using it")]
@@ -576,11 +576,12 @@ namespace LLASO.Packing
             foreach (CtbState state in m.ctbs)
             {
                 all.Add(null);
-                bool known = state.kind >= 0 && state.kind < CtbKinds.All.Length;
+                CtbKind size = CtbKinds.ById(state.kind);
+                bool known = size != null;
                 bool open = state.open && state.bench >= 0 && state.bench < benches.Count && benches[state.bench].bag == null;
                 if (open && state.robot && state.things.Count == 0) continue;           // Hotel was on its way for the first supply. It gets a new one, this one would block the bench
                 if (!known || (!open && !state.things.Exists(p => GameSave.At(items, p.item) != null))) continue;       // nobody can close an empty one
-                CtbBag b = CtbBag.Create(CtbKinds.All[state.kind], CargoKind.Of(state.cargo), state.day, look, transform);
+                CtbBag b = CtbBag.Create(size, CargoKind.Of(state.cargo), state.day, look, transform);
                 if (open)
                 {
                     Bench on = benches[state.bench];
@@ -670,6 +671,7 @@ namespace LLASO.Packing
             else if (k.digit3Key.wasPressedThisFrame || k.numpad3Key.wasPressedThisFrame) screen.PickSize(2);
             else if (k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame) screen.PickSize(3);
             else if (k.digit5Key.wasPressedThisFrame || k.numpad5Key.wasPressedThisFrame) screen.PickSize(4);
+            else if (k.digit6Key.wasPressedThisFrame || k.numpad6Key.wasPressedThisFrame) screen.PickSize(5);
             if (k.upArrowKey.wasPressedThisFrame) screen.PickDay(screen.PickedDay % MissionDays.Count + 1);
             else if (k.downArrowKey.wasPressedThisFrame) screen.PickDay((screen.PickedDay + MissionDays.Count - 2) % MissionDays.Count + 1);
             if (k.rightArrowKey.wasPressedThisFrame) screen.StepCargo(1);

@@ -243,7 +243,7 @@ namespace LLASO.Packing
         // For saved games. A lid that is just closing counts as closed.
         public CtbState Write(System.Func<SupplyItem, int> number)
         {
-            CtbState state = new CtbState { kind = System.Array.IndexOf(CtbKinds.All, Kind), cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, robot = ByRobot, scanned = Scanned, at = Storage.BobCrane.PlaceToSave(transform), turn = transform.rotation };
+            CtbState state = new CtbState { kind = Kind.id, cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, robot = ByRobot, scanned = Scanned, at = Storage.BobCrane.PlaceToSave(transform), turn = transform.rotation };
             foreach (Content c in contents)
             {
                 int i = c.item != null ? number(c.item) : -1;

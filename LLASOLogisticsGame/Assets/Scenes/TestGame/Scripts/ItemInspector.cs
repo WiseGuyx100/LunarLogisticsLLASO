@@ -120,7 +120,7 @@ public class ItemInspector : MonoBehaviour
 
         if (d != null)
         {
-            float weight = d.mass * 1.62f; // Moon gravity. Use 9.81f for Earth.
+            float weight = d.mass * 9.81f; // Earth gravity: the scanner is used on Earth. On the Moon it is 1.62f, about 1/6.
 
             string power = "";
             if (d.powerW > 0)

@@ -45,8 +45,10 @@ namespace LLASO.Packing
             station.closedModels = new GameObject[CtbKinds.All.Length];
             for (int i = 0; i < CtbKinds.All.Length; i++)
             {
-                station.closedModels[i] = Model(CtbKinds.All[i]);
-                if (station.closedModels[i] == null) missing += (missing != "" ? ", " : "") + CtbKinds.All[i].name;
+                CtbKind kind = CtbKinds.All[i];
+                if (kind.model == null) continue;                   // it borrows one (CtbKind.like)
+                station.closedModels[kind.id] = Model(kind);
+                if (station.closedModels[kind.id] == null) missing += (missing != "" ? ", " : "") + kind.name;
             }
             EditorUtility.SetDirty(station);
 
