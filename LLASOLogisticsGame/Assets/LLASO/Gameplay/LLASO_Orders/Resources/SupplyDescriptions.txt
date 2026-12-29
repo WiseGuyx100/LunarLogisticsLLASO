@@ -111,7 +111,7 @@ Why: Paper still works when the power or the computers don't. The most important
 What: A toothbrush, toothpaste and floss.
 Why: The nearest dentist is on another world. Brushing every day is the best way to keep a toothache from ruining a mission.
 [HYG-02]
-What: A hairbrush, comb, hair ties, nail clippers, tweezers and a mirror in one bag.
+What: A hairbrush, comb, hair ties, nail clippers, tweezers and a mirror in one box.
 Why: Long nails can hurt inside spacesuit gloves, and loose hair ends up in the air filters. Looking after yourself also just feels good.
 [HYG-03]
 What: Shampoo, conditioner, soap, no-rinse bath pouches and cotton swabs.

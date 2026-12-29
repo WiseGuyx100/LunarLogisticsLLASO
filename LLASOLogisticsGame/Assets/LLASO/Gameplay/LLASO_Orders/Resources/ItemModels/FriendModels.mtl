@@ -1,0 +1,192 @@
+newmtl m_f_band
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_band.png
+
+newmtl m_f_glove_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_glove_blue.png
+
+newmtl m_f_glove_suit
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_glove_suit.png
+
+newmtl m_f_kit_hygiene
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_kit_hygiene.png
+
+newmtl m_f_kit_medical
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_kit_medical.png
+
+newmtl m_f_meal_01
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_01.png
+
+newmtl m_f_meal_02
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_02.png
+
+newmtl m_f_meal_03
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_03.png
+
+newmtl m_f_meal_04
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_04.png
+
+newmtl m_f_meal_05
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_05.png
+
+newmtl m_f_meal_06
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_06.png
+
+newmtl m_f_meal_07
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_07.png
+
+newmtl m_f_meal_08
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_08.png
+
+newmtl m_f_meal_12
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_12.png
+
+newmtl m_f_meal_13
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_meal_13.png
+
+newmtl m_f_pajama
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_pajama.png
+
+newmtl m_f_towel_bath
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_towel_bath.png
+
+newmtl m_f_towel_hand
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_towel_hand.png
+
+newmtl m_f_wipe
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_f_wipe.png
+
+newmtl m_item_clothing
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_item_clothing.png
+
+newmtl m_item_food
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_item_food.png
+
+newmtl m_item_hygiene
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_item_hygiene.png
+
+newmtl m_item_medical
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_item_medical.png
+
+newmtl m_item_spacewalk
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_item_spacewalk.png
+
+newmtl m_o_black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_black.png
+
+newmtl m_o_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_blue.png
+
+newmtl m_o_carton
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_carton.png
+
+newmtl m_o_dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_dark.png
+
+newmtl m_o_grey
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_grey.png
+
+newmtl m_o_purple
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_purple.png
+
+newmtl m_o_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_red.png
+
+newmtl m_o_white
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../../Textures/tex_o_white.png
+
