@@ -17,6 +17,7 @@ namespace LLASO.Loading
     //   E on a box, with empty hands                         take it off again
     //   hold E on the rack's side or an empty shelf          push it: to the door, and then in, to the side the player looks at
     //   hold R on a rack in the container                    pull it back out
+    //   R at an empty rack next to the ramp                  another kind of rack (RackKind)
     // Only what stands on a rack in the container counts as loaded.
     // Echo can bring racks too, and the rails pull those in by themselves (LoadingStation.Echo.cs).
     // One more rack stands under Bob, who puts the heavy things on it. That one rolls freely over the floor (LoadingStation.Pushing.cs).
@@ -25,9 +26,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 5;
+        public const int Version = 6;
 
-        [Header("LOADING VERSION 5 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 6 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -37,6 +38,10 @@ namespace LLASO.Loading
         [Tooltip("How far the player can be from a rack to push or pull it.")]
         public float pushReach = 1.7f;
         public float emptySpeed = 1.5f, fullSpeed = 0.9f;             // metres a second
+
+        [Header("What the container carries")]
+        [Tooltip("kg of cargo. 3750 is what NASA's Enhanced Cygnus carries under pressure. The whole mission is about 2870 kg.")]
+        public float cargoLimit = 3750f;
 
         [Header("Balance (difference between left and right, as a part of everything loaded)")]
         public float balanced = 0.05f;
@@ -65,7 +70,7 @@ namespace LLASO.Loading
         Rigidbody body;
         int shelf;
         string prompt = "";
-        bool canPull;
+        bool canPull, canSwap;
 
         Do waiting;                     // for the player's hands, which move later in the same frame
         int waitUntil;
@@ -82,6 +87,9 @@ namespace LLASO.Loading
         public IReadOnlyList<Lane> Lanes { get { return lanes; } }
         public float Left { get; private set; }
         public float Right { get; private set; }
+        // In CTBs of size 1U: what the cargo in the container takes, and what fits when every rack is full.
+        public float Used { get; private set; }
+        public int Room { get { return lanes.Length * Rails.PerLane * CargoRack.Units; } }
         // 0 = the same on both sides, 1 = everything on one side. For the score.
         public float Tilt { get { return Left + Right > 0f ? Mathf.Abs(Left - Right) / (Left + Right) : 0f; } }
 
@@ -137,12 +145,12 @@ namespace LLASO.Loading
             show.After(made.Remove);
             Transform place = show.Copy(at.transform);
             made.Ground(place);
-            Weigh(made.Balance(place), 0f, 0f);
+            Weigh(made.Balance(place), 0f, 0f, 0f);
             for (int i = 0; i < 2; i++)
             {
                 Transform r = show.Group("Rolling Rack");
                 r.SetPositionAndRotation(at.transform.TransformPoint(Rails.Place(i, null, 0f)), TurnIn(at.transform));
-                made.Rack(r).straps.SetActive(false);
+                made.Rack(r, RackKind.All[RackKind.Order[i]]).straps.SetActive(false);
             }
             TextAsset catalog = Catalog();
             if (catalog == null || FindFirstObjectByType<CargoStatsFeed>() == null) return;
@@ -172,9 +180,34 @@ namespace LLASO.Loading
 
         // ---------------------------------------------------------------- racks
 
-        CargoRack NewRack(int spot)
+        // Bob gets an open platform, because only that holds a spacesuit. The others get the kind that there is the least of.
+        int NextKind(int spot)
         {
-            CargoRack r = CargoRack.Create(look, transform);
+            if (spot >= BaySpot) return RackKind.Platform;
+            int best = RackKind.Order[0], least = int.MaxValue;
+            foreach (int kind in RackKind.Order)
+            {
+                int n = racks.FindAll(r => r.KindNumber == kind && r.Spot != BaySpot).Count;
+                if (n >= least) continue;
+                least = n;
+                best = kind;
+            }
+            return best;
+        }
+
+        // The player wants another kind. Only an empty one next to the ramp can change.
+        public bool Swap(CargoRack r)
+        {
+            if (r == null || r.Count > 0 || r.Spot < 0 || r.Spot >= BaySpot || r.At > 0f || r.Carried || r == gliding || r == leavingFrom) return false;
+            int spot = r.Spot, kind = (r.KindNumber + 1) % RackKind.All.Length;
+            Drop(r);
+            rack = NewRack(spot, kind);
+            return true;
+        }
+
+        CargoRack NewRack(int spot, int kind = -1)
+        {
+            CargoRack r = CargoRack.Create(look, transform, kind >= 0 ? kind : NextKind(spot));
             r.Spot = spot;
             racks.Add(r);
             Stand(r);
@@ -265,6 +298,7 @@ namespace LLASO.Loading
             if (action != Do.Nothing && UsePressed()) Act();
             else if (canPull && PullPressed()) Grab(true);
             else if (canFree && PullPressed()) GrabFree(rack);
+            else if (canSwap && PullPressed()) Swap(rack);
         }
 
         bool CanUse()
@@ -278,7 +312,7 @@ namespace LLASO.Loading
             action = Do.Nothing;
             rack = null;
             body = null;
-            canPull = canFree = false;
+            canPull = canFree = canSwap = false;
             prompt = "";
             ghost.Hide();
             if (!CanUse()) return;
@@ -302,6 +336,7 @@ namespace LLASO.Loading
             ItemInfo held = inspector != null ? inspector.heldItem : null;
             if (byThemselves.Contains(rack)) { body = held != null ? held.GetComponent<Rigidbody>() : null; action = Do.Explain; prompt = "This one rolls in by itself."; return; }
             if (held != null) { WithBox(held.GetComponent<Rigidbody>()); return; }
+            if (rack.At <= 0f && !IsParked(rack) && rack.InFront(view.origin)) rack.Open(shelf, 0.6f);
 
             // Something loose in front of it: E picks that up.
             RaycastHit near;
@@ -325,7 +360,8 @@ namespace LLASO.Loading
             if (rack.Count == 0)
             {
                 action = Do.Explain;
-                prompt = rack.Spot == BaySpot ? "Bob's rack is empty." : "Put a closed CTB on a shelf.";
+                canSwap = rack.Spot < BaySpot && rack.At <= 0f;
+                prompt = rack.Spot == BaySpot ? "Bob's rack is empty." : canSwap ? "Put a closed CTB in it, or press R for another kind of rack." : "Put a closed CTB on a shelf.";
                 return;
             }
             if (rack.Spot >= BaySpot)
@@ -336,6 +372,7 @@ namespace LLASO.Loading
             }
             canFree = hasBay && rack.At <= 0f;
             action = Do.Push;
+            if (rack.At >= Rails.ToDoor && rack.At < Rails.ToCommit && TooMuch(rack)) { action = Do.Explain; prompt = Heavy(rack); return; }
             if (rack.At < Rails.ToDoor) { prompt = canFree ? "Hold E to roll it to the door, press R to roll it away" : "Hold E to roll it to the door"; return; }
             if (rack.Lane == null || rack.At < Rails.ToCommit)
             {
@@ -360,10 +397,13 @@ namespace LLASO.Loading
             if (rack.At > 0f || IsParked(rack)) { prompt = "This rack is strapped. Fill the one next to the ramp."; return; }
             List<Boxed> places;
             bool fold;
-            Fit fit = rack.Check(held, shelf, out places, out fold);
+            Fit fit = rack.Closest(held, ref shelf, out places, out fold);
+            if (rack.InFront(View().transform.position)) rack.Open(shelf, 0.6f);
             if (fit != Fit.Yes) { prompt = Why(fit); return; }
             action = Do.Put;
-            prompt = "Put it on the rack";
+            SupplyItem supply = held.GetComponent<SupplyItem>();
+            bool cold = supply != null && supply.Supply != null && supply.Supply.powerW > 0f && !rack.Kind.power;
+            prompt = cold ? "Put it on the rack. Only an EXPRESS rack has power for it!" : "Put it on the rack";
             ghost.Show(rack.transform, rack.Outline(fold ? 0 : shelf, places[places.Count - 1]));
         }
 
@@ -373,7 +413,9 @@ namespace LLASO.Loading
             {
                 case Fit.NotSorted: return "Alpha hasn't checked this one yet.";
                 case Fit.NeedsCtb: return "This has to go in a CTB first.";
-                case Fit.NoRoom: return "No room on this shelf.";
+                case Fit.NoRoom: return "No room for it on this rack.";
+                case Fit.SmallLocker: return "Too big for the lockers of this rack.";
+                case Fit.NeedsPlatform: return "Too tall for lockers. It needs a stowage platform.";
                 case Fit.TooHeavy: return "Too heavy. A rack holds " + CargoRack.Limit.ToString("0") + " kg.";
                 case Fit.TooBig: return "This doesn't fit on a rack.";
             }
@@ -498,6 +540,7 @@ namespace LLASO.Loading
                 bool stuck;
                 Lane lane = Choose(r, SideOf(new Ray(cam.transform.position, cam.transform.forward), r), out stuck);
                 if (lane == null) { r.Speed = 0f; return; }
+                if (TooMuch(r)) { r.Speed = 0f; Tell(Heavy(r), 0.3f); return; }
                 r.Lane = lane;                              // it can still change its mind until the rack is in the door
             }
             float goal = r.At < Rails.ToDoor ? Rails.ToDoor : Rails.Length(r.Lane, r.Lane.racks.Count);
@@ -531,6 +574,19 @@ namespace LLASO.Loading
             r.Strap(false);
             rolling = null;
             Count();
+        }
+
+        // With this one the container would weigh more than it may. That takes a lot more than the manifest asks for.
+        public bool TooMuch(CargoRack r) { return r.Count > 0 && InTheContainer(r) + r.Load > cargoLimit; }
+
+        string Heavy(CargoRack r) { return "Too heavy for the container: " + (InTheContainer(r) + r.Load).ToString("0") + " of " + cargoLimit.ToString("0") + " kg."; }
+
+        // kg on the racks that are in, or that are on their way through the door.
+        float InTheContainer(CargoRack without)
+        {
+            float all = 0f;
+            foreach (CargoRack r in racks) if (r != without && (IsParked(r) || (r.Lane != null && r.At >= Rails.ToCommit))) all += r.Load;
+            return all;
         }
 
         // A spot with nothing on it, or with an empty rack that can go.
@@ -627,7 +683,7 @@ namespace LLASO.Loading
             waiting = action = Do.Nothing;
             rack = rolling = leavingFrom = pushed = gliding = null;
             body = leaving = null;
-            atDoor = canPull = canFree = false;
+            atDoor = canPull = canFree = canSwap = false;
             message = null;
             ghost.Hide();
             ForgetEcho();
@@ -649,7 +705,7 @@ namespace LLASO.Loading
                 bool parked = state.spot < 0;
                 if (state.spot == BaySpot || state.spot == Loose)
                 {
-                    CargoRack free = NewRack(state.spot == BaySpot && hasBay && AtSpot(BaySpot) == null ? BaySpot : Loose);
+                    CargoRack free = NewRack(state.spot == BaySpot && hasBay && AtSpot(BaySpot) == null ? BaySpot : Loose, RackKind.Known(state.kind));
                     if (free.Spot == Loose) free.transform.SetPositionAndRotation(state.stood, state.turned);
                     free.Read(state, items, ctbs);
                     if (state.onEcho != 0 && Robots.RackRobot.Instance != null) Robots.RackRobot.Instance.TakeBack(free, state.onEcho, state.turnedOnEcho);
@@ -658,7 +714,7 @@ namespace LLASO.Loading
                 if (parked ? lane == null || lane.Full : state.spot > 1 || AtSpot(state.spot) != null) { lane = null; parked = false; }
                 int spot = parked ? -1 : state.spot >= 0 && state.spot < 2 && AtSpot(state.spot) == null ? state.spot : FreeSpot();
                 if (!parked && (spot < 0 || AtSpot(spot) != null)) continue;
-                CargoRack r = NewRack(spot);
+                CargoRack r = NewRack(spot, RackKind.Known(state.kind));
                 r.Lane = lane;
                 r.At = parked ? Rails.Length(lane, lane.racks.Count) : lane != null || state.at <= Rails.ToCommit ? Mathf.Max(0f, state.at) : 0f;
                 if (parked) lane.racks.Add(r);
@@ -679,16 +735,17 @@ namespace LLASO.Loading
         void Count()
         {
             nextCount = Time.time + 0.5f;
-            Left = Right = 0f;
+            Left = Right = Used = 0f;
             int parked = 0;
             foreach (Lane l in lanes)
                 foreach (CargoRack r in l.racks)
                 {
                     if (l.side > 0) Right += r.Load; else Left += r.Load;
+                    Used += r.Used;
                     parked++;
                 }
             float tilt = Tilt;
-            Weigh(scale, Left, Right);
+            Weigh(scale, Left, Right, Used);
             if (counts == null) return;
             counts.Refresh();
             if (feed != null) TellScreens(counts, parked);
@@ -697,8 +754,10 @@ namespace LLASO.Loading
             done = all379;
         }
 
-        void Weigh(RackLook.Scale on, float left, float right)
+        void Weigh(RackLook.Scale on, float left, float right, float used)
         {
+            on.room.text = "CTB ROOM " + used.ToString("0") + " / " + Room + "     CARGO " + (left + right).ToString("0") + " / " + cargoLimit.ToString("0") + " kg";
+            on.room.color = left + right > cargoLimit ? Red : Color.white;
             float all = left + right, tilt = all > 0f ? Mathf.Abs(left - right) / all : 0f;
             on.left.text = "LEFT\n" + left.ToString("0") + " kg";
             on.right.text = "RIGHT\n" + right.ToString("0") + " kg";
@@ -830,10 +889,10 @@ namespace LLASO.Loading
             Fill(panel, Dark);
             style.normal.textColor = Color.white;
             style.fontSize = Mathf.RoundToInt(size * 0.72f);
-            GUI.Label(new Rect(panel.x, y, half, h), new GUIContent(r.Count == 0 ? "EMPTY RACK" : r.Days != "" ? r.Days : "WATER AND GEAR"), style);
+            GUI.Label(new Rect(panel.x, y, half, h), new GUIContent(r.Count == 0 ? r.Kind.name : r.Days != "" ? r.Days : "WATER AND GEAR"), style);
             style.fontSize = Mathf.RoundToInt(size * 0.62f);
             Rect right = new Rect(panel.x + half + pad * 0.5f, y, half - pad * 1.5f, h);
-            GUI.Label(new Rect(right.x, y + h * 0.06f, right.width, h * 0.5f), new GUIContent(r.Load.ToString("0") + " of " + CargoRack.Limit.ToString("0") + " kg"), style);
+            GUI.Label(new Rect(right.x, y + h * 0.06f, right.width, h * 0.5f), new GUIContent(r.Load.ToString("0") + " / " + CargoRack.Limit.ToString("0") + " kg     " + r.Used.ToString("0") + " / " + CargoRack.Units + " CTB"), style);
             Rect bar = new Rect(right.x, y + h * 0.62f, right.width, h * 0.2f);
             Fill(bar, Track);
             Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(r.Load / CargoRack.Limit), bar.height), Green);

@@ -386,13 +386,13 @@ namespace LLASO.Storage
             Fit why = Fit.NoRoom;
             shelf = -1;
             if (t.robot != null) return Fit.TooBig;
-            for (shelf = 0; shelf < CargoRack.Shelves; shelf++)
+            for (shelf = 0; shelf < rack.Cells; shelf++)
             {
                 List<Boxed> places;
                 bool fold;
                 Fit fit = rack.Check(t.body, shelf, out places, out fold);
                 if (fit == Fit.Yes) return fit;
-                if (shelf == 0 || fit != Fit.TooBig) why = fit;
+                if (shelf == 0 || (fit != Fit.TooBig && fit != Fit.SmallLocker)) why = fit;
             }
             shelf = -1;
             return why;
@@ -410,7 +410,7 @@ namespace LLASO.Storage
             Vector3 stood = r.position;
             Quaternion turned = Quaternion.Euler(0f, handGoal, 0f) * hoistedTurn;
             Vector3 half = t.Extents(Quaternion.Inverse(r.rotation) * turned);
-            Vector3 at = r.TransformPoint(new Vector3(0f, CargoRack.FloorOf(shelf) + 0.02f + half.y, CargoRack.Depth * 0.5f + half.z + 0.08f));
+            Vector3 at = r.TransformPoint(new Vector3(rack.Kind.cells[shelf].Middle.x, rack.Kind.cells[shelf].min.y + 0.02f + half.y, CargoRack.Depth * 0.5f + half.z + 0.08f));
             yield return Over(at);
             int now = shelf;
             yield return Down(at + Vector3.up * hang, hang + half.y, () => t.body != null && rack != null && LoadingStation.Instance != null && LoadingStation.Instance.BayRack == rack && (r.position - stood).magnitude < 0.02f && ShelfFor(rack, t, out now) == Fit.Yes);

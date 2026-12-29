@@ -12,6 +12,7 @@ namespace LLASO.Packing
         public float empty;             // kg of the bag itself
         public string model;            // the team's box with this size (Prefabs/CargoBoxes), for the closed bag
 
+        public int Units { get { int n; return int.TryParse(name.TrimEnd('U'), out n) ? n : 1; } }       // how many of the 1U it counts for
         public float Volume { get { return size.x * size.y * size.z; } }
     }
 

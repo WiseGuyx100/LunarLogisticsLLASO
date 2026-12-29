@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
 using LLASO.PlayMode;
 using TMPro;
 using UnityEngine;
@@ -9,10 +11,11 @@ namespace LLASO.Loading
     // the door. Made from plain boxes in the Pixel Packers colors.
     public class RackLook
     {
-        public class Parts { public GameObject middle, straps; public TMP_Text tag; }
+        public class Parts { public GameObject middle, straps; public TMP_Text tag; public readonly List<Door> doors = new List<Door>(); }
+        public class Door { public int cell; public Transform hinge; public float way; }        // way: 1 or -1, to which side it swings open
 
         static readonly Color Purple = new Color32(141, 58, 219, 255), Green = new Color32(10, 214, 0, 255), Black = new Color32(14, 12, 24, 255),
-            Metal = new Color32(150, 156, 172, 255), Floor = new Color32(74, 78, 90, 255), Yellow = new Color32(255, 200, 20, 255), Orange = new Color32(255, 120, 20, 255);
+            Metal = new Color32(150, 156, 172, 255), Panel = new Color32(206, 208, 210, 255), Floor = new Color32(74, 78, 90, 255), Yellow = new Color32(255, 200, 20, 255), Orange = new Color32(255, 120, 20, 255);
 
         readonly TMP_FontAsset font;
         readonly Material source;
@@ -43,7 +46,13 @@ namespace LLASO.Loading
             return materials[key] = m;
         }
 
-        public void Remove() { foreach (Material m in materials.Values) PlayLook.Discard(m); }
+        public void Remove()
+        {
+            foreach (Material m in materials.Values) PlayLook.Discard(m);
+            if (doorPaint != null) PlayLook.Discard(doorPaint);
+            if (doorPicture != null) PlayLook.Discard(doorPicture);
+            if (doorModels != null) foreach (DoorModel m in doorModels.Values) PlayLook.Discard(m.mesh);
+        }
 
         GameObject Box(Transform parent, string name, Vector3 middle, Vector3 size, Material material, bool solid = false)
         {
@@ -87,7 +96,135 @@ namespace LLASO.Loading
             return g;
         }
 
-        public Parts Rack(Transform rack)
+        // The locker door: a friend's model, stretched to three sizes (tools: lockerparts.py). Made once, shared by all racks.
+        class DoorModel { public Mesh mesh; public string[] parts; }
+        Dictionary<string, DoorModel> doorModels;
+        Material doorPaint;
+        Texture2D doorPicture;
+
+        Material DoorPaint()
+        {
+            if (doorPaint != null) return doorPaint;
+            doorPaint = new Material(source) { name = "Locker Door" };
+            foreach (string c in new[] { "_BaseColor", "_Color" }) if (doorPaint.HasProperty(c)) doorPaint.SetColor(c, Color.white);
+            if (doorPaint.HasProperty("_Metallic")) doorPaint.SetFloat("_Metallic", 0f);
+            TextAsset file = Resources.Load<TextAsset>("LockerDoorImage");
+            if (file == null) return doorPaint;
+            doorPicture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Locker Door" };
+            if (!doorPicture.LoadImage(file.bytes)) return doorPaint;
+            doorPicture.filterMode = FilterMode.Point;
+            doorPaint.mainTexture = doorPicture;
+            if (doorPaint.HasProperty("_BaseMap")) doorPaint.SetTexture("_BaseMap", doorPicture);
+            return doorPaint;
+        }
+
+        DoorModel ModelOf(string name)
+        {
+            if (doorModels == null) ReadDoors();
+            DoorModel m;
+            return doorModels.TryGetValue(name, out m) ? m : null;
+        }
+
+        void ReadDoors()
+        {
+            doorModels = new Dictionary<string, DoorModel>();
+            TextAsset file = Resources.Load<TextAsset>("LockerParts");
+            if (file == null) { Debug.LogError("Rolling racks: LLASO_Loading/Resources/LockerParts.bytes is missing, so the lockers have no doors."); return; }
+            using (BinaryReader r = new BinaryReader(new MemoryStream(file.bytes), Encoding.ASCII))
+            {
+                r.ReadBytes(4);
+                for (int left = r.ReadInt32(); left > 0; left--)
+                {
+                    string name = Name(r);
+                    int n = r.ReadInt32();
+                    Mesh mesh = new Mesh { name = "Locker Door " + name };
+                    mesh.vertices = Threes(r, n);
+                    mesh.normals = Threes(r, n);
+                    var uv = new Vector2[n];
+                    for (int i = 0; i < n; i++) { float u = r.ReadSingle(), v = r.ReadSingle(); uv[i] = new Vector2(u, v); }
+                    mesh.uv = uv;
+                    DoorModel model = new DoorModel { mesh = mesh, parts = new string[r.ReadInt32()] };
+                    mesh.subMeshCount = model.parts.Length;
+                    for (int s = 0; s < model.parts.Length; s++)
+                    {
+                        model.parts[s] = Name(r);
+                        var triangles = new int[r.ReadInt32()];
+                        for (int i = 0; i < triangles.Length; i++) triangles[i] = r.ReadUInt16();
+                        mesh.SetTriangles(triangles, s);
+                    }
+                    mesh.RecalculateBounds();
+                    doorModels[name] = model;
+                }
+            }
+        }
+
+        static string Name(BinaryReader r) { return Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); }
+
+        static Vector3[] Threes(BinaryReader r, int n)
+        {
+            var all = new Vector3[n];
+            for (int i = 0; i < n; i++) { float x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(); all[i] = new Vector3(x, y, z); }
+            return all;
+        }
+
+        const float DoorFront = 0.441f;                                 // between the cargo and the front of the posts
+
+        // "middle" and "width" of the door in the rack's space. The hinge is on its right for the reader (-x), or on the left with way -1.
+        void AddDoor(Parts parts, Transform rack, int cell, string name, Vector3 middle, float width, float way, Color32 accent)
+        {
+            DoorModel model = ModelOf(name);
+            if (model == null) return;
+            Transform hinge = Group(rack, "Door " + (cell + 1)).transform;
+            hinge.localPosition = middle - new Vector3(way * width * 0.5f, 0f, 0f);
+            GameObject g = Group(hinge, "Locker Door");
+            g.transform.localPosition = new Vector3(way * width * 0.5f, 0f, 0f);
+            g.AddComponent<MeshFilter>().sharedMesh = model.mesh;
+            var used = new Material[model.parts.Length];
+            for (int i = 0; i < used.Length; i++) used[i] = model.parts[i] == "plate" ? DoorPaint() : model.parts[i] == "handle" ? Of(accent, 0.25f) : Of(Metal);
+            g.AddComponent<MeshRenderer>().sharedMaterials = used;
+            parts.doors.Add(new Door { cell = cell, hinge = hinge, way = way });
+        }
+
+        // The walls of the lockers, their doors, the name on both sides, and the sockets of the EXPRESS rack.
+        void Lockers(Parts parts, Transform rack, RackKind kind)
+        {
+            Material wall = Of(Panel), accent = Of(kind.accent, 0.3f);
+            const float low = CargoRack.FirstShelf, high = CargoRack.Height - 0.03f, tall = high - low, middle = (low + high) * 0.5f;
+            for (int x = -1; x <= 1; x += 2)
+            {
+                Box(rack, "Side", new Vector3(x * 0.525f, middle, 0f), new Vector3(0.006f, tall, 0.85f), wall);
+                Box(rack, "Stripe", new Vector3(x * 0.529f, 1.42f, 0f), new Vector3(0.004f, 0.2f, 0.848f), accent);
+                Text(rack, "Name", new Vector3(x * 0.5325f, 1.42f, 0f), Quaternion.Euler(0f, x * -90f, 0f), new Vector2(0.78f, 0.13f), Color.white).text = kind.name;
+            }
+            Box(rack, "Back", new Vector3(0f, middle, -0.429f), new Vector3(1.05f, tall, 0.006f), wall);
+            Box(rack, "Lid", new Vector3(0f, CargoRack.Height - 0.02f, 0f), new Vector3(1.05f, 0.012f, 0.85f), wall);
+            for (int bay = 0; bay < CargoRack.Bays; bay++)
+            {
+                RackCell[] cells = System.Array.FindAll(kind.cells, c => c.bay == bay);
+                Vector3 room = CargoRack.Shelf, at = new Vector3(0f, CargoRack.FloorOf(bay) + room.y * 0.5f, 0f);
+                if (cells.Length > 1) Box(rack, "Wall", at, new Vector3(RackKind.Wall - 0.004f, room.y, room.z), wall);
+                if (cells.Length > 2) Box(rack, "Wall", at, new Vector3(room.x, RackKind.Wall - 0.004f, room.z), wall);
+            }
+            for (int i = 0; i < kind.cells.Length; i++)
+            {
+                RackCell c = kind.cells[i];
+                if (!c.door) continue;
+                Vector3 at = c.Middle;
+                at.z = DoorFront;
+                if (c.size.x < 0.6f) AddDoor(parts, rack, i, c.size.y < 0.4f ? "Single" : "Double", at, 0.504f, 1f, kind.accent);
+                else for (int x = -1; x <= 1; x += 2) AddDoor(parts, rack, i, x < 0 ? "Right" : "Left", at + new Vector3(x * 0.26f, 0f, 0f), 0.516f, -x, kind.accent);
+            }
+            if (!kind.power) return;
+            float y = CargoRack.FloorOf(0) + 0.42f;
+            Box(rack, "Power", new Vector3(0f, y, -0.422f), new Vector3(0.9f, 0.1f, 0.006f), Of(Black));
+            foreach (float x in new[] { -0.26f, 0.26f })
+            {
+                Box(rack, "Socket", new Vector3(x, y, -0.418f), new Vector3(0.09f, 0.05f, 0.006f), Of(Metal));
+                Box(rack, "Power Light", new Vector3(x + 0.09f, y, -0.418f), new Vector3(0.02f, 0.02f, 0.006f), Of(Green, 2f));
+            }
+        }
+
+        public Parts Rack(Transform rack, RackKind kind)
         {
             const float w = CargoRack.Width, d = CargoRack.Depth, h = CargoRack.Height, post = 0.025f;
             Parts parts = new Parts();
@@ -106,21 +243,24 @@ namespace LLASO.Loading
             }
             for (int z = -1; z <= 1; z += 2)
                 Box(rack, "Top", new Vector3(0f, h - 0.0125f, z * (d - post) * 0.5f), new Vector3(w - 2f * post, post, post), purple);
-            for (int i = 0; i < CargoRack.Shelves; i++)
+            for (int i = 0; i < CargoRack.Bays; i++)
             {
                 float y = CargoRack.FirstShelf + i * (CargoRack.Clear + CargoRack.Board) - CargoRack.Board * 0.5f;
                 GameObject shelf = Group(rack, "Shelf " + (i + 1));
                 Box(shelf.transform, "Board", new Vector3(0f, y, 0f), new Vector3(w - 0.004f, CargoRack.Board, d - 0.03f), metal);
                 Box(shelf.transform, "Edge", new Vector3(0f, y, d * 0.5f - 0.0125f), new Vector3(w - 2f * post, CargoRack.Board + 0.004f, 0.022f), purple);
-                if (i == 1) parts.middle = shelf;
+                if (i == 1 && kind.folds) parts.middle = shelf;
             }
+            bool lockers = kind != RackKind.All[RackKind.Platform];
+            if (lockers) Lockers(parts, rack, kind);
 
             parts.straps = Group(rack, "Straps");
             Transform s = parts.straps.transform;
             Material orange = Of(Orange, 0.25f);
-            float front = d * 0.5f + 0.008f;
-            foreach (float x in new[] { -0.36f, 0f, 0.36f }) Box(s, "Strap", new Vector3(x, h * 0.5f + 0.03f, front), new Vector3(0.03f, h - 0.1f, 0.005f), orange);
-            foreach (float y in new[] { 0.38f, 0.95f, 1.5f }) Box(s, "Strap", new Vector3(0f, y, front + 0.004f), new Vector3(w, 0.03f, 0.005f), orange);
+            float front = d * 0.5f + (lockers ? 0.02f : 0.008f);            // the tag hangs in front of the handles
+            if (!lockers) foreach (float x in new[] { -0.36f, 0f, 0.36f }) Box(s, "Strap", new Vector3(x, h * 0.5f + 0.03f, front), new Vector3(0.03f, h - 0.1f, 0.005f), orange);
+            // An open bay has straps, a locker has its door.
+            foreach (float y in !lockers ? new[] { 0.38f, 0.95f, 1.5f } : kind.cells[0].door ? new float[0] : new[] { 0.25f, 0.5f }) Box(s, "Strap", new Vector3(0f, y, front + 0.004f), new Vector3(w, 0.03f, 0.005f), orange);
             Box(s, "Tag", new Vector3(0f, 1.5f, front + 0.012f), new Vector3(0.62f, 0.24f, 0.01f), black);
             Box(s, "Tag Rim", new Vector3(0f, 1.5f, front + 0.008f), new Vector3(0.65f, 0.27f, 0.008f), purple);
             parts.tag = Text(s, "Tag Text", new Vector3(0f, 1.5f, front + 0.0185f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.58f, 0.21f), Color.white);
@@ -222,7 +362,7 @@ namespace LLASO.Loading
         public class Scale
         {
             public Transform beam;
-            public TMP_Text left, right, says;
+            public TMP_Text left, right, says, room;
         }
 
         public Scale Balance(Transform grid)
@@ -234,14 +374,15 @@ namespace LLASO.Loading
             Box(g, "Rim", new Vector3(0f, 0f, -0.012f), new Vector3(2.04f, 0.44f, 0.03f), Of(Purple, 0.3f));
             Box(g, "Panel", Vector3.zero, new Vector3(2f, 0.40f, 0.03f), Of(Black));
             Quaternion reader = Quaternion.Euler(0f, 180f, 0f);
-            s.left = Text(g, "Left", new Vector3(0.72f, 0f, 0.02f), reader, new Vector2(0.5f, 0.34f), Color.white);
-            s.right = Text(g, "Right", new Vector3(-0.72f, 0f, 0.02f), reader, new Vector2(0.5f, 0.34f), Color.white);
-            s.says = Text(g, "Says", new Vector3(0f, -0.13f, 0.02f), reader, new Vector2(0.9f, 0.11f), Color.white);
+            s.left = Text(g, "Left", new Vector3(0.72f, 0.04f, 0.02f), reader, new Vector2(0.5f, 0.27f), Color.white);
+            s.right = Text(g, "Right", new Vector3(-0.72f, 0.04f, 0.02f), reader, new Vector2(0.5f, 0.27f), Color.white);
+            s.says = Text(g, "Says", new Vector3(0f, -0.075f, 0.02f), reader, new Vector2(0.9f, 0.09f), Color.white);
+            s.room = Text(g, "Room", new Vector3(0f, -0.155f, 0.02f), reader, new Vector2(1.9f, 0.075f), Color.white);
             s.beam = Group(g, "Beam").transform;
-            s.beam.localPosition = new Vector3(0f, 0.07f, 0.024f);
+            s.beam.localPosition = new Vector3(0f, 0.095f, 0.024f);
             Box(s.beam, "Bar", Vector3.zero, new Vector3(0.8f, 0.022f, 0.012f), Of(Green, 1.2f));
             for (int k = -1; k <= 1; k += 2) Box(s.beam, "Pan", new Vector3(k * 0.38f, -0.03f, 0f), new Vector3(0.14f, 0.03f, 0.012f), Of(Green, 1.2f));
-            Box(g, "Foot", new Vector3(0f, 0.02f, 0.02f), new Vector3(0.03f, 0.1f, 0.01f), Of(Metal));
+            Box(g, "Foot", new Vector3(0f, 0.05f, 0.02f), new Vector3(0.03f, 0.09f, 0.01f), Of(Metal));
             return s;
         }
     }

@@ -6,17 +6,19 @@ using UnityEngine;
 
 namespace LLASO.Loading
 {
-    public enum Fit { Yes, NotSorted, NeedsCtb, NoRoom, TooHeavy, TooBig }
+    public enum Fit { Yes, NotSorted, NeedsCtb, NoRoom, TooHeavy, TooBig, SmallLocker, NeedsPlatform }
 
-    // One rolling rack with three shelves. The front, where it is filled, is +Z. What stands on it stays a real object, but it
+    // One rolling rack with three bays, open or with lockers (RackKind). The front, where it is filled, is +Z. What stands on it stays a real object, but it
     // can't be bumped off, and it moves with the rack.
     public class CargoRack : MonoBehaviour
     {
         // Made to fit through the container's door (1.6 m wide, 1.9 m high) and to hold every size of CTB on every shelf.
         public const float Width = 1.10f, Depth = 0.90f, Height = 1.80f, Board = 0.025f, FirstShelf = 0.10f, Clear = 0.54f;
-        public const float Empty = 60f, Limit = 700f;                  // kg
+        public const float Limit = 700f;                                // kg, the same as NASA's International Standard Payload Rack
+        public const int Units = 24;                                    // so many CTBs of size 1U fit in any kind
+        const float UnitVolume = 0.0529f;                               // m3, one 1U
         public static readonly Vector3 Shelf = new Vector3(1.04f, Clear, 0.85f);
-        public const int Shelves = 3;
+        public const int Bays = 3;
         const float MoveSpeed = 9f;
 
         class Thing
@@ -26,7 +28,7 @@ namespace LLASO.Loading
             public CtbBag ctb;          // one of these two
             public SupplyItem supply;
             public Transform before;    // its parent when it was loose
-            public int shelf;
+            public int shelf;           // index in Kind.cells
         }
 
         readonly List<Thing> things = new List<Thing>();
@@ -48,6 +50,15 @@ namespace LLASO.Loading
         RackLook look;
         RackLook.Legs legs;
 
+        public RackKind Kind { get; private set; }
+        public int KindNumber { get; private set; }
+        public int Cells { get { return Kind.cells.Length; } }
+
+        // The locker doors. They open by themselves where somebody looks, takes or puts something, as long as the rack isn't strapped.
+        const float OpenAngle = 112f, DoorSpeed = 300f;                 // degrees, degrees a second
+        float[] openUntil, angles;
+        bool strapped;
+
         // "reach" goes from 0 (folded away) to 1, "up" is how high the rack stands on them, in metres.
         public void Stretch(float reach, float up)
         {
@@ -60,11 +71,13 @@ namespace LLASO.Loading
 
         public float Load { get; private set; }                        // kg of cargo
         public int Count { get { return things.Count; } }
+        public float Used { get; private set; }                         // the room that its cargo takes, counted in 1U CTBs
+        public int Ctbs { get; private set; }
         public bool Tall { get; private set; }                          // the middle shelf is folded away, for a spacesuit
         public int FirstDay { get; private set; }                       // the earliest day of its CTBs, 0 when it has none
         public string Days { get; private set; }
 
-        public static CargoRack Create(RackLook look, Transform parent)
+        public static CargoRack Create(RackLook look, Transform parent, int kind)
         {
             GameObject g = new GameObject("Rolling Rack");
             g.transform.SetParent(parent, false);
@@ -73,8 +86,12 @@ namespace LLASO.Loading
             body.isKinematic = true;
             body.useGravity = false;
             rack.look = look;
-            rack.parts = look.Rack(g.transform);
-            for (int i = 0; i < Shelves; i++)
+            rack.Kind = RackKind.Of(kind);
+            rack.KindNumber = System.Array.IndexOf(RackKind.All, rack.Kind);
+            rack.openUntil = new float[rack.Cells];
+            rack.parts = look.Rack(g.transform, rack.Kind);
+            rack.angles = new float[rack.parts.doors.Count];
+            for (int i = 0; i < Bays; i++)
             {
                 BoxCollider c = g.AddComponent<BoxCollider>();
                 c.center = new Vector3(0f, FloorOf(i) - Board * 0.5f, 0f);
@@ -90,12 +107,12 @@ namespace LLASO.Loading
             return rack;
         }
 
-        public static float FloorOf(int shelf) { return FirstShelf + shelf * (Clear + Board); }
+        public static float FloorOf(int bay) { return FirstShelf + bay * (Clear + Board); }
 
-        Vector3 SizeOf(int shelf) { return Tall && shelf == 0 ? new Vector3(Shelf.x, Clear * 2f + Board, Shelf.z) : Shelf; }
+        Vector3 SizeOf(int shelf) { return Tall && shelf == 0 ? new Vector3(Shelf.x, Clear * 2f + Board, Shelf.z) : Kind.cells[shelf].size; }
 
-        // A shelf's lowest left back corner, in the rack's own space.
-        static Vector3 Corner(int shelf) { return new Vector3(-Shelf.x * 0.5f, FloorOf(shelf), -Shelf.z * 0.5f); }
+        // The lowest left back corner of a shelf or locker, in the rack's own space.
+        Vector3 Corner(int shelf) { return Kind.cells[shelf].min; }
 
         public bool Holds(Rigidbody body) { return things.Exists(t => t.body == body); }
         public List<Rigidbody> Bodies { get { return things.ConvertAll(t => t.body); } }
@@ -129,8 +146,13 @@ namespace LLASO.Loading
             places = RackSpace.Add(SizeOf(shelf), Boxes(On(shelf)), box);
             if (places != null) return Fit.Yes;
 
+            if (RackSpace.Add(Kind.cells[shelf].size, new List<Boxed>(), box) != null) return Fit.NoRoom;
+            if (!Kind.folds)
+            {
+                if (RackSpace.Add(Shelf, new List<Boxed>(), box) != null) return Fit.SmallLocker;
+                return RackSpace.Add(new Vector3(Shelf.x, Clear * 2f + Board, Shelf.z), new List<Boxed>(), box) != null ? Fit.NeedsPlatform : Fit.TooBig;
+            }
             // Too tall for one shelf: the middle one folds away when the two lowest are empty.
-            if (RackSpace.Add(Shelf, new List<Boxed>(), box) != null) return Fit.NoRoom;
             Vector3 two = new Vector3(Shelf.x, Clear * 2f + Board, Shelf.z);
             List<Boxed> alone = RackSpace.Add(two, new List<Boxed>(), box);
             if (alone == null) return Fit.TooBig;
@@ -138,6 +160,29 @@ namespace LLASO.Loading
             fold = true;
             places = alone;
             return Fit.Yes;
+        }
+
+        // The place for it that is closest to where the player looks. Nobody has to aim at the right locker.
+        // "shelf" comes back as that place, or stays the same when there is none.
+        public Fit Closest(Rigidbody body, ref int shelf, out List<Boxed> places, out bool fold)
+        {
+            Fit first = Check(body, shelf, out places, out fold), why = first;
+            if (first != Fit.NoRoom && first != Fit.SmallLocker && first != Fit.TooBig) return first;
+            Vector3 from = Kind.cells[shelf].Middle;
+            var others = new List<int>();
+            for (int i = 0; i < Cells; i++) if (i != shelf) others.Add(i);
+            others.Sort((a, b) =>
+            {
+                int c = (Kind.cells[a].Middle - from).sqrMagnitude.CompareTo((Kind.cells[b].Middle - from).sqrMagnitude);
+                return c != 0 ? c : a.CompareTo(b);
+            });
+            foreach (int i in others)
+            {
+                Fit fit = Check(body, i, out places, out fold);
+                if (fit == Fit.Yes) { shelf = i; return fit; }
+                if (fit == Fit.NoRoom) why = fit;                       // it would fit there, if that one were empty
+            }
+            return why;
         }
 
         // Takes a loose box and puts it on a shelf. Also for the robots, later on.
@@ -153,7 +198,7 @@ namespace LLASO.Loading
             there.Add(thing);
             things.Add(thing);
             for (int i = 0; i < there.Count; i++) there[i].box = places[i];
-
+            Open(shelf, 1.2f);
             Hold(body);
             Changed();
             return true;
@@ -173,7 +218,7 @@ namespace LLASO.Loading
         // For saved games.
         public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
         {
-            RackState state = new RackState { spot = Spot, at = At, tall = Tall, stood = transform.position, turned = transform.rotation };
+            RackState state = new RackState { spot = Spot, kind = KindNumber, at = At, tall = Tall, stood = transform.position, turned = transform.rotation };
             if (Carried)                                                // it is saved on the floor, right there
             {
                 state.spot = LoadingStation.Loose;
@@ -195,7 +240,7 @@ namespace LLASO.Loading
         // A new rack, with everything on it where it was.
         public void Read(RackState state, List<SupplyItem> items, List<CtbBag> ctbs)
         {
-            Tall = state.tall;
+            Tall = state.tall && Kind.folds;
             foreach (PlaceState p in state.things)
             {
                 CtbBag ctb = GameSave.At(ctbs, p.ctb);
@@ -205,7 +250,7 @@ namespace LLASO.Loading
                 Boxed box = Measure(body);
                 box.min = p.min;
                 box.turn = GameSave.Spot(p).turn;
-                Thing t = new Thing { body = body, ctb = ctb, supply = supply, before = body.transform.parent, shelf = Mathf.Clamp(p.shelf, 0, Shelves - 1), box = box };
+                Thing t = new Thing { body = body, ctb = ctb, supply = supply, before = body.transform.parent, shelf = Mathf.Clamp(p.shelf, 0, Cells - 1), box = box };
                 things.Add(t);
                 Hold(body);
                 Settle(t, 1f);
@@ -236,24 +281,46 @@ namespace LLASO.Loading
 
         void Changed()
         {
-            Load = 0f;
+            Load = Used = 0f;
+            Ctbs = 0;
             ChangedAt = Time.time;
             var days = new List<int>();
             foreach (Thing t in things)
             {
                 Load += t.body.mass;
+                if (t.ctb != null) Ctbs++;
+                Used += t.ctb != null ? t.ctb.Kind.Units : t.box.size.x * t.box.size.y * t.box.size.z / UnitVolume;
                 if (t.ctb != null && !days.Contains(t.ctb.Day)) days.Add(t.ctb.Day);
             }
             days.Sort();
             FirstDay = days.Count > 0 ? days[0] : 0;
             Days = days.Count == 0 ? "" : (days.Count == 1 ? "DAY " : "DAYS ") + string.Join(", ", days);
-            parts.middle.SetActive(!Tall);
+            if (parts.middle != null) parts.middle.SetActive(!Tall);
             own[1].enabled = !Tall;
             parts.tag.text = (Days != "" ? Days : "WATER AND GEAR") + "\n<size=70%>" + Load.ToString("0") + " kg</size>";
         }
 
         // The straps and the tag, from the moment it leaves its loading spot.
-        public void Strap(bool on) { parts.straps.SetActive(on); }
+        public void Strap(bool on)
+        {
+            strapped = on;
+            parts.straps.SetActive(on);
+        }
+
+        // The door of a locker, if it has one.
+        public void Open(int shelf, float seconds) { if (shelf >= 0 && shelf < openUntil.Length) openUntil[shelf] = Mathf.Max(openUntil[shelf], Time.time + seconds); }
+
+        void MoveDoors()
+        {
+            for (int i = 0; i < angles.Length; i++)
+            {
+                RackLook.Door door = parts.doors[i];
+                float goal = !strapped && Time.time < openUntil[door.cell] ? OpenAngle : 0f;
+                if (angles[i] == goal) continue;
+                angles[i] = Mathf.MoveTowards(angles[i], goal, DoorSpeed * Time.deltaTime);
+                door.hinge.localRotation = Quaternion.Euler(0f, -angles[i] * door.way, 0f);
+            }
+        }
 
         // While the hands reach in, the shelves must not be in the way.
         public void OpenUp(bool open)
@@ -272,6 +339,7 @@ namespace LLASO.Loading
         {
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
             foreach (Thing t in things) if (t.body != null) Settle(t, k);
+            MoveDoors();
         }
 
         void Settle(Thing t, float k)
@@ -294,8 +362,16 @@ namespace LLASO.Loading
             body = null;
             if (!new Bounds(new Vector3(0f, Height * 0.5f, 0f), new Vector3(Width, Height, Depth)).IntersectRay(local, out distance)) return false;
             distance = Mathf.Max(0f, distance);
-            float y = local.origin.y + local.direction.y * distance;
-            shelf = Mathf.Clamp(Mathf.FloorToInt((y - FirstShelf + Board) / (Clear + Board)), 0, Shelves - 1);
+            Vector3 at = local.origin + local.direction * distance;
+            float closest = float.PositiveInfinity;
+            for (int i = 0; i < Cells; i++)
+            {
+                RackCell c = Kind.cells[i];
+                float x = Mathf.Max(0f, Mathf.Abs(at.x - c.Middle.x) - c.size.x * 0.5f), y = Mathf.Max(0f, Mathf.Abs(at.y - c.Middle.y) - c.size.y * 0.5f);
+                if (x * x + y * y >= closest) continue;
+                closest = x * x + y * y;
+                shelf = i;
+            }
             if (Tall && shelf == 1) shelf = 0;
             float nearest = float.PositiveInfinity;
             foreach (Thing t in things)

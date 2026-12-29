@@ -33,7 +33,7 @@ namespace LLASO.Loading
         // It stands somewhere on the floor, and nobody is doing anything with it.
         public bool CanTake(CargoRack r)
         {
-            return ready && r != null && !r.Carried && r.Count > 0 && r.At <= 0f && (r.Spot == BaySpot || r.Spot == Loose) && r != pushed && r != rolling && r != gliding && r != leavingFrom &&
+            return ready && r != null && !r.Carried && !TooMuch(r) && r.Count > 0 && r.At <= 0f && (r.Spot == BaySpot || r.Spot == Loose) && r != pushed && r != rolling && r != gliding && r != leavingFrom &&
                    !(waiting != Do.Nothing && rack == r);
         }
 
@@ -159,6 +159,15 @@ namespace LLASO.Loading
             CargoRack r = byThemselves[0];
             if (r == rolling || r.Carried) return;
             if (Robots.RobotDriver.Halted) { r.Speed = 0f; return; }
+            if (r.At < Rails.ToCommit && TooMuch(r))                // the player filled the container up in the meantime. It waits here
+            {
+                byThemselves.RemoveAt(0);
+                r.Lane = null;
+                r.Speed = 0f;
+                r.Strap(r.At > 0f);
+                Tell(Heavy(r), 6f);
+                return;
+            }
             if (r.At < Rails.ToCommit || r.Lane == null) r.Lane = LaneFor(r);
             if (r.Lane == null || r.Lane.Full) { r.Speed = 0f; return; }
             Camera cam = View();

@@ -1,4 +1,4 @@
-# LLASO_Loading: rolling racks for the cargo container
+# LLASO_Loading: rolling locker racks for the cargo container
 
 The player fills a rack on wheels in front of the container and pushes it in. It rolls along rails in the floor to the left or
 right end and locks in place. The outside of the container and its entrance stay as they are.
@@ -27,17 +27,20 @@ at any time, and Ctrl+Z undoes it. None of the team's scripts are changed.
 - Two racks can be filled at the same time. A new empty one appears once a rack is parked, up to 16.
 
 ## The rules
-- A box fits when there is really room for it. Each rack has three shelves of 1.04 x 0.54 x 0.85 m and carries 700 kg.
-  The middle shelf folds away for a spacesuit.
+- A box fits when there is really room for it. The rack takes the closest place to where the player looks, and that locker opens.
+- There are four kinds of racks (`RackKind.cs`). All have the same frame and hold 24 CTBs of size 1U or 700 kg:
+  STOWAGE RACK (4 single, 2 double and 1 quad locker), WIDE STOWAGE RACK (3 quads), EXPRESS RACK (8 singles and an open bay with
+  power for the cold lockers) and STOWAGE PLATFORM (open; its middle shelf folds away for a spacesuit).
+- R (D-pad down) at an empty rack next to the ramp gives the next kind.
+- The container holds 16 racks: 384 CTBs of size 1U. It carries 3750 kg (`Cargo Limit` on LLASO_Loading); the mission is about 2870 kg.
 - A rack that rolls gets straps and a sign with its mission days and weight.
 - Every rack that is parked blocks the ones behind it, so the last days go in first. The game warns when a rack for an early
   day would end up blocked. It doesn't forbid it.
 - The screen above the door weighs the left and right end. Up to 5% difference is BALANCED, up to 15% A BIT heavy.
 - The tablet counts something as loaded once it is on a rack inside the container. The cargo screens in the hall follow too.
-- Nothing is saved when Play stops.
 
 ## For later steps
-`LoadingStation` and `CargoRack` hold the steps that a robot will use: `rack.Check(item, shelf, ...)`, `rack.Put(item, shelf)`, `rack.Take(item)`.
+`LoadingStation` and `CargoRack` hold the steps that a robot will use: `rack.Check(item, place, ...)`, `rack.Closest(item, ref place, ...)`, `rack.Put(item, place)`, `rack.Take(item)`.
 `LoadingStation.Instance.Left`, `.Right` and `.Tilt` hold the weights for the score.
 
 ## Checked, and not checked

@@ -180,7 +180,7 @@ namespace LLASO.Storage
             show.Spot(RackSpot, at, turn, place =>
             {
                 made.RackFrame(place, place.position, place.rotation);
-                racks.Rack(place).straps.SetActive(false);
+                racks.Rack(place, RackKind.All[RackKind.Platform]).straps.SetActive(false);
             });
             Transform pad = warehouse.Find("LoadingArea/RescuePad");
             Pose2 way = Breakdowns.Way(warehouse, pad);
