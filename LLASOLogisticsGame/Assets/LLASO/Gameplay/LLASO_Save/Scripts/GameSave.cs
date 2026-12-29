@@ -20,21 +20,27 @@ namespace LLASO.Saving
     // Saved games. Saves by itself every few seconds and when the game stops, and loads by itself when it starts.
     //   training   what Alpha, Delta, Hotel and Bob have learned
     //   mission    money, orders, trucks, belts, carts, the red racks, CTBs, rolling racks, and every supply that lies around
-    // The file is on this computer only (LLASO > Saved Game > Show the Save File). Start again with the SAVED GAME button on the
+    // There is always more than one complete file, because any of them can be cut off, locked or damaged:
+    //   LLASO_Save.json   .new (not in place yet)   .older (the one before)   .last-play (as it was when the last Play started)
+    // The newest one that really loads is used. The file is on this computer only (LLASO > Saved Game > Show the Save File). Start again with the SAVED GAME button on the
     // office computer, or in the same menu.
     //
     // DeliveryManager adds this when the game starts, so there is nothing to set up in the scene.
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 5;           // of these scripts
+        public const int Version = 6;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
+        const float Again = 3f;                 // seconds until the next try, when it didn't work
+        const float Patience = 5f;              // seconds to wait for the stations when the game starts
 
         public static GameSave Instance { get; private set; }
 
         public static string FilePath { get { return Path.Combine(Application.persistentDataPath, "LLASO_Save.json"); } }
         static string OlderPath { get { return FilePath + ".older"; } }        // the one before, in case the newest can't be read
+        static string FreshPath { get { return FilePath + ".new"; } }
+        static string LastPlayPath { get { return FilePath + ".last-play"; } }
         static string BrokenPath { get { return FilePath + ".broken"; } }
         static string BeforePath { get { return FilePath + ".before-new-game"; } }
 
@@ -44,8 +50,14 @@ namespace LLASO.Saving
         readonly Dictionary<string, Supply> catalog = new Dictionary<string, Supply>();
         string written;
         int startBudget;
-        bool loaded, canSaveMission, warned;
+        bool loaded, canSaveMission;
         float nextSave;
+        string trouble;                         // what goes wrong with saving right now
+
+        // What the robots of this pack learned. A robot that wakes up late still gets its training, and until then what the file
+        // says about it stays as it is.
+        class Learner { public Func<bool> here; public Action load, save; public bool has; }
+        Learner[] learners;
 
         // Other packs can keep something with the training: a name, and how to write and read it as text. "load" gets an empty text when
         // everything starts all over. It may be called at any time, also after the game was loaded.
@@ -77,69 +89,130 @@ namespace LLASO.Saving
             deliveries = GetComponent<DeliveryManager>();
             shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
             if (shop != null) startBudget = shop.budget;
+            learners = new[]
+            {
+                new Learner { here = () => AlphaStation.Instance != null && AlphaStation.Instance.Ready, load = () => AlphaStation.Instance.ReadLessons(file.training.alpha), save = () => file.training.alpha = AlphaStation.Instance.WriteLessons() },
+                new Learner { here = () => CartRobot.Instance != null, load = () => CartRobot.Instance.Load(file.training.delta), save = () => file.training.delta = CartRobot.Instance.Save() },
+                new Learner { here = () => PackRobot.Instance != null, load = () => PackRobot.Instance.Load(file.training.hotel), save = () => file.training.hotel = PackRobot.Instance.Save() },
+                new Learner { here = () => BobCrane.Instance != null, load = () => BobCrane.Instance.Load(file.training.bob), save = () => file.training.bob = BobCrane.Instance.Save() },
+            };
             for (int i = 0; i < 3; i++) yield return null;                   // the stations set themselves up in the first two frames
+            for (float t = 0f; t < Patience && !StationsReady(); t += Time.unscaledDeltaTime) yield return null;       // or a bit later, on a slow computer
             Load();
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
 
-        void OnApplicationQuit() { SaveNow(); }                             // also when Play is stopped in the editor
+        void OnApplicationQuit() { Save(20); }                              // also when Play is stopped in the editor
 
         void OnDisable() { CloseScreen(true); }
 
         // ---------------------------------------------------------------- saving
 
         // Other scripts can call this too, for example right before another scene is loaded.
-        public void SaveNow()
+        public void SaveNow() { Save(3); }
+
+        void Save(int tries)
         {
             if (!loaded) return;                    // or an empty game would replace the saved one
             nextSave = Time.unscaledTime + Every;
+            string problem;
             try
             {
-                Collect();
+                problem = Collect();
                 string text = JsonUtility.ToJson(file);
-                if (text == written) return;
-                file.savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
-                text = JsonUtility.ToJson(file);
-                WriteFile(text);
-                written = text;
+                if (text != written)
+                {
+                    file.savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+                    text = JsonUtility.ToJson(file);
+                    WriteFile(text, tries);
+                    written = text;
+                }
             }
             catch (Exception e)
             {
-                if (!warned) Debug.LogWarning("Saved game: it couldn't be saved. " + e);
-                warned = true;
+                problem = e.ToString();
+                nextSave = Time.unscaledTime + Again;
             }
+            if ((problem != null) == (trouble != null)) return;
+            trouble = problem;                      // only when it starts and when it is over, not every few seconds
+            if (problem != null) Debug.LogWarning("Saved game: not everything could be saved. It keeps trying. " + problem);
+            else Debug.Log("Saved game: saving works again.");
+            Tell(problem != null ? "Not everything could be saved. It keeps trying." : "Saving works again.", 8f);
         }
 
-        // First next to the old one, so there is always a complete file.
-        static void WriteFile(string text)
+        // First next to the old one, so there is always a complete file. When it stops halfway, the next Play finds the new one.
+        static void WriteFile(string text, int tries)
         {
-            string fresh = FilePath + ".new";
-            File.WriteAllText(fresh, text);
-            if (File.Exists(FilePath))
+            Parse(text);                                                    // never replace a good file with one that can't be read
+            Patiently(tries, () => File.WriteAllText(FreshPath, text));
+            Patiently(tries, () =>
             {
-                File.Copy(FilePath, OlderPath, true);
-                File.Delete(FilePath);
-            }
-            File.Move(fresh, FilePath);
+                if (File.Exists(FilePath))
+                {
+                    if (Readable(FilePath)) TryCopy(FilePath, OlderPath);       // a damaged one must not replace the good one before it
+                    File.Delete(FilePath);
+                }
+                File.Move(FreshPath, FilePath);
+            });
         }
 
-        void Collect()
+        // A virus scanner or a backup program can hold a file for a moment.
+        static void Patiently(int tries, Action what)
         {
-            AlphaStation alpha = AlphaStation.Instance;
-            if (alpha != null && alpha.Ready) file.training.alpha = alpha.WriteLessons();
-            if (CartRobot.Instance != null) file.training.delta = CartRobot.Instance.Save();
-            if (PackRobot.Instance != null) file.training.hotel = PackRobot.Instance.Save();
-            if (BobCrane.Instance != null) file.training.bob = BobCrane.Instance.Save();
+            for (int i = 1; ; i++)
+                try { what(); return; }
+                catch (Exception e)
+                {
+                    if (i >= tries || !(e is IOException || e is UnauthorizedAccessException)) throw;
+                    System.Threading.Thread.Sleep(25);
+                }
+        }
+
+        static SaveFile Parse(string text)
+        {
+            SaveFile f = JsonUtility.FromJson<SaveFile>(text);
+            if (f == null || f.version < 1 || f.version > Format || string.IsNullOrEmpty(f.savedAt) || f.training == null || f.mission == null) throw new Exception("not a save file of this version");
+            return f;
+        }
+
+        static bool Readable(string path)
+        {
+            try { return Parse(File.ReadAllText(path)) != null; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { throw; }      // it is only locked
+            catch (Exception) { return false; }
+        }
+
+        static bool TryCopy(string from, string to)
+        {
+            try { File.Copy(from, to, true); return true; }
+            catch (Exception e) { Debug.LogWarning("Saved game: no copy could be made. " + e.Message); return false; }
+        }
+
+        // What can't be collected keeps what the file already had, and doesn't stop the rest. Returns what went wrong, or null.
+        string Collect()
+        {
+            string problem = null;
+            foreach (Learner l in learners)
+                try { if (l.has && l.here()) l.save(); }
+                catch (Exception x) { problem = x.ToString(); }
             foreach (Extra e in extras)
-            {
-                string text = e.save();
-                AlsoState state = file.training.also.Find(a => a.name == e.name);
-                if (state == null) file.training.also.Add(state = new AlsoState { name = e.name });
-                state.text = text ?? "";
-            }
-            if (!canSaveMission || !StationsReady()) return;
+                try
+                {
+                    string text = e.save();
+                    AlsoState state = file.training.also.Find(a => a.name == e.name);
+                    if (state == null) file.training.also.Add(state = new AlsoState { name = e.name });
+                    state.text = text ?? "";
+                }
+                catch (Exception x) { problem = e.name + ": " + x; }
+            if (!canSaveMission || !StationsReady()) return problem;
+            try { CollectMission(); }
+            catch (Exception x) { problem = x.ToString(); }
+            return problem;
+        }
 
+        void CollectMission()
+        {
             Mission m = new Mission();
             if (shop != null) m.budget = shop.budget;
             HashSet<SupplyItem> inTrucks = deliveries.InTrucks();
@@ -148,7 +221,7 @@ namespace LLASO.Saving
             {
                 if (i.Gone || inTrucks.Contains(i)) continue;
                 numbers[i] = m.items.Count;
-                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, at = BobCrane.PlaceToSave(i.transform), turn = i.transform.rotation });
+                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, at = Real(BobCrane.PlaceToSave(i.transform)), turn = Real(i.transform.rotation) });
             }
             Func<SupplyItem, int> number = i =>
             {
@@ -162,6 +235,11 @@ namespace LLASO.Saving
             file.mission = m;
             file.hasMission = true;
         }
+
+        // Physics can go wrong, and a place that is no number can't be read again.
+        static bool IsReal(float f) { return !float.IsNaN(f) && !float.IsInfinity(f); }
+        Vector3 Real(Vector3 v) { return IsReal(v.x) && IsReal(v.y) && IsReal(v.z) ? v : deliveries.InspectionPoint; }
+        static Quaternion Real(Quaternion q) { return IsReal(q.x + q.y + q.z + q.w) ? q : Quaternion.identity; }
 
         static SupplyItem[] AllItems() { return FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None); }
 
@@ -178,71 +256,109 @@ namespace LLASO.Saving
         {
             AlphaStation alpha = AlphaStation.Instance;
             TextAsset csv = shop != null ? shop.catalog : alpha != null ? alpha.catalog : null;
-            foreach (Supply s in SupplyCatalog.Read(csv)) catalog[s.id] = s;
+            try { foreach (Supply s in SupplyCatalog.Read(csv)) catalog[s.id] = s; }
+            catch (Exception e) { Debug.LogWarning("Saved game: the item catalog can't be read. " + e); }
 
-            SaveFile found = ReadFile();
-            canSaveMission = StationsReady();
-            if (!canSaveMission) Debug.LogWarning("Saved game: the shop, the carts, the packing station or the rolling racks aren't in this scene, so only what the robots learned is saved.");
-            if (found == null) { loaded = true; ConnectButton(); Debug.Log("Saved game: version " + Version + " is running. A new game starts."); return; }
+            List<string> from;
+            List<SaveFile> found = ReadFiles(out from);
+            canSaveMission = StationsReady() && catalog.Count > 0;          // without the catalog every supply would be gone, for good
+            if (!canSaveMission) Debug.LogWarning("Saved game: the item catalog, the shop, the carts, the packing station or the rolling racks aren't in this scene, so only what the robots learned is saved. A saved mission stays in the file.");
+            if (found.Count == 0)
+            {
+                foreach (Learner l in learners) l.has = l.here();
+                loaded = true;
+                ConnectButton();
+                Debug.Log("Saved game: version " + Version + " is running. A new game starts.");
+                return;
+            }
 
-            file = found;
-            string problem = null;
-            try { ApplyTraining(); }
-            catch (Exception e) { problem = e.ToString(); }
-            if (canSaveMission && file.hasMission)
-                try { ApplyMission(); }
-                catch (Exception e) { problem = e.ToString(); }
+            // The newest one, or else the one before it. When none of them loads completely: as much as possible of the newest one.
+            string first = null, problem = null;
+            int used = 0;
+            for (; used < found.Count; used++)
+            {
+                file = found[used];
+                problem = Apply(false);
+                if (problem == null) break;
+                if (first == null) first = problem;
+            }
             if (problem != null)
             {
-                KeepCopy(BrokenPath);                           // before the next save replaces it
-                Debug.LogWarning("Saved game: a part of it couldn't be loaded. A copy is kept at " + BrokenPath + "\n" + problem);
-                Tell("Saved game: a part of it couldn't be loaded.", 10f);
+                file = found[used = 0];
+                Apply(true);
+            }
+            int lost = canSaveMission && file.hasMission ? file.mission.items.FindAll(i => !catalog.ContainsKey(i.id)).Count : 0;
+            if (first != null || lost > 0)
+            {
+                string copy = KeepBroken(from[0]);                          // before the next save replaces it
+                Debug.LogWarning("Saved game: " + (lost > 0 ? lost + " supplies aren't in the item catalog any more. " : "") + (first == null ? "" : problem == null ? "The newest one couldn't be loaded, so the one before it is used. " : "A part of it couldn't be loaded. ") + "A copy is kept at " + copy + "\n" + first);
+                Tell(first != null && problem == null ? "Welcome back! The newest save was damaged, so this is the one before it." : "Saved game: a part of it couldn't be loaded.", 10f);
             }
             else
             {
                 Tell("Welcome back! Your saved game is loaded.", 5f);
                 Debug.Log("Saved game: version " + Version + " is running. Loaded the game from " + file.savedAt + ", with " + (file.hasMission ? file.mission.items.Count : 0) + " supplies.\n" + FilePath);
             }
+            if (problem == null) TryCopy(from[used], LastPlayPath);
             loaded = true;
             nextSave = Time.unscaledTime + Every;
             ConnectButton();
         }
 
-        static SaveFile ReadFile()
+        // Puts "file" in the game. Returns what went wrong, or null. With "anyway" it goes on after a problem.
+        string Apply(bool anyway)
         {
-            bool broken = false;
-            foreach (string path in new[] { FilePath, OlderPath })
+            string problem = null;
+            try { ApplyTraining(); }
+            catch (Exception e) { problem = e.ToString(); }
+            if (canSaveMission && file.hasMission && (problem == null || anyway))
+                try { ApplyMission(anyway); }
+                catch (Exception e) { problem = e.ToString(); }
+            return problem;
+        }
+
+        // Every file that can be read, the newest one first, and where it came from.
+        static List<SaveFile> ReadFiles(out List<string> from)
+        {
+            var all = new List<SaveFile>();
+            from = new List<string>();
+            foreach (string path in new[] { FilePath, FreshPath, OlderPath, LastPlayPath })
             {
                 if (!File.Exists(path)) continue;
                 try
                 {
-                    SaveFile f = JsonUtility.FromJson<SaveFile>(File.ReadAllText(path));
-                    if (f == null || f.version < 1 || f.version > Format || f.training == null || f.mission == null) throw new Exception("not a save file of this version");
-                    if (broken) Debug.LogWarning("Saved game: using the one before it.");
-                    return f;
+                    SaveFile f = null;
+                    Patiently(20, () => f = Parse(File.ReadAllText(path)));
+                    // Usually .new is gone. When it is complete, only the last step of that save was missing.
+                    bool newest = path == FreshPath && all.Count > 0 && string.CompareOrdinal(f.savedAt, all[0].savedAt) >= 0;
+                    all.Insert(newest ? 0 : all.Count, f);
+                    from.Insert(newest ? 0 : from.Count, path);
                 }
                 catch (Exception e)
                 {
-                    if (!broken) KeepCopy(BrokenPath);
-                    broken = true;
+                    if (path == FreshPath) continue;                        // that save was cut off, the others are complete
+                    if (path == FilePath) KeepBroken(path);
                     Debug.LogWarning("Saved game: " + path + " can't be read. " + e.Message);
                 }
             }
-            return null;
+            return all;
         }
 
-        static void KeepCopy(string to)
+        // Each one gets a name of its own, so a second accident doesn't replace the copy of the first one.
+        static string KeepBroken(string path)
         {
-            try { if (File.Exists(FilePath)) File.Copy(FilePath, to, true); }
-            catch (Exception e) { Debug.LogWarning("Saved game: no copy could be made. " + e.Message); }
+            string to = BrokenPath + DateTime.Now.ToString("-yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture);
+            TryCopy(path, to);
+            return to;
         }
 
         void ApplyTraining()
         {
-            if (AlphaStation.Instance != null && AlphaStation.Instance.Ready) AlphaStation.Instance.ReadLessons(file.training.alpha);
-            if (CartRobot.Instance != null) CartRobot.Instance.Load(file.training.delta);
-            if (PackRobot.Instance != null) PackRobot.Instance.Load(file.training.hotel);
-            if (BobCrane.Instance != null) BobCrane.Instance.Load(file.training.bob);
+            foreach (Learner l in learners)
+            {
+                l.has = l.here();
+                if (l.has) l.load();
+            }
             foreach (Extra e in extras)
             {
                 AlsoState state = file.training.also.Find(a => a.name == e.name);
@@ -250,37 +366,67 @@ namespace LLASO.Saving
             }
         }
 
+        // A robot that wasn't there yet when the game was loaded.
+        void TeachLate()
+        {
+            foreach (Learner l in learners)
+            {
+                if (l.has || !l.here()) continue;
+                l.has = true;
+                try { l.load(); }
+                catch (Exception e) { Debug.LogWarning("Saved game: a robot couldn't get its training back. " + e); }
+            }
+        }
+
         // Clears the whole warehouse and puts everything back the way it is in "file". All in one frame.
-        void ApplyMission()
+        void ApplyMission(bool anyway = false)
         {
             Mission m = file.mission;
-            if (CartRobot.Instance != null) CartRobot.Instance.StartFresh();
-            if (PackRobot.Instance != null) PackRobot.Instance.StartFresh();
-            if (RackRobot.Instance != null) RackRobot.Instance.StartFresh();
-            if (BobCrane.Instance != null) BobCrane.Instance.StartFresh();
-            if (Breakdowns.Instance != null) Breakdowns.Instance.StartFresh();
-            LoadingStation.Instance.Clear();
-            PackingStation.Instance.Clear();
-            CartStation.Instance.Clear();
-            deliveries.Clear();
+            Action<Action> step = what =>
+            {
+                try { what(); }
+                catch (Exception e) { if (!anyway) throw; Debug.LogWarning("Saved game: a part is left out. " + e); }
+            };
+            if (CartRobot.Instance != null) step(CartRobot.Instance.StartFresh);
+            if (PackRobot.Instance != null) step(PackRobot.Instance.StartFresh);
+            if (RackRobot.Instance != null) step(RackRobot.Instance.StartFresh);
+            if (BobCrane.Instance != null) step(BobCrane.Instance.StartFresh);
+            if (Breakdowns.Instance != null) step(Breakdowns.Instance.StartFresh);
+            step(LoadingStation.Instance.Clear);
+            step(PackingStation.Instance.Clear);
+            step(CartStation.Instance.Clear);
+            step(deliveries.Clear);
             foreach (SupplyItem i in AllItems()) i.Remove();
 
             var items = new List<SupplyItem>();
+            foreach (CtbState c in m.ctbs) c.at = InTheBuilding(c.at, Vector3.one * 0.6f);
             foreach (ItemState state in m.items)
             {
                 Supply s;
                 if (!catalog.TryGetValue(state.id, out s)) { items.Add(null); continue; }        // not in the catalog any more
                 SupplyItem item = SupplyItem.Create(s, transform, state.damaged);
                 item.inspected = state.inspected;
-                item.transform.SetPositionAndRotation(state.at, state.turn);
+                item.transform.SetPositionAndRotation(InTheBuilding(state.at, s.size), state.turn);
                 item.LeaveBelt();
                 items.Add(item);
             }
-            List<SupplyItem> sorted = deliveries.Read(m, items, catalog);
-            CartStation.Instance.Read(m, items, sorted);
-            LoadingStation.Instance.Read(m, items, PackingStation.Instance.Read(m, items));
-            if (shop != null) shop.StartWith(file.hasMission ? m.budget : startBudget);
+            var sorted = new List<SupplyItem>();
+            var ctbs = new List<CtbBag>();
+            step(() => sorted = deliveries.Read(m, items, catalog));
+            step(() => CartStation.Instance.Read(m, items, sorted));
+            step(() => ctbs = PackingStation.Instance.Read(m, items));
+            step(() => LoadingStation.Instance.Read(m, items, ctbs));
+            if (shop != null) step(() => shop.StartWith(file.hasMission ? m.budget : startBudget));
             Physics.SyncTransforms();
+        }
+
+        // What fell through the floor would keep falling. It comes back on the warehouse floor.
+        Vector3 InTheBuilding(Vector3 at, Vector3 size)
+        {
+            Vector3 middle = deliveries.InspectionPoint, free;
+            if (at.y > middle.y - 4f) return at;
+            Physics.SyncTransforms();
+            return BobCrane.Instance != null && BobCrane.Instance.FreeFloor(middle, size, out free) ? free + Vector3.up * size.y * 0.5f : middle + Vector3.up;
         }
 
         // For the stations, when they read their part. A number outside of the list gives null.
@@ -295,7 +441,7 @@ namespace LLASO.Saving
         {
             if (!loaded) return;
             SaveNow();
-            KeepCopy(BeforePath);
+            TryCopy(FilePath, BeforePath);
             file.hasMission = false;
             file.mission = new Mission();
             if (robotsToo)
@@ -394,6 +540,7 @@ namespace LLASO.Saving
         void Update()
         {
             if (!loaded) return;
+            TeachLate();
             if (Time.unscaledTime >= nextSave) SaveNow();
             if (open)
             {
@@ -426,13 +573,15 @@ namespace LLASO.Saving
                 if (Instance != null) Instance.NewGame(robotsToo);
                 return;
             }
-            SaveFile f = ReadFile();
-            if (f == null) return;                              // there is none, so the next Play is a new game anyway
-            KeepCopy(BeforePath);
+            List<string> from;
+            List<SaveFile> found = ReadFiles(out from);
+            if (found.Count == 0) return;                       // there is none, so the next Play is a new game anyway
+            SaveFile f = found[0];
+            TryCopy(from[0], BeforePath);
             f.hasMission = false;
             f.mission = new Mission();
             if (robotsToo) f.training = new Training();
-            WriteFile(JsonUtility.ToJson(f));
+            WriteFile(JsonUtility.ToJson(f), 20);
             Debug.Log("Saved game: the next Play starts " + (robotsToo ? "a new game." : "a new mission. The robots keep what they learned."));
         }
 #endif

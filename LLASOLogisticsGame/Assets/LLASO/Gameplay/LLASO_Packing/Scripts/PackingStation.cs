@@ -23,7 +23,7 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 9;
+        public const int Version = 10;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
@@ -578,6 +578,7 @@ namespace LLASO.Packing
                 all.Add(null);
                 bool known = state.kind >= 0 && state.kind < CtbKinds.All.Length;
                 bool open = state.open && state.bench >= 0 && state.bench < benches.Count && benches[state.bench].bag == null;
+                if (open && state.robot && state.things.Count == 0) continue;           // Hotel was on its way for the first supply. It gets a new one, this one would block the bench
                 if (!known || (!open && !state.things.Exists(p => GameSave.At(items, p.item) != null))) continue;       // nobody can close an empty one
                 CtbBag b = CtbBag.Create(CtbKinds.All[state.kind], CargoKind.Of(state.cargo), state.day, look, transform);
                 if (open)
