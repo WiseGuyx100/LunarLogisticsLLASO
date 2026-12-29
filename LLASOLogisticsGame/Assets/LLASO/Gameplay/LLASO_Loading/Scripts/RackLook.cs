@@ -127,6 +127,46 @@ namespace LLASO.Loading
             return parts;
         }
 
+        // Four legs that slide out to the front and the back and push the rack up, high and wide enough for Echo to drive under it.
+        public class Legs
+        {
+            public GameObject root;
+            public Transform[] arms = new Transform[4], posts = new Transform[4], feet = new Transform[4];
+            public const float Out = 1.03f, Thick = 0.05f;             // from the middle of the rack to the middle of a leg
+
+            public void Set(float reach, float up)
+            {
+                bool on = reach > 0.001f;
+                if (root.activeSelf != on) root.SetActive(on);
+                if (!on) return;
+                const float inside = 0.2f, high = 0.045f;
+                float end = Mathf.Lerp(CargoRack.Depth * 0.5f - Thick, Out, reach);
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = ((i & 1) * 2 - 1) * (CargoRack.Width * 0.5f - 0.09f), z = (i & 2) - 1;
+                    arms[i].localPosition = new Vector3(x, high, z * (inside + end) * 0.5f);
+                    arms[i].localScale = new Vector3(0.04f, 0.035f, end - inside);
+                    float top = high + 0.03f, low = 0.02f - up;
+                    posts[i].localPosition = new Vector3(x, (top + low) * 0.5f, z * end);
+                    posts[i].localScale = new Vector3(Thick, top - low, Thick);
+                    feet[i].localPosition = new Vector3(x, 0.01f - up, z * end);
+                }
+            }
+        }
+
+        public Legs LongLegs(Transform rack)
+        {
+            Legs l = new Legs { root = Group(rack, "Long Legs") };
+            for (int i = 0; i < 4; i++)
+            {
+                l.arms[i] = Box(l.root.transform, "Arm", Vector3.zero, Vector3.one, Of(Metal)).transform;
+                l.posts[i] = Box(l.root.transform, "Leg", Vector3.zero, Vector3.one, Of(Purple)).transform;
+                l.feet[i] = Box(l.root.transform, "Foot", Vector3.zero, new Vector3(0.1f, 0.02f, 0.1f), Of(Green, 0.6f)).transform;
+            }
+            l.root.SetActive(false);
+            return l;
+        }
+
         // The floor in the container and the rails, in the space of the CargoGrid.
         public void Ground(Transform grid)
         {

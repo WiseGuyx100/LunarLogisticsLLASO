@@ -82,10 +82,14 @@ namespace LLASO.Robots
             {
                 if (r.transform.IsChildOf(robot) || r.GetComponentInParent<SupplyCart>() != null) continue;     // carts come from "others"
                 seen.Add(r.transform);
-                foreach (Collider c in r.GetComponentsInChildren<Collider>()) Add(all, c);
+                foreach (Collider c in r.GetComponentsInChildren<Collider>()) if (ignore == null || !ignore(c)) Add(all, c);
             }
             foreach (Loading.CargoRack k in UnityEngine.Object.FindObjectsByType<Loading.CargoRack>(FindObjectsSortMode.None))
+            {
                 if (!seen.Contains(k.transform)) foreach (Collider c in k.GetComponentsInChildren<Collider>()) Add(all, c);
+                Collider any = k.Carried ? k.GetComponent<Collider>() : null;            // on its long legs, higher than some robots
+                if (any != null && (ignore == null || !ignore(any))) all.Add(new Block(Pose2.Of(k.transform), Loading.CargoRack.Width, 2f * Loading.RackLook.Legs.Out + 0.1f));
+            }
             foreach (CharacterController c in UnityEngine.Object.FindObjectsByType<CharacterController>(FindObjectsSortMode.None))
             {
                 if (c == body || RobotDriver.all.Exists(d => d.body == c)) continue;

@@ -18,15 +18,16 @@ namespace LLASO.Loading
     //   hold E on the rack's side or an empty shelf          push it: to the door, and then in, to the side the player looks at
     //   hold R on a rack in the container                    pull it back out
     // Only what stands on a rack in the container counts as loaded.
+    // Echo can bring racks too, and the rails pull those in by themselves (LoadingStation.Echo.cs).
     // One more rack stands under Bob, who puts the heavy things on it. That one rolls freely over the floor (LoadingStation.Pushing.cs).
     [DefaultExecutionOrder(-190)]       // right after PackingStation, and before FirstPersonPickup
     public partial class LoadingStation : MonoBehaviour, IPlayModeLook
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 4;
+        public const int Version = 5;
 
-        [Header("LOADING VERSION 4 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 5 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -193,6 +194,7 @@ namespace LLASO.Loading
             float nearest = float.PositiveInfinity;
             foreach (CargoRack r in racks)
             {
+                if (r.Carried) continue;
                 float d;
                 int s;
                 Rigidbody b;
@@ -209,7 +211,7 @@ namespace LLASO.Loading
         void Refill()
         {
             for (int i = 0; i < 2; i++)
-                if (AtSpot(i) == null && MoreRacks) NewRack(i);
+                if (AtSpot(i) == null && !kept[i] && MoreRacks) NewRack(i);
         }
 
         // The best row on that side: one where nothing that is needed earlier gets stuck. Null when both are full.
@@ -242,6 +244,7 @@ namespace LLASO.Loading
             LetGo();
             if (Time.time >= nextCount) Count();
             Glide();
+            RollByThemselves();
             RefillBay();
             if (waiting != Do.Nothing) return;
             if (pushed != null)
@@ -288,7 +291,7 @@ namespace LLASO.Loading
                 float d;
                 int s;
                 Rigidbody b;
-                if (!r.Hit(view, out d, out s, out b) || d > distance) continue;
+                if (r.Carried || !r.Hit(view, out d, out s, out b) || d > distance) continue;
                 distance = d;
                 rack = r;
                 shelf = s;
@@ -297,6 +300,7 @@ namespace LLASO.Loading
             if (rack == null) return;
 
             ItemInfo held = inspector != null ? inspector.heldItem : null;
+            if (byThemselves.Contains(rack)) { body = held != null ? held.GetComponent<Rigidbody>() : null; action = Do.Explain; prompt = "This one rolls in by itself."; return; }
             if (held != null) { WithBox(held.GetComponent<Rigidbody>()); return; }
 
             // Something loose in front of it: E picks that up.
@@ -499,6 +503,7 @@ namespace LLASO.Loading
             float goal = r.At < Rails.ToDoor ? Rails.ToDoor : Rails.Length(r.Lane, r.Lane.racks.Count);
             if (!Move(r, goal, 1f)) return;
             if (goal == Rails.ToDoor) { atDoor = true; return; }           // the next push says left or right
+            Stored(r);
             r.Lane.racks.Add(r);
             r.Spot = -1;
             r.Speed = 0f;
@@ -612,6 +617,7 @@ namespace LLASO.Loading
             {
                 RackState state = r.Write(number, ctbs);
                 state.lane = System.Array.IndexOf(lanes, r.Lane);
+                state.rollsIn = byThemselves.Contains(r);
                 m.racks.Add(state);
             }
         }
@@ -624,6 +630,7 @@ namespace LLASO.Loading
             atDoor = canPull = canFree = false;
             message = null;
             ghost.Hide();
+            ForgetEcho();
             foreach (Lane l in lanes) l.racks.Clear();
             foreach (CargoRack r in racks)
             {
@@ -645,6 +652,7 @@ namespace LLASO.Loading
                     CargoRack free = NewRack(state.spot == BaySpot && hasBay && AtSpot(BaySpot) == null ? BaySpot : Loose);
                     if (free.Spot == Loose) free.transform.SetPositionAndRotation(state.stood, state.turned);
                     free.Read(state, items, ctbs);
+                    if (state.onEcho != 0 && Robots.RackRobot.Instance != null) Robots.RackRobot.Instance.TakeBack(free, state.onEcho, state.turnedOnEcho);
                     continue;
                 }
                 if (parked ? lane == null || lane.Full : state.spot > 1 || AtSpot(state.spot) != null) { lane = null; parked = false; }
@@ -658,6 +666,7 @@ namespace LLASO.Loading
                 Physics.SyncTransforms();
                 r.Read(state, items, ctbs);
                 r.Strap(r.At > 0f);
+                if (!parked && state.rollsIn) RollIn(r);
             }
             Refill();
             done = true;                                            // or it would cheer again
@@ -774,6 +783,7 @@ namespace LLASO.Loading
 
         void Tell(string text, float seconds)
         {
+            if (farAway) return;                                    // about a rack that rolls by itself, and the player isn't there
             message = text;
             messageUntil = Time.unscaledTime + seconds;
         }

@@ -10,7 +10,7 @@ namespace LLASO.Loading
     // As soon as the rack is gone, an empty one comes for Bob.
     public partial class LoadingStation
     {
-        const int BaySpot = 2, Loose = 3;           // CargoRack.Spot: 0 and 1 are the loading spots on the rails
+        public const int BaySpot = 2, Loose = 3;           // CargoRack.Spot: 0 and 1 are the loading spots on the rails
         const float Arms = 0.42f;                   // from the player's middle to the rack
         const float StuckAt = 1.1f;                 // the rack is stuck, and the player walked on
         const float DockReach = 1.9f;               // this close to its place it rolls there by itself
@@ -47,7 +47,7 @@ namespace LLASO.Loading
             get
             {
                 CargoRack r = AtSpot(BaySpot);
-                return r != null && r != pushed && r != gliding ? r : null;
+                return r != null && r != pushed && r != gliding && !r.Carried ? r : null;
             }
         }
 
@@ -80,6 +80,7 @@ namespace LLASO.Loading
             Vector3 ahead = View().transform.forward;
             ahead.y = 0f;
             if (ahead.sqrMagnitude < 0.0001f) return;
+            Moved(r);
             pushed = r;
             action = Do.Nothing;
             message = null;
@@ -215,7 +216,8 @@ namespace LLASO.Loading
             {
                 if (i == BaySpot && !hasBay) continue;
                 CargoRack there = AtSpot(i);
-                if (there != null && there != r && (there.Count > 0 || there.At > 0f)) continue;
+                if (i < BaySpot && kept[i]) continue;           // Echo comes with a rack
+                if (there != null && there != r && (there.Count > 0 || there.At > 0f || there.Carried)) continue;
                 Vector3 at;
                 Quaternion turn;
                 PlaceOf(i, out at, out turn);

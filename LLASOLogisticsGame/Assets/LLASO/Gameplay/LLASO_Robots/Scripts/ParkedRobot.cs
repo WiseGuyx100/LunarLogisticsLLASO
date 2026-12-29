@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace LLASO.Robots
 {
-    // Echo and Charlie don't have a job of their own yet. They have a battery, drive to their charging station when it is low (somebody
+    // Charlie doesn't have a job yet, and Echo has none in a scene without rolling racks (else RackRobot). They have a battery, drive to their charging station when it is low (somebody
     // steered them around), and come when they are called to a station in the hangar. Otherwise they stay where the player left them.
     [DefaultExecutionOrder(216)]
     public class ParkedRobot : MonoBehaviour
@@ -28,7 +28,7 @@ namespace LLASO.Robots
 
         public static void StartUp(CartStation station, TMP_FontAsset font)
         {
-            Add(station, FindFirstObjectByType<EchoBotRemoteControl>(), "Echo", font);
+            if (!RackRobot.StartUp(station, font)) Add(station, FindFirstObjectByType<EchoBotRemoteControl>(), RackRobot.Name, font);
             Add(station, FindFirstObjectByType<InspectorBotRemoteControl>(), "Charlie", font);
         }
 
@@ -54,7 +54,7 @@ namespace LLASO.Robots
         }
 
         // From the model itself.
-        static Bounds Measure(Transform robot)
+        public static Bounds Measure(Transform robot)
         {
             Bounds all = new Bounds(new Vector3(0f, 0.8f, 0f), new Vector3(1.6f, 1.6f, 2.2f));
             bool found = false;

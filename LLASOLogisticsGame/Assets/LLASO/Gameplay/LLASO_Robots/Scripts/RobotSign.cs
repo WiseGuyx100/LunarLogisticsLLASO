@@ -16,7 +16,7 @@ namespace LLASO.Robots
 
         readonly Transform root;
         readonly Transform robot;
-        readonly float height;
+        float height;
         readonly TextMeshPro name_, words;
         readonly MeshRenderer[] lights, battery;
         readonly Material purple, green, black, dark, red;
@@ -131,6 +131,9 @@ namespace LLASO.Robots
             lit = key;
             for (int i = 0; i < battery.Length; i++) battery[i].sharedMaterial = i >= now ? dark : key < 0 ? red : green;
         }
+
+        // Higher, when the robot carries something.
+        public void Up(float to) { height = Mathf.MoveTowards(height, to, Time.deltaTime * 2.5f); }
 
         public void Hide(bool hidden) { if (root.gameObject.activeSelf == hidden) root.gameObject.SetActive(!hidden); }
 

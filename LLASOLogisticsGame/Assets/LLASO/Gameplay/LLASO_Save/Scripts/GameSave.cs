@@ -256,6 +256,7 @@ namespace LLASO.Saving
             Mission m = file.mission;
             if (CartRobot.Instance != null) CartRobot.Instance.StartFresh();
             if (PackRobot.Instance != null) PackRobot.Instance.StartFresh();
+            if (RackRobot.Instance != null) RackRobot.Instance.StartFresh();
             if (BobCrane.Instance != null) BobCrane.Instance.StartFresh();
             if (Breakdowns.Instance != null) Breakdowns.Instance.StartFresh();
             LoadingStation.Instance.Clear();
@@ -370,12 +371,13 @@ namespace LLASO.Saving
             foreach (ComputerScreen c in computers) if (c != null) c.inputLocked = false;
         }
 
-        // The five lines on the screen.
+        // The six lines on the screen.
         public string[] Summary()
         {
             AlphaStation alpha = AlphaStation.Instance;
             CartRobot delta = CartRobot.Instance;
             PackRobot hotel = PackRobot.Instance;
+            RackRobot echo = RackRobot.Instance;
             BobCrane bob = BobCrane.Instance;
             LoadingStation loading = LoadingStation.Instance;
             return new[]
@@ -384,6 +386,7 @@ namespace LLASO.Saving
                 alpha != null && alpha.Ready ? "Knows " + alpha.Lessons.Known + " of " + alpha.Lessons.lessons.Count : "-",
                 delta == null ? "-" : delta.Lesson.known ? "Moves the carts alone" : "Watched " + delta.Lesson.inARow + " of " + delta.Lesson.need,
                 hotel == null ? "-" : hotel.Lesson.known ? "Packs CTBs alone" : "Watched " + hotel.Lesson.inARow + " of " + hotel.Lesson.need,
+                echo == null ? "-" : echo.Lesson.known ? "Carries the racks alone" : "Watched " + echo.Lesson.inARow + " of " + echo.Lesson.need,
                 bob == null ? "-" : bob.Lesson.known ? "Lifts the heavy cargo alone" : "Watched " + bob.Lesson.inARow + " of " + bob.Lesson.need,
             };
         }

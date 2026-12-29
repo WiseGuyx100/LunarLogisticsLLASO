@@ -78,6 +78,10 @@ namespace LLASO.Storage
         public bool KnowsRescue { get { return rescue.known && !onBreak; } }
         public bool Works { get { return lesson.known && !onBreak && !driven; } }
         public Vector3 Hook { get { return tip; } }
+        public bool RackFull { get { return rackFull; } }                       // what is left doesn't fit on his rack
+        public bool NothingToDo { get { return !busy && hoisted == null && (!Works || job == null); } }
+        // Is his arm out of the way there? Something as high as a rack on Echo passes under him when he flies.
+        public bool ClearOf(Vector3 at) { return Flat(tip - at) > 2.6f || (hoisted == null && tip.y > 3.9f); }
 
         // ---------------------------------------------------------------- saved games (LLASO_Save)
 

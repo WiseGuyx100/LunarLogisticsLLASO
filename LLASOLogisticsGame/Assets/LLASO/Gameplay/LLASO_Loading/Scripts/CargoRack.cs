@@ -39,6 +39,25 @@ namespace LLASO.Loading
         public float At;                                                // metres along its rails
         public float Speed;
 
+        // Echo has it: it stands on its long legs, or it rides. Nobody else can use it then.
+        public bool Carried { get; set; }
+        public float Floor { get; set; }                                // the height of the floor under it, while it is carried
+        public int OnEcho { get; set; }                                 // its place on Echo's back: 1 front, -1 back, 0 not there
+        public int TurnedOnEcho { get; set; }
+        public float ChangedAt { get; private set; }                    // when something was put on it or taken off
+        RackLook look;
+        RackLook.Legs legs;
+
+        // "reach" goes from 0 (folded away) to 1, "up" is how high the rack stands on them, in metres.
+        public void Stretch(float reach, float up)
+        {
+            if (legs == null) { if (reach <= 0f) return; legs = look.LongLegs(transform); }
+            legs.Set(reach, up);
+        }
+
+        // Echo's round body is bigger than it looks, and would push against the shelves above it.
+        public void LetThrough(Collider robot) { foreach (Collider c in own) if (c.enabled && robot.enabled) Physics.IgnoreCollision(c, robot, true); }
+
         public float Load { get; private set; }                        // kg of cargo
         public int Count { get { return things.Count; } }
         public bool Tall { get; private set; }                          // the middle shelf is folded away, for a spacesuit
@@ -53,6 +72,7 @@ namespace LLASO.Loading
             Rigidbody body = g.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
+            rack.look = look;
             rack.parts = look.Rack(g.transform);
             for (int i = 0; i < Shelves; i++)
             {
@@ -154,6 +174,14 @@ namespace LLASO.Loading
         public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
         {
             RackState state = new RackState { spot = Spot, at = At, tall = Tall, stood = transform.position, turned = transform.rotation };
+            if (Carried)                                                // it is saved on the floor, right there
+            {
+                state.spot = LoadingStation.Loose;
+                state.stood.y = Floor;
+                state.onEcho = OnEcho;
+                state.turnedOnEcho = TurnedOnEcho;
+                state.turned = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            }
             foreach (Thing t in things)
             {
                 if (t.body == null) continue;
@@ -184,6 +212,7 @@ namespace LLASO.Loading
             }
             if (things.Count == 0) Tall = false;
             Changed();
+            ChangedAt -= 10f;                                           // nobody is working on it right now
         }
 
         // Lets a box go, in the place where it stands. The caller (the player's hands) has to take it.
@@ -208,6 +237,7 @@ namespace LLASO.Loading
         void Changed()
         {
             Load = 0f;
+            ChangedAt = Time.time;
             var days = new List<int>();
             foreach (Thing t in things)
             {

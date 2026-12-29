@@ -10,6 +10,11 @@ Delta watches the player push sorted carts. After three good ones in a row it do
 One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
 as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
 
+## Echo and the rolling racks (comes with LLASO_EchoRacks_v1)
+`RackRobot.cs`. Echo watches the player bring racks into the container. After three good ones in a row it does the job alone: the rack
+stands up on long legs, Echo drives under it and takes it on its back, two at most. At the container the rails pull the racks in.
+The numbers to change are at the top of the script. Echo's model is the team's own, cut into body and plate (Resources/EchoParts).
+
 ## Breakdowns and Foxtrot (comes with LLASO_BobRescue_v1)
 Delta and Hotel can break down, and Foxtrot brings them home. How it works is in the README of LLASO_Storage.
 
@@ -63,7 +68,7 @@ In `Scripts/RobotDriver.cs`: the distance to people.
 
 ## For the next robots
 `RobotMap` (floor plan measured from the colliders), `RoutePlanner`, `RobotDriver`, `RobotSign` and `RobotLesson` don't know
-anything about carts. Hotel, Golf and Echo can use them. What Delta has learned is saved by the LLASO_Save pack.
+anything about carts. Hotel and Echo use them, and Golf can too. What Delta has learned is saved by the LLASO_Save pack.
 
 ## Checked, and not checked
 Checked outside Unity: the scripts compile against Unity 2021 libraries, together with the team's real Delta, door and halt button

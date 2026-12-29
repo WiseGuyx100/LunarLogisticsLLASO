@@ -67,7 +67,7 @@ namespace LLASO.Saving
     // "stored": it stood on top of a red rack, which was possible for a short time.
     [Serializable] public class CartState { public string cargo, stored = ""; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
     [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open, robot, scanned; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
-    [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public Vector3 stood; public Quaternion turned; public List<PlaceState> things = new List<PlaceState>(); }
+    [Serializable] public class RackState { public int spot = -1, lane = -1, onEcho, turnedOnEcho; public float at; public bool tall, rollsIn; public Vector3 stood; public Quaternion turned; public List<PlaceState> things = new List<PlaceState>(); }
     // One part of a shelf in a red rack.
     [Serializable] public class ShelfState { public string shelf; public List<PlaceState> things = new List<PlaceState>(); }
 }

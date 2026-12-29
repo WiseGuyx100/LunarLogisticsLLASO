@@ -204,6 +204,7 @@ namespace LLASO.Carts
             StorageStation.ShowInScene(show, warehouse, look, font);
             CartRobot.ShowInScene(show, look, font);
             PackRobot.ShowInScene(show, font);
+            RackRobot.ShowInScene(show, font);
         }
 
         // Two more pieces of belt and an end stop on both sides. Returns the short pickups that were there instead.
