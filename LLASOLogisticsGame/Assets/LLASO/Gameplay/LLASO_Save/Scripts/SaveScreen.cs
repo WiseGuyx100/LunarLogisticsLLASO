@@ -10,7 +10,7 @@ namespace LLASO.Saving
     {
         const float W = 1080f, H = 894f;
         const int OnTop = 950;              // above the computer (900), below the tablet's pop-up (1000)
-        static readonly string[] Names = { "Mission", "Alpha", "Delta", "Hotel", "Echo", "Bob" };
+        static readonly string[] Names = { "Mission", "Alpha", "Delta", "Hotel", "Echo", "Golf", "Bob" };
         const string Mission = "New mission", Everything = "Start all over", Sure = "Sure? Click again";
 
         readonly GameObject root;
@@ -50,9 +50,9 @@ namespace LLASO.Saving
 
             for (int i = 0; i < lines.Length; i++)
             {
-                Transform row = Look.Box("Row", panel, 32f, 118f + i * 82f, W - 64f, 72f, Look.Panel).transform;
-                Look.Text("Name", row, font, 24f, 0f, 260f, 72f, Names[i], 50f, Look.Soft);
-                lines[i] = Look.Text("Text", row, font, 300f, 0f, W - 388f, 72f, "", 50f, Color.white);
+                Transform row = Look.Box("Row", panel, 32f, 114f + i * 72f, W - 64f, 64f, Look.Panel).transform;
+                Look.Text("Name", row, font, 24f, 0f, 260f, 64f, Names[i], 50f, Look.Soft);
+                lines[i] = Look.Text("Text", row, font, 300f, 0f, W - 388f, 64f, "", 50f, Color.white);
             }
 
             mission = Choice(panel, 32f, Look.Blue, "The robots keep their training.", () => Click(1, save));

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LLASO.Loading
 {
     // What Echo needs (RackRobot): it watches how the player brings the racks in, takes a rack, and puts it on a loading spot.
-    // Echo is too wide for the container's door, so from there the rails pull the rack in.
+    // Echo is too wide for the container's door, so from there the rails pull the rack in, and Golf takes it when it knows how.
     public partial class LoadingStation
     {
         public event Action<CargoRack> PlayerMoved;             // the player starts to roll a rack that has something on it
@@ -122,7 +122,7 @@ namespace LLASO.Loading
         {
             get
             {
-                int n = -byThemselves.Count;
+                int n = -byThemselves.Count - (tidying != null ? 1 : 0);
                 foreach (Lane l in lanes) n += Rails.PerLane - l.racks.Count;
                 return n;
             }
@@ -130,7 +130,13 @@ namespace LLASO.Loading
 
         // ---------------------------------------------------------------- rolling in by themselves
 
-        public void RollIn(CargoRack r) { if (!byThemselves.Contains(r) && !IsParked(r)) byThemselves.Add(r); }
+        // One that is farther along on the rails goes first: the others can't pass it.
+        public void RollIn(CargoRack r)
+        {
+            if (byThemselves.Contains(r) || IsParked(r)) return;
+            int i = byThemselves.FindIndex(x => x != null && x.At < r.At - 0.01f);
+            byThemselves.Insert(i < 0 ? byThemselves.Count : i, r);
+        }
 
         // To the lighter side, but not in front of something that is needed earlier.
         Lane LaneFor(CargoRack r)
@@ -157,7 +163,7 @@ namespace LLASO.Loading
             byThemselves.RemoveAll(x => x == null || IsParked(x) || !racks.Contains(x));
             if (byThemselves.Count == 0 || gliding != null) return;
             CargoRack r = byThemselves[0];
-            if (r == rolling || r.Carried) return;
+            if (r == rolling || r.Carried || r == golfHas) return;
             if (Robots.RobotDriver.Halted) { r.Speed = 0f; return; }
             if (r.At < Rails.ToCommit && TooMuch(r))                // the player filled the container up in the meantime. It waits here
             {
@@ -172,16 +178,13 @@ namespace LLASO.Loading
             if (r.Lane == null || r.Lane.Full) { r.Speed = 0f; return; }
             Camera cam = View();
             farAway = cam == null || Flat(cam.transform.position - r.transform.position) > Near;
-            bool there = Move(r, Rails.Length(r.Lane, r.Lane.racks.Count), 1f);
+            bool golf = GolfWorks;                                  // it takes the rack behind the door
+            bool there = golf && r.At >= ToGolf || Move(r, golf ? ToGolf : Rails.Length(r.Lane, r.Lane.racks.Count), 1f);
             farAway = false;
-            if (!there) return;
+            if (!there || golf) return;
             byThemselves.RemoveAt(0);
-            r.Lane.racks.Add(r);
-            r.Spot = -1;
-            r.Speed = 0f;
             AIHelper.Report("A rack that Echo brought rolled into the " + (r.Lane.side > 0 ? "right" : "left") + " side of the container (" + r.Load.ToString("0") + " kg)");
-            Refill();
-            Count();
+            Park(r);
         }
 
         void ForgetEcho()

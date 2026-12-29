@@ -41,6 +41,12 @@ namespace LLASO.Loading
         public float At;                                                // metres along its rails
         public float Speed;
 
+        // In the container it has to be locked: by the player, or by Golf.
+        public bool Parked { get { return Lane != null && Spot < 0; } }
+        public bool Locked { get; set; }
+        float bolted;
+        const float BoltTime = 0.35f;
+
         // Echo has it: it stands on its long legs, or it rides. Nobody else can use it then.
         public bool Carried { get; set; }
         public float Floor { get; set; }                                // the height of the floor under it, while it is carried
@@ -218,7 +224,7 @@ namespace LLASO.Loading
         // For saved games.
         public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
         {
-            RackState state = new RackState { spot = Spot, kind = KindNumber, at = At, tall = Tall, stood = transform.position, turned = transform.rotation };
+            RackState state = new RackState { spot = Spot, kind = KindNumber, at = At, tall = Tall, unlocked = Parked && !Locked, stood = transform.position, turned = transform.rotation };
             if (Carried)                                                // it is saved on the floor, right there
             {
                 state.spot = LoadingStation.Loose;
@@ -340,6 +346,8 @@ namespace LLASO.Loading
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
             foreach (Thing t in things) if (t.body != null) Settle(t, k);
             MoveDoors();
+            bolted = Parked ? Mathf.MoveTowards(bolted, Locked ? 1f : 0f, Time.deltaTime / BoltTime) : 0f;
+            parts.bolts.Set(Parked, bolted);
         }
 
         void Settle(Thing t, float k)

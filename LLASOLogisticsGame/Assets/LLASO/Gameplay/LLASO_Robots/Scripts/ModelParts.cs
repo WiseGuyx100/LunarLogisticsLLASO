@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using LLASO.PlayMode;
 using UnityEngine;
 
 namespace LLASO.Robots
 {
-    // Some of the team's robots are one piece in Unity, so nothing on them can move. Resources/BobParts and Resources/FoxtrotParts have
+    // Some of the team's robots are one piece in Unity, so nothing on them can move. Resources/BobParts, FoxtrotParts, EchoParts and GolfParts have
     // the very same triangles, cut at the joints (made from the robots' own OBJ files), and this puts them together again.
     public class ModelParts
     {
@@ -75,6 +76,6 @@ namespace LLASO.Robots
             return all.Length > 0 ? all[0] : null;
         }
 
-        public void Remove() { foreach (Mesh m in meshes) Object.Destroy(m); }
+        public void Remove() { foreach (Mesh m in meshes) PlayLook.Discard(m); }
     }
 }

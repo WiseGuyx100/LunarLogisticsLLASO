@@ -15,6 +15,13 @@ as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steere
 stands up on long legs, Echo drives under it and takes it on its back, two at most. At the container the rails pull the racks in.
 The numbers to change are at the top of the script. Echo's model is the team's own, cut into body and plate (Resources/EchoParts).
 
+## Golf in the container (comes with LLASO_Golf_v1)
+`GolfRobot.cs`. Golf watches the player roll racks in and lock them. After three good ones in a row it does that alone: it takes a rack
+behind the door, pushes it to its place and locks it. It also locks racks that were left unlocked, and brings a rack to another row
+when an earlier day got stuck behind it, or when everything is loaded and one side is too heavy.
+The numbers to change are at the top of the script. `GolfRig.cs` moves the arm. Its model is the team's own, cut at its joints
+(Resources/GolfParts). The Golf that hangs outside is switched off in Play. It is powered by its rail, so it has no battery.
+
 ## Breakdowns and Foxtrot (comes with LLASO_BobRescue_v1)
 Delta and Hotel can break down, and Foxtrot brings them home. How it works is in the README of LLASO_Storage.
 
@@ -68,7 +75,7 @@ In `Scripts/RobotDriver.cs`: the distance to people.
 
 ## For the next robots
 `RobotMap` (floor plan measured from the colliders), `RoutePlanner`, `RobotDriver`, `RobotSign` and `RobotLesson` don't know
-anything about carts. Hotel and Echo use them, and Golf can too. What Delta has learned is saved by the LLASO_Save pack.
+anything about carts. Hotel and Echo use them. What Delta has learned is saved by the LLASO_Save pack.
 
 ## Checked, and not checked
 Checked outside Unity: the scripts compile against Unity 2021 libraries, together with the team's real Delta, door and halt button

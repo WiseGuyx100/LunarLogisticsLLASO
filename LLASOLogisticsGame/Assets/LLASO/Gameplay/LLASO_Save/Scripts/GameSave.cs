@@ -517,13 +517,14 @@ namespace LLASO.Saving
             foreach (ComputerScreen c in computers) if (c != null) c.inputLocked = false;
         }
 
-        // The six lines on the screen.
+        // The seven lines on the screen.
         public string[] Summary()
         {
             AlphaStation alpha = AlphaStation.Instance;
             CartRobot delta = CartRobot.Instance;
             PackRobot hotel = PackRobot.Instance;
             RackRobot echo = RackRobot.Instance;
+            GolfRobot golf = GolfRobot.Instance;
             BobCrane bob = BobCrane.Instance;
             LoadingStation loading = LoadingStation.Instance;
             return new[]
@@ -533,6 +534,7 @@ namespace LLASO.Saving
                 delta == null ? "-" : delta.Lesson.known ? "Moves the carts alone" : "Watched " + delta.Lesson.inARow + " of " + delta.Lesson.need,
                 hotel == null ? "-" : hotel.Lesson.known ? "Packs CTBs alone" : "Watched " + hotel.Lesson.inARow + " of " + hotel.Lesson.need,
                 echo == null ? "-" : echo.Lesson.known ? "Carries the racks alone" : "Watched " + echo.Lesson.inARow + " of " + echo.Lesson.need,
+                golf == null ? "-" : golf.Lesson.known ? "Installs the racks alone" : "Watched " + golf.Lesson.inARow + " of " + golf.Lesson.need,
                 bob == null ? "-" : bob.Lesson.known ? "Lifts the heavy cargo alone" : "Watched " + bob.Lesson.inARow + " of " + bob.Lesson.need,
             };
         }

@@ -5,6 +5,7 @@ using LLASO.OpenArea;
 using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.PlayMode;
+using LLASO.Robots;
 using LLASO.Saving;
 using TMPro;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace LLASO.Loading
     //   E with a CTB (or water, a tank, a suit) at a shelf   it goes on
     //   E on a box, with empty hands                         take it off again
     //   hold E on the rack's side or an empty shelf          push it: to the door, and then in, to the side the player looks at
+    //   hold E on a rack in the container                    lock it (LoadingStation.Golf.cs)
     //   hold R on a rack in the container                    pull it back out
     //   R at an empty rack next to the ramp                  another kind of rack (RackKind)
     // Only what stands on a rack in the container counts as loaded.
@@ -26,9 +28,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 6;
+        public const int Version = 7;
 
-        [Header("LOADING VERSION 6 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 7 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -47,7 +49,7 @@ namespace LLASO.Loading
         public float balanced = 0.05f;
         public float almost = 0.15f;
 
-        enum Do { Nothing, Explain, Put, Take, Push, Roll }
+        enum Do { Nothing, Explain, Put, Take, Push, Roll, Lock }
 
         readonly List<CargoRack> racks = new List<CargoRack>();
         readonly Lane[] lanes =
@@ -113,6 +115,7 @@ namespace LLASO.Loading
             cube.SetActive(false);
             Destroy(cube);
             look.Ground(grid.transform);
+            if (GolfRobot.StartUp(this, font)) look.Runners(grid.transform);
             scale = look.Balance(grid.transform);
             ghost = look.Ghost(transform);
 
@@ -145,6 +148,7 @@ namespace LLASO.Loading
             show.After(made.Remove);
             Transform place = show.Copy(at.transform);
             made.Ground(place);
+            if (GolfRobot.ShowInScene(show, at.transform, font)) made.Runners(place);
             Weigh(made.Balance(place), 0f, 0f, 0f);
             for (int i = 0; i < 2; i++)
             {
@@ -277,6 +281,7 @@ namespace LLASO.Loading
             LetGo();
             if (Time.time >= nextCount) Count();
             Glide();
+            LeaveItToGolf();
             RollByThemselves();
             RefillBay();
             if (waiting != Do.Nothing) return;
@@ -294,6 +299,7 @@ namespace LLASO.Loading
                 atDoor = false;
                 message = null;
             }
+            if (Locking()) return;
             LookAround();
             if (action != Do.Nothing && UsePressed()) Act();
             else if (canPull && PullPressed()) Grab(true);
@@ -334,7 +340,8 @@ namespace LLASO.Loading
             if (rack == null) return;
 
             ItemInfo held = inspector != null ? inspector.heldItem : null;
-            if (byThemselves.Contains(rack)) { body = held != null ? held.GetComponent<Rigidbody>() : null; action = Do.Explain; prompt = "This one rolls in by itself."; return; }
+            if (byThemselves.Contains(rack)) { body = held != null ? held.GetComponent<Rigidbody>() : null; action = Do.Explain; prompt = GolfWorks ? "Golf takes care of this one." : "This one rolls in by itself."; return; }
+            if (rack == golfHas) { action = Do.Explain; prompt = "Golf has this one."; return; }
             if (held != null) { WithBox(held.GetComponent<Rigidbody>()); return; }
             if (rack.At <= 0f && !IsParked(rack) && rack.InFront(view.origin)) rack.Open(shelf, 0.6f);
 
@@ -353,8 +360,8 @@ namespace LLASO.Loading
             canPull = rack.At > 0f && (!IsParked(rack) || rack.Lane.racks[rack.Lane.racks.Count - 1] == rack);
             if (IsParked(rack))
             {
-                action = Do.Explain;
-                prompt = canPull ? "Hold R to pull it out" : "Another rack stands in front of it.";
+                action = rack.Locked ? Do.Explain : Do.Lock;
+                prompt = !rack.Locked ? canPull ? "Hold to lock it, or hold R to pull it out" : "Hold to lock it" : canPull ? "Hold R to pull it out" : "Another rack stands in front of it.";
                 return;
             }
             if (rack.Count == 0)
@@ -456,13 +463,17 @@ namespace LLASO.Loading
                 case Do.Roll:
                     GrabFree(rack);
                     break;
+                case Do.Lock:
+                    locking = rack;
+                    lockFor = 0f;
+                    break;
             }
         }
 
         // With an explanation the box stays in the player's hands, and pushing isn't picking up.
         void SwallowIfOurs()
         {
-            if (action != Do.Explain && action != Do.Push && action != Do.Roll) return;
+            if (action != Do.Explain && action != Do.Push && action != Do.Roll && action != Do.Lock) return;
             AIHelper.IsChatOpen = true;                     // one frame. FirstPersonPickup doesn't listen while the chat is open
             swallowed = true;
         }
@@ -523,6 +534,7 @@ namespace LLASO.Loading
         {
             rolling = rack;
             pulling = pull;
+            if (!pull) comesOut = null;
             atDoor = false;
             ghost.Hide();
         }
@@ -547,17 +559,14 @@ namespace LLASO.Loading
             if (!Move(r, goal, 1f)) return;
             if (goal == Rails.ToDoor) { atDoor = true; return; }           // the next push says left or right
             Stored(r);
-            r.Lane.racks.Add(r);
-            r.Spot = -1;
-            r.Speed = 0f;
             rolling = null;
             AIHelper.Report("Rolled a rack into the " + (r.Lane.side > 0 ? "right" : "left") + " side of the container (" + r.Load.ToString("0") + " kg)");
-            Refill();
-            Count();
+            Park(r);
         }
 
         void PullOut(CargoRack r)
         {
+            comesOut = r;
             if (IsParked(r))
             {
                 CargoRack other = racks.Find(o => o != r && o.Spot >= 0 && o.At >= Rails.ToDoor);
@@ -566,7 +575,9 @@ namespace LLASO.Loading
                 if (spot < 0) { Tell("Both loading spots are in use.", 0.3f); return; }
                 if (AtSpot(spot) != null) Drop(AtSpot(spot));
                 r.Lane.racks.Remove(r);
+                r.Locked = false;
                 r.Spot = spot;
+                quietSince = Time.time;
             }
             if (!Move(r, 0f, -1f)) return;
             r.Lane = null;
@@ -609,8 +620,8 @@ namespace LLASO.Loading
             float top = Mathf.Lerp(emptySpeed, fullSpeed, r.Load / CargoRack.Limit);
             r.Speed = Mathf.MoveTowards(r.Speed, top, Time.deltaTime * 2f);
             float next = Mathf.MoveTowards(r.At, goal, r.Speed * Time.deltaTime);
-            string why = InTheWay(r, Rails.Place(r.Spot, r.Lane, next));
-            if (why != null) { r.Speed = 0f; Tell(why, 0.3f); return false; }
+            string why = BecauseOfGolf(r, next) ?? InTheWay(r, Rails.Place(r.Spot, r.Lane, next));
+            if (why != null) { r.Speed = 0f; stopped = why; Tell(why, 0.3f); return false; }
             bool there = Mathf.Abs(next - goal) < 0.0001f;
             r.At = there ? goal : next;
             r.Strap(r.At > 0f);
@@ -674,6 +685,7 @@ namespace LLASO.Loading
                 RackState state = r.Write(number, ctbs);
                 state.lane = System.Array.IndexOf(lanes, r.Lane);
                 state.rollsIn = byThemselves.Contains(r);
+                if (r == tidying) { state.spot = -1; state.unlocked = true; }       // as if it stands in its row already
                 m.racks.Add(state);
             }
         }
@@ -687,6 +699,7 @@ namespace LLASO.Loading
             message = null;
             ghost.Hide();
             ForgetEcho();
+            ForgetGolf();
             foreach (Lane l in lanes) l.racks.Clear();
             foreach (CargoRack r in racks)
             {
@@ -717,7 +730,7 @@ namespace LLASO.Loading
                 CargoRack r = NewRack(spot, RackKind.Known(state.kind));
                 r.Lane = lane;
                 r.At = parked ? Rails.Length(lane, lane.racks.Count) : lane != null || state.at <= Rails.ToCommit ? Mathf.Max(0f, state.at) : 0f;
-                if (parked) lane.racks.Add(r);
+                if (parked) { lane.racks.Add(r); r.Locked = !state.unlocked; }      // racks from before there were bolts are locked
                 Stand(r);
                 Physics.SyncTransforms();
                 r.Read(state, items, ctbs);
@@ -750,7 +763,7 @@ namespace LLASO.Loading
             counts.Refresh();
             if (feed != null) TellScreens(counts, parked);
             bool all379 = counts.Needed > 0 && counts.Loaded >= counts.Needed;
-            if (all379 && !done) Tell("Everything is loaded! " + (tilt <= balanced ? "And it is balanced." : "Now balance both sides."), 10f);
+            if (all379 && !done) Tell("Everything is loaded! " + (tilt > balanced ? "Now balance both sides." : Unlocked > 0 ? "It is balanced. Now lock the racks with a red light." : "And it is balanced."), 10f);
             done = all379;
         }
 
@@ -857,7 +870,7 @@ namespace LLASO.Loading
             float size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * 0.038f)), y = Screen.height * 0.72f, h = size * 2.1f;
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             bool key = !telling && action != Do.Explain;
-            string words = telling ? message : pushed != null ? (dock < 0 ? "Let go" : dock < BaySpot ? "Roll it onto the rails" : "Put it back under Bob") : rolling != null ? "" : prompt;
+            string words = telling ? message : locking != null ? "Locking... " + Mathf.RoundToInt(Mathf.Clamp01(lockFor / LockTime) * 100f) + "%" : pushed != null ? (dock < 0 ? "Let go" : dock < BaySpot ? "Roll it onto the rails" : "Put it back under Bob") : rolling != null ? "" : prompt;
             if (words != "")
             {
                 style.fontSize = Mathf.RoundToInt(size * (key ? 1f : 0.8f));

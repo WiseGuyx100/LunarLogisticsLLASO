@@ -11,11 +11,11 @@ namespace LLASO.Loading
     // the door. Made from plain boxes in the Pixel Packers colors.
     public class RackLook
     {
-        public class Parts { public GameObject middle, straps; public TMP_Text tag; public readonly List<Door> doors = new List<Door>(); }
+        public class Parts { public GameObject middle, straps; public TMP_Text tag; public Bolts bolts; public readonly List<Door> doors = new List<Door>(); }
         public class Door { public int cell; public Transform hinge; public float way; }        // way: 1 or -1, to which side it swings open
 
         static readonly Color Purple = new Color32(141, 58, 219, 255), Green = new Color32(10, 214, 0, 255), Black = new Color32(14, 12, 24, 255),
-            Metal = new Color32(150, 156, 172, 255), Panel = new Color32(206, 208, 210, 255), Floor = new Color32(74, 78, 90, 255), Yellow = new Color32(255, 200, 20, 255), Orange = new Color32(255, 120, 20, 255);
+            Metal = new Color32(150, 156, 172, 255), Panel = new Color32(206, 208, 210, 255), Floor = new Color32(74, 78, 90, 255), Yellow = new Color32(255, 200, 20, 255), Red = new Color32(255, 60, 60, 255), Orange = new Color32(255, 120, 20, 255);
 
         readonly TMP_FontAsset font;
         readonly Material source;
@@ -254,6 +254,7 @@ namespace LLASO.Loading
             bool lockers = kind != RackKind.All[RackKind.Platform];
             if (lockers) Lockers(parts, rack, kind);
 
+            parts.bolts = BoltsOf(rack);
             parts.straps = Group(rack, "Straps");
             Transform s = parts.straps.transform;
             Material orange = Of(Orange, 0.25f);
@@ -265,6 +266,57 @@ namespace LLASO.Loading
             Box(s, "Tag Rim", new Vector3(0f, 1.5f, front + 0.008f), new Vector3(0.65f, 0.27f, 0.008f), purple);
             parts.tag = Text(s, "Tag Text", new Vector3(0f, 1.5f, front + 0.0185f), Quaternion.Euler(0f, 180f, 0f), new Vector2(0.58f, 0.21f), Color.white);
             return parts;
+        }
+
+        // What holds a rack in the container: four bolts that go down onto the floor's rails, and a light on every side.
+        public class Bolts
+        {
+            public GameObject root;
+            public Transform[] bolts = new Transform[4];
+            public MeshRenderer[] lights = new MeshRenderer[4];
+            public Material open, shut;
+            const float High = 0.072f, Low = 0.028f;
+
+            // "down" goes from 0 to 1.
+            public void Set(bool shown, float down)
+            {
+                if (root.activeSelf != shown) root.SetActive(shown);
+                if (!shown) return;
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 p = bolts[i].localPosition;
+                    p.y = Mathf.Lerp(High, Low, down);
+                    bolts[i].localPosition = p;
+                    lights[i].sharedMaterial = down >= 1f ? shut : open;
+                }
+            }
+        }
+
+        Bolts BoltsOf(Transform rack)
+        {
+            Bolts b = new Bolts { root = Group(rack, "Bolts"), open = Of(Red, 1.5f), shut = Of(Green, 1.5f) };
+            for (int i = 0; i < 4; i++)
+            {
+                float way = (i & 1) * 2 - 1;
+                b.bolts[i] = Box(b.root.transform, "Bolt", new Vector3(way * 0.3f, 0.07f, ((i & 2) - 1) * 0.36f), new Vector3(0.12f, 0.05f, 0.08f), Of(Purple)).transform;
+                bool side = i > 1;
+                b.lights[i] = Box(b.root.transform, "Bolt Light", side ? new Vector3(way * 0.5505f, 1.7875f, 0f) : new Vector3(0f, 1.7875f, way * 0.4505f), side ? new Vector3(0.003f, 0.018f, 0.3f) : new Vector3(0.3f, 0.018f, 0.003f), b.open).GetComponent<MeshRenderer>();
+            }
+            b.root.SetActive(false);
+            return b;
+        }
+
+        // The two runners under the ceiling for Golf's bridge.
+        public void Runners(Transform grid)
+        {
+            Transform g = Group(grid, "Golf's Runners (made in Play)").transform;
+            foreach (float x in new[] { -1.11f, 1.075f })
+            {
+                float out_ = Mathf.Sign(x);
+                Box(g, "Runner", new Vector3(x, 2.12f, 0f), new Vector3(0.09f, 0.036f, 12.08f), Of(Metal));
+                Box(g, "Runner Edge", new Vector3(x - out_ * 0.047f, 2.12f, 0f), new Vector3(0.004f, 0.04f, 12.08f), Of(Purple, 0.3f));
+                foreach (float z in new[] { -6.0f, 6.0f }) Box(g, "Stop", new Vector3(x, 2.17f, z), new Vector3(0.07f, 0.06f, 0.05f), Of(Green, 0.4f));
+            }
         }
 
         // Four legs that slide out to the front and the back and push the rack up, high and wide enough for Echo to drive under it.

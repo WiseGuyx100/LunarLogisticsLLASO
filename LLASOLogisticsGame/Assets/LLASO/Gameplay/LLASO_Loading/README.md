@@ -20,6 +20,7 @@ at any time, and Ctrl+Z undoes it. None of the team's scripts are changed.
 | E on a box, empty hands | right button | Takes it off again |
 | Hold E on the side of a rack or on an empty shelf | hold right button | Pushes the rack to the door |
 | Hold E again at the door | hold right button | Rolls it in, to the left or right: whichever half of the rack the player looks at. A green outline shows where it will stop |
+| Hold E at a rack in the container | hold right button | Locks it, and the ones behind it: the bolts go down and their lights turn green |
 | Hold R at a rack | hold D-pad down | Pulls it back out |
 
 - The player has to walk along with the rack. It stops when the player, another rack, a robot or a loose box is in the way.
@@ -38,6 +39,10 @@ at any time, and Ctrl+Z undoes it. None of the team's scripts are changed.
   day would end up blocked. It doesn't forbid it.
 - The screen above the door weighs the left and right end. Up to 5% difference is BALANCED, up to 15% A BIT heavy.
 - The tablet counts something as loaded once it is on a rack inside the container. The cargo screens in the hall follow too.
+
+## Golf (comes with LLASO_Golf_v1)
+Golf installs the racks inside the container. How it works is in the README of LLASO_Robots; what it does with the racks is in
+`LoadingStation.Golf.cs`. Racks from a saved game from before that count as locked.
 
 ## For later steps
 `LoadingStation` and `CargoRack` hold the steps that a robot will use: `rack.Check(item, place, ...)`, `rack.Closest(item, ref place, ...)`, `rack.Put(item, place)`, `rack.Take(item)`.
