@@ -24,8 +24,10 @@ namespace LLASO.Saving
         public string delta = "";               // CartRobot.Save()
         public string hotel = "";               // PackRobot.Save()
         public string bob = "";                 // BobCrane.Save()
+        public List<AlsoState> also = new List<AlsoState>();        // GameSave.Also()
     }
 
+    [Serializable] public class AlsoState { public string name, text; }
     [Serializable] public class LessonState { public string name; public int inARow; public bool known; }
 
     [Serializable]
@@ -62,10 +64,10 @@ namespace LLASO.Saving
         public bool coming;                     // still on the belt, but its place in the cart is taken
     }
 
-    // "stored" is the place on top of a red rack, or empty.
+    // "stored": it stood on top of a red rack, which was possible for a short time.
     [Serializable] public class CartState { public string cargo, stored = ""; public bool inPlace; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
     [Serializable] public class CtbState { public int kind, day, bench = -1; public string cargo; public bool open, robot, scanned; public Vector3 at; public Quaternion turn; public List<PlaceState> things = new List<PlaceState>(); }
-    [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public List<PlaceState> things = new List<PlaceState>(); }
+    [Serializable] public class RackState { public int spot = -1, lane = -1; public float at; public bool tall; public Vector3 stood; public Quaternion turned; public List<PlaceState> things = new List<PlaceState>(); }
     // One part of a shelf in a red rack.
     [Serializable] public class ShelfState { public string shelf; public List<PlaceState> things = new List<PlaceState>(); }
 }

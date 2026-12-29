@@ -113,17 +113,11 @@ def build_layout():
     for grp, nm, sg, rot in (("RedLine", "Red", -1, W), ("ColdLine", "Cold", 1, E)):
         P(grp, "Pickup_" + nm, "PickupStation_" + nm, sg * PICK_X, 0, SORT_Z, rot)
     zd = (shell.COLD_DOOR[0] + shell.COLD_DOOR[1]) / 2
-    xd = (shell.COLD_DOOR_S[0] + shell.COLD_DOOR_S[1]) / 2
     P("ColdRoom", "DoorCurtain", "StripCurtain_Door", shell.COLD[0] + 0.1, shell.COLD_DOOR[2] - 0.034, zd, W, kind="curtain", col="none")
-    P("ColdRoom", "SouthDoorCurtain", "StripCurtain_Door", xd, shell.COLD_DOOR_S[2] - 0.034, shell.COLD[2] + 0.1, N, kind="curtain", col="none")
 
     racks = []
     for k, z in enumerate((-16.2, -13.4, -10.6)):
         racks.append(P("RedStore", "RackRed_A%d" % (k + 1), "StorageRack_Red", -11.68, 0, z, E, kind="rack"))
-        racks.append(P("RedStore", "RackRed_B%d" % (k + 1), "StorageRack_Red", -6.72, 0, z, W, kind="rack"))
-        P("RedStore", "FragileCabinet_%d" % (k + 1), "FragileCabinet", -5.86, 0, z, E, kind="cabinet")
-    racks.append(P("ColdStore", "RackCold_B1", "StorageRack_Cold", 6.0, 0, -9.97, S, kind="rack"))
-    racks.append(P("ColdStore", "RackCold_B2", "StorageRack_Cold", 8.76, 0, -9.97, S, kind="rack"))
     for k, z in enumerate((-14.95, -13.5, -12.05, -10.6)):
         P("ColdStore", "Freezer_%d" % (k + 1), "FreezerCabinet", 11.82, 0, z, W, kind="cabinet")
 
@@ -171,6 +165,8 @@ def build_layout():
     P("LoadingArea", "BigCTB_LiftTable", "BigCTB_LiftTable", -11.15, 0, -2.05, N)
     P("LoadingArea", "LoadingCradle_1", "LoadingCradle", -8.95, 0, -1.95, N)
     P("LoadingArea", "LoadingCradle_2", "LoadingCradle", -7.25, 0, -1.95, N)
+    # Bob's bay: where he sets things down for whoever drives them on
+    P("LoadingArea", "RescuePad", "RescuePad", -6.2, 0, -12.6, N)
     P("LoadingArea", "SealCabinet", "SealCabinet", -12.54, 0, -5.2, E)
 
     # ---------------- signs
@@ -181,9 +177,8 @@ def build_layout():
         sg("DockNumber_%d" % (i + 1), "DockNumber_%d" % (i + 1), cx, 5.5, dz, N)
     sg("Sign_Inspect", "Sign_Inspect", 0, 6.0, -24.2, N)
     sg("Sign_Inspect_Rods", "Sign_Inspect_Rods", 0, 7.352, -24.2, N)
-    sg("Sign_Store", "Sign_Store", -6.22, 3.752, -13.4, E)
+    sg("Sign_Store", "Sign_Store", -10.9, 3.752, -13.4, E)
     sg("Sign_ColdStore", "Sign_ColdStore", shell.COLD[0] + 0.2, 4.695, zd, W)
-    sg("Sign_ColdStore_South", "Sign_ColdStore", xd, 4.695, shell.COLD[2] + 0.2, S)
     sg("Sign_Pack", "Sign_Pack", 9.6, 5.5, hz, S)
     sg("Sign_ReadyToLoad", "Sign_ReadyToLoad", -9.3, 3.4, hz, S)
     sg("Sign_BigCTB", "Sign_BigCTB", -11.15, 2.1, hz, S)
@@ -193,15 +188,15 @@ def build_layout():
     sg("Sign_Exit", "Sign_Exit", -wx, 2.95, -26.6, E)
 
     P("Signs", "WarehouseStatusBoard", "WarehouseStatusBoard", 0, 5.95, hz, S, kind="board", col="none")
-    P("Signs", "ColdRoomDisplay", "ColdRoomDisplay", 10.6, 3.2, shell.COLD[2] - 0.002, S, col="none")
-    for nm, X, Z, r in (("order", 0, -27.9, N), ("inspect", -7.4, -21.6, N), ("red", -9.2, -18.2, N), ("cold", 7.1, -17.6, N), ("pack", 8.4, -7.2, N),
+    P("Signs", "ColdRoomDisplay", "ColdRoomDisplay", 8.75, 1.95, shell.COLD[2] - 0.002, S, col="none")
+    for nm, X, Z, r in (("order", 0, -27.9, N), ("inspect", -7.4, -21.6, N), ("bob", -6.2, -18.1, N), ("cold", 10.2, -17.0, N), ("pack", 8.4, -7.2, N),
                         ("load", -8.4, -5.4, N), ("robots", 0, -3.1, N), ("arrow", -1.9, -6.2, S), ("arrow", 1.9, -6.2, N)):
         sg("FloorText_" + nm, "FloorText_" + nm, X, 0, Z, r)
 
     # ---------------- safety
     for X, Z in ((0.86, -24.5), (-0.86, -20.85), (4.55, -4.2)):
         P("Safety", "EStopPost", "EStopPost", X, 0, Z, N)
-    for X, Z in ((3.84, -15.35), (3.84, -10.6), (9.48, -16.5), (-4.9, -9.0)):
+    for X, Z in ((7.84, -15.35), (7.84, -10.6), (12.0, -16.5)):
         P("Safety", "SafetyBollard", "SafetyBollard", X, 0, Z, N)
     for X, Z, r in ((-shell.XI + 0.056, -8.6, E), (shell.XI - 0.056, -23.6, W), (-6.5, shell.DZ + 0.056, N), (-shell.XI + 0.056, -19.8, E)):
         P("Safety", "FireExtinguisher", "FireExtinguisher", X, 0, Z, r)
@@ -217,7 +212,7 @@ def build_layout():
         for z in (-4.5, -11.5, -18.8, -26.0):
             P("Lights", "WarehouseLight", "", x, y, z, 0, kind="light", col="none", a=3.0, b=15.0, extra="white")
     for z in (-14.6, -11.2):
-        P("Lights", "ColdRoomLight", "", 7.6, 4.3, z, 0, kind="light", col="none", a=2.2, b=8.0, extra="cold")
+        P("Lights", "ColdRoomLight", "", 10.1, 4.3, z, 0, kind="light", col="none", a=2.2, b=8.0, extra="cold")
     P("Lights", "CTBSupplyLight", "", 15.4, 3.95, -8.5, 0, kind="light", col="none", a=2.4, b=8.0, extra="white")
 
     # easter eggs: Luma hugs her star on the seal cabinet in the green zone, Pippa drinks cocoa on a freezer
@@ -230,7 +225,7 @@ def build_layout():
                            ("Point_Pickup_Packed", x0 - 3 * LEN_A - 0.6, T, PACK_Z, W), ("Point_PackingBench_1", 9.1, 0.921, PACK_Z - 0.93, S),
                            ("Point_PackingBench_2", 11.1, 0.921, PACK_Z - 0.93, S), ("Point_BigCTB", -11.15, 0.5, -2.05, N),
                            ("Point_Load_1", -8.95, 0.18, -1.95, N), ("Point_Load_2", -7.25, 0.18, -1.95, N), ("Point_RobotTurn", 0, 0, -12.6, N),
-                           ("Point_ToFacility", 0, 0, -1.4, N), ("Point_ColdRoomDoor", 3.4, 0, zd, E), ("Point_ColdRoomSouthDoor", xd, 0, -17.2, N), ("Point_CTBSupply", 14.6, 0, -7.2, E)):
+                           ("Point_ToFacility", 0, 0, -1.4, N), ("Point_ColdRoomDoor", 7.4, 0, zd, E), ("Point_Rescue", -6.2, 0.3, -12.6, N), ("Point_CTBSupply", 14.6, 0, -7.2, E)):
         P("RobotSpots", nm, "", X, Y, Z, r, kind="point", col="none")
     trunk = [(0, T, LINE_Z), (0, T, ALPHA_Z), (0, T, SORT_Z)]
     for i, cx in enumerate(shell.BAY_X):
@@ -439,8 +434,8 @@ def footprint(T):
 # robot sizes in GameTest (width, length, height). Foxtrot at scale 1.65, the largest that fits under the hall door
 ROBOTS = {"Foxtrot": (2.52, 5.69, 3.58), "Hotel": (1.47, 2.06, 2.82), "Echo": (1.82, 2.50, 1.06), "Charlie": (1.52, 2.34, 1.91), "Delta": (1.57, 1.62, 0.58)}
 # lanes that have to stay open: (what, x0, x1, z0, z1, clear width needed, height that must be free)
-LANES = [("robot crossing", -3.7, 3.7, -16.0, -0.7, 3.6), ("red store aisle", -11.0, -7.4, -18.9, -3.0, 3.6), ("lane to the CTB supply room", 3.9, 12.6, -8.84, -5.56, 3.6),
-         ("cold room west door", 3.6, 6.4, -14.8, -11.2, 3.6), ("cold room south door", 5.3, 8.9, -18.6, -14.0, 3.6), ("cold room floor", 4.6, 11.2, -15.9, -10.7, 3.6),
+LANES = [("robot crossing", -3.7, 3.7, -16.0, -0.7, 3.6), ("aisle behind Bob's bay", -11.0, -7.45, -18.9, -3.0, 3.6), ("lane to the CTB supply room", 3.9, 12.6, -8.84, -5.56, 3.6),
+         ("way past the cold room", 3.8, 7.6, -16.6, -9.0, 3.6), ("cold room floor", 8.5, 11.2, -15.9, -10.7, 3.6),
          ("inspection floor west", -11.8, -3.2, -25.1, -18.2, 3.6), ("inspection floor east", 3.2, 11.6, -25.1, -16.7, 3.6),
          ("west walkway to the docks", -12.25, -10.35, -29.5, -24.6, 2.2), ("east walkway to the docks", 10.35, 12.25, -29.5, -24.0, 2.2),
          ("side exit door", -12.5, -11.0, -27.4, -25.8, 2.4), ("way out to the facility", -5.6, 3.8, -2.9, -0.3, 3.6)]

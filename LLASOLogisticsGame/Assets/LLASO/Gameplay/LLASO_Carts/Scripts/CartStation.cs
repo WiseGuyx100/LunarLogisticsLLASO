@@ -20,7 +20,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 6;
+        public const int Version = 7;
 
         public static CartStation Instance { get; private set; }
 
@@ -57,7 +57,6 @@ namespace LLASO.Carts
 
         readonly List<Bay> bays = new List<Bay>();
         readonly List<SupplyCart> carts = new List<SupplyCart>();
-        readonly List<SupplyCart> up = new List<SupplyCart>();         // hanging from Bob, or on top of a red rack
         readonly List<SupplyCart> folding = new List<SupplyCart>();
         DeliveryManager deliveries;
         ComputerFocus focus;
@@ -81,10 +80,9 @@ namespace LLASO.Carts
         string message;
         float messageUntil;
 
-        public IReadOnlyList<SupplyCart> Carts { get { return carts; } }           // the ones on the floor
-        public IReadOnlyList<SupplyCart> Up { get { return up; } }
+        public IReadOnlyList<SupplyCart> Carts { get { return carts; } }
         public SupplyCart Pushed { get { return pushing; } }
-        public static bool IsPushing { get { return Instance != null && Instance.pushing != null; } }
+        public static bool IsPushing { get { return (Instance != null && Instance.pushing != null) || LoadingStation.Pushed != null; } }        // a cart, or a rolling rack
 
         // ---------------------------------------------------------------- setting up
 
@@ -131,6 +129,7 @@ namespace LLASO.Carts
             StorageStation.StartUp(this, warehouse.transform, font);         // first: the robots have to know where its control post stands
             CartRobot.StartUp(this, font);
             PackRobot.StartUp(this, font);
+            ParkedRobot.StartUp(this, font);
             Debug.Log("Carts: version " + Version + " is running, with " + bays.Count + " sorting carts.");
             return true;
         }
@@ -202,7 +201,7 @@ namespace LLASO.Carts
                     look.Cart(place, SupplyCart.ModelOf(kind), kind);
                 });
             }
-            StorageStation.ShowInScene(show, warehouse, font);
+            StorageStation.ShowInScene(show, warehouse, look, font);
             CartRobot.ShowInScene(show, look, font);
             PackRobot.ShowInScene(show, font);
         }
@@ -308,7 +307,7 @@ namespace LLASO.Carts
             if (b.told) return;
             b.told = true;
             if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + " will get it.", 4f);
-            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? "to the cargo container." : "to the packing area."), 6f);
+            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? (StorageStation.Instance != null && StorageStation.Instance.HasBay ? "to Bob's bay." : "to the cargo container.") : "to the packing area."), 6f);
         }
 
         // A supply stands at its cart. True when it dropped in.
@@ -368,7 +367,7 @@ namespace LLASO.Carts
 
         bool CanUse()
         {
-            return View() != null && (focus == null || !focus.InUse) && RobotControlHub.Controlled == null && !AIHelper.IsChatOpen;
+            return View() != null && (focus == null || !focus.InUse) && RobotControlHub.Controlled == null && !AIHelper.IsChatOpen && LoadingStation.Pushed == null;
         }
 
         // How far away the cart is that the player looks at, so the other stations know whose E it is. Infinite when it is none.
@@ -425,6 +424,7 @@ namespace LLASO.Carts
             {
                 item = held.GetComponent<SupplyItem>();
                 if (item == null) { cart = null; return; }
+                if (TooHeavy.Is(item.Body)) { action = Do.Explain; prompt = TooHeavy.Words; return; }
                 CartFit fit = cart.Check(item);
                 action = fit == CartFit.Yes ? Do.Put : Do.Explain;
                 prompt = fit == CartFit.Yes ? "Put it in the " + cart.Name : Why(fit, item);
@@ -438,6 +438,8 @@ namespace LLASO.Carts
             if (hit != null)
             {
                 item = hit;
+                if (TooHeavy.Is(hit.Body) && !cart.AtHandle(cam.transform.position)) { action = Do.Explain; prompt = TooHeavy.Words; return; }
+                if (TooHeavy.Is(hit.Body)) { action = Do.Push; prompt = "Push the " + cart.Name; return; }
                 action = Do.Take;
                 prompt = "Take out " + hit.itemName;
                 return;
@@ -566,12 +568,6 @@ namespace LLASO.Carts
                 state.inPlace = InPlace(c);
                 if (state.inPlace || c.Count > 0) m.carts.Add(state);
             }
-            foreach (SupplyCart c in up)
-            {
-                CartState state = c.Write(number);
-                if (StorageStation.Instance != null) StorageStation.Instance.WriteCart(c, state);
-                if (c.Count > 0) m.carts.Add(state);
-            }
         }
 
         // Takes all carts away. New ones roll up by themselves, unless Read puts others there in the same frame.
@@ -586,8 +582,6 @@ namespace LLASO.Carts
             message = null;
             carts.AddRange(folding);
             folding.Clear();
-            carts.AddRange(up);
-            up.Clear();
             if (StorageStation.Instance != null) StorageStation.Instance.Clear();
             foreach (SupplyCart c in carts)
             {
@@ -615,7 +609,7 @@ namespace LLASO.Carts
                 SupplyCart c = SupplyCart.Create(b.kind, look, transform);
                 c.transform.SetPositionAndRotation(inPlace ? b.place.position : state.at, inPlace ? b.place.rotation : state.turn);
                 c.Read(state, items);
-                if (!string.IsNullOrEmpty(state.stored) && StorageStation.Instance != null && StorageStation.Instance.ReadCart(c, state.stored)) { c.ForgetAll(); up.Add(c); continue; }
+                if (!string.IsNullOrEmpty(state.stored) && !inPlace && StorageStation.Instance != null) StorageStation.Instance.ReadCart(c);
                 carts.Add(c);
                 if (inPlace) b.cart = c;
                 else c.ForgetAll();
@@ -713,27 +707,6 @@ namespace LLASO.Carts
             robotHas = null;
             if (b != null) BackInPlace(b);
         }
-
-        // ---- Bob, who lifts them (LLASO_Storage)
-
-        public SupplyCart CraneWants { get; set; }                  // he is on his way to this one
-        public bool IsUp(SupplyCart c) { return up.Contains(c); }
-
-        // From here on it hangs from the crane. False when somebody has it.
-        public bool CraneTakes(SupplyCart c)
-        {
-            if (up.Contains(c)) return true;                        // from the top of a rack
-            if (c == null || Held(c) || !c.Ready || c == leavingFrom || (waiting != Do.Nothing && c == cart) || !carts.Contains(c)) return false;
-            c.ForgetAll();
-            carts.Remove(c);
-            up.Add(c);
-            Bay b = bays.Find(q => q.cart == c);
-            if (b != null) b.cart = null;                           // a new one comes as soon as this one is in the air
-            return true;
-        }
-
-        // Back on the floor.
-        public void CraneLeaves(SupplyCart c) { if (up.Remove(c)) carts.Add(c); }
 
         // Out of its place, so a new one can come.
         void OnItsWay(SupplyCart c)
@@ -853,7 +826,7 @@ namespace LLASO.Carts
         }
 
         // Next to one of the hall's doors E works the door, and the cart stays in the player's hands.
-        bool AtDoor()
+        public bool AtDoor()
         {
             Vector3 p = Feet() + Vector3.up;
             foreach (OpenArea.OpenAreaDoor d in FindObjectsByType<OpenArea.OpenAreaDoor>(FindObjectsSortMode.None))

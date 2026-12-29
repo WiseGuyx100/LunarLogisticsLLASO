@@ -16,11 +16,18 @@ namespace LLASO.Robots
     {
         public static readonly List<ITalkingRobot> All = new List<ITalkingRobot>();
 
+        // True while the player carries something for a robot, a spare battery for example. Then E is not for talking.
+        public static bool HandsFull;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void NewGame() { HandsFull = false; }
+
         // The robot the player looks at, or null.
         public static ITalkingRobot Nearest(Ray view, float reach, out float distance)
         {
             ITalkingRobot found = null;
             distance = float.PositiveInfinity;
+            if (HandsFull) return null;
             foreach (ITalkingRobot r in All)
             {
                 float d = r.Distance(view, reach);

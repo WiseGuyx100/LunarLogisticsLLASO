@@ -4,6 +4,7 @@ using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.PlayMode;
+using LLASO.Robots;
 using LLASO.Saving;
 using TMPro;
 using UnityEngine;
@@ -11,35 +12,27 @@ using UnityEngine.InputSystem;
 
 namespace LLASO.Storage
 {
-    // One place for a cart on top of a red rack. Only Bob gets there.
-    public class CartPlace
-    {
-        public string id;               // "RackRed_B1 L3_2"
-        public Vector3 at;
-        public Quaternion turn;         // the way the cart stands there, with its handle to the aisle
-        public SupplyCart cart;
-    }
-
     // The red racks. The two lower shelves are for single supplies, by hand:
     //   E with a checked supply, at a shelf     put it there
     //   E on a supply on a shelf                take it
-    // The tops of the racks by the hall are for whole carts, and Bob the crane puts them there (BobCrane).
+    // It also sets up Bob's bay: his control post, the place for the Water and Gear cart, and the place for the rolling rack.
     // CartStation adds this when the game starts, so there is nothing to set up in the scene.
     [DefaultExecutionOrder(-192)]       // between CartStation and LoadingStation, and before FirstPersonPickup
     public class StorageStation : MonoBehaviour
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public static StorageStation Instance { get; private set; }
 
         const float Reach = 2.6f;
-        const string RackName = "RackRed_", PostSpot = "Bob's Control Post";
-        static readonly Vector3 PostAt = new Vector3(6.85f, 0f, -7.9f);        // seen from the warehouse: at the end of the racks
-        const float PostTurn = 270f;                                            // its front looks into the hall
+        const string RackName = "RackRed_", PostSpot = "Bob's Control Post", RackSpot = "Bob's Rack", CartSpot = "Bob's Water and Gear Place";
+
+        // Bob's bay, seen from the warehouse. The post looks to the wall, so the player looks into the hall.
+        static readonly Vector3 PostAt = new Vector3(8.7f, 0f, -9.6f), RackAt = new Vector3(5.7f, 0f, -7.1f), CartAt = new Vector3(5.7f, 0f, -16.4f);
+        const float PostTurn = 90f, RackTurn = 180f, CartTurn = 270f;
 
         enum Do { Nothing, Explain, Put, Take }
 
         readonly List<StoreShelf> shelves = new List<StoreShelf>();
-        readonly List<CartPlace> places = new List<CartPlace>();
         CartStation station;
         float floor;
         ComputerFocus focus;
@@ -58,7 +51,9 @@ namespace LLASO.Storage
         StoreShelf leavingFrom;
 
         public IReadOnlyList<StoreShelf> Shelves { get { return shelves; } }
-        public IReadOnlyList<CartPlace> Places { get { return places; } }
+        public bool HasBay { get; private set; }                        // Bob works here
+        public Vector3 GearPlace { get; private set; }                  // for the Water and Gear cart
+        public Quaternion GearTurn { get; private set; }
 
         // ---------------------------------------------------------------- setting up
 
@@ -91,22 +86,49 @@ namespace LLASO.Storage
                 foreach (Transform slot in Slots(rack))
                 {
                     if (Level(slot) < 3) shelves.Add(new StoreShelf(rack, slot, Level(slot) == 1 ? 1.3f : 1.0f, things));
-                    else if (BobCrane.CanReach(warehouse, slot.position)) places.Add(PlaceOf(rack, slot));
                 }
 
             Transform bob = Bob();
-            if (bob == null) { Debug.LogWarning("Storage: Bob wasn't found, so only the lower shelves can be used."); places.Clear(); return; }
-            foreach (CartPlace p in places) look.Place(things, p.at, p.turn);
+            if (bob == null) { Debug.LogWarning("Storage: Bob wasn't found, so nobody lifts the heavy cargo."); return; }
+            if (!HasNewFloor(warehouse))
+            {
+                Debug.LogWarning("Storage: Bob's bay isn't there yet. Stop, and use the menu LLASO > Update Warehouse Floor once.");
+                station.Tell("Bob needs his bay: stop, and use the menu LLASO > Update Warehouse Floor.", 15f);
+                return;
+            }
             Vector3 at;
             Quaternion turn;
-            Post(warehouse, out at, out turn);
+            Place(warehouse, PostAt, PostTurn, out at, out turn);
             PlaySpot.Find(PostSpot, ref at, ref turn);
             Transform post = new GameObject("Bob's Post").transform;
             post.SetParent(transform, false);
             post.SetPositionAndRotation(at, turn);
             look.Post(post, true);
             BobCrane.StartUp(station, this, warehouse, bob, post, look, plain, font);
-            Debug.Log("Storage: version " + Version + " is running, with " + shelves.Count + " shelves and " + places.Count + " places for carts.");
+            if (BobCrane.Instance == null) return;
+
+            Place(warehouse, RackAt, RackTurn, out at, out turn);
+            PlaySpot.Find(RackSpot, ref at, ref turn);
+            look.RackFrame(things, at, turn);
+            LoadingStation.UseBay(at, turn);
+            Place(warehouse, CartAt, CartTurn, out at, out turn);
+            PlaySpot.Find(CartSpot, ref at, ref turn);
+            GearPlace = at;
+            GearTurn = turn;
+            HasBay = true;
+            Breakdowns.StartUp(station, warehouse, plain, font);
+            look.PadBlocks(things, Breakdowns.Instance.PadMiddle, Breakdowns.Instance.PadTurn, Breakdowns.Instance.PadHeight, true);
+            if (station.GetComponent<TooHeavy>() == null) station.gameObject.AddComponent<TooHeavy>();
+            Debug.Log("Storage: version " + Version + " is running, with " + shelves.Count + " shelves and Bob's bay.");
+        }
+
+        // The old floor has racks where Bob's bay is now.
+        static bool HasNewFloor(Transform warehouse) { return warehouse.Find("LoadingArea/RescuePad") != null && warehouse.Find("RedStore/RackRed_B1") == null; }
+
+        static void Place(Transform warehouse, Vector3 local, float yaw, out Vector3 at, out Quaternion turn)
+        {
+            at = warehouse.TransformPoint(local);
+            turn = warehouse.rotation * Quaternion.Euler(0f, yaw, 0f);
         }
 
         static List<Transform> Racks(Transform warehouse)
@@ -128,13 +150,6 @@ namespace LLASO.Storage
 
         static int Level(Transform slot) { return slot.name.Length > 6 ? Mathf.Clamp(slot.name[6] - '0', 0, 3) : 0; }
 
-        // A bit to the aisle: over the back of these racks hangs the STORE sign.
-        static CartPlace PlaceOf(Transform rack, Transform slot)
-        {
-            Vector3 p = rack.InverseTransformPoint(slot.position);
-            return new CartPlace { id = rack.name + " " + slot.name.Substring(5), at = rack.TransformPoint(new Vector3(p.x, p.y + 0.011f, 0.08f)), turn = rack.rotation };
-        }
-
         static Transform Bob()
         {
             foreach (string name in new[] { "Bob", "PP_RoofRailRobot" })
@@ -145,35 +160,38 @@ namespace LLASO.Storage
             return null;
         }
 
-        static void Post(Transform warehouse, out Vector3 at, out Quaternion turn)
+        // LLASO > Transform to Play Mode: Bob's post with his sign, and the places for the rolling rack and the cart. All three can be dragged.
+        public static void ShowInScene(PlayLook show, Transform warehouse, CartLook carts, TMP_FontAsset font)
         {
-            at = warehouse.TransformPoint(PostAt);
-            turn = warehouse.rotation * Quaternion.Euler(0f, PostTurn, 0f);
-        }
-
-        // LLASO > Transform to Play Mode: Bob's post with his sign, and the places for the carts.
-        public static void ShowInScene(PlayLook show, Transform warehouse, TMP_FontAsset font)
-        {
-            if (Racks(warehouse).Count == 0 || Bob() == null) return;
+            if (Bob() == null || !HasNewFloor(warehouse)) return;
             StoreLook made = new StoreLook(show.Plain);
             show.After(made.Remove);
-            Transform things = show.Group("Red Shelves");
-            foreach (Transform rack in Racks(warehouse))
-                foreach (Transform slot in Slots(rack))
-                {
-                    if (Level(slot) < 3 || !BobCrane.CanReach(warehouse, slot.position)) continue;
-                    CartPlace p = PlaceOf(rack, slot);
-                    made.Place(things, p.at, p.turn);
-                }
+            RackLook racks = new RackLook(show.Plain, font);
+            show.After(racks.Remove);
             Vector3 at;
             Quaternion turn;
-            Post(warehouse, out at, out turn);
+            Place(warehouse, PostAt, PostTurn, out at, out turn);
             show.Spot(PostSpot, at, turn, place =>
             {
                 made.Post(place, false);
                 BobCrane.SignInScene(show, place, font);
             });
+            Place(warehouse, RackAt, RackTurn, out at, out turn);
+            show.Spot(RackSpot, at, turn, place =>
+            {
+                made.RackFrame(place, place.position, place.rotation);
+                racks.Rack(place).straps.SetActive(false);
+            });
+            Transform pad = warehouse.Find("LoadingArea/RescuePad");
+            Pose2 way = Breakdowns.Way(warehouse, pad);
+            made.PadBlocks(show.Group("Rescue Pad"), pad.position, way.Rotation, Breakdowns.HeightOf(pad), false);
+            RescueRobot.ShowInScene(show, font);
+            Place(warehouse, CartAt, CartTurn, out at, out turn);
+            show.Spot(CartSpot, at, turn, place => carts.Goal(place, SupplyCart.ModelOf(SupplyCart.Gear), SupplyCart.Gear));
         }
+
+        // Is there a bay for Bob in this scene?
+        public static bool BayIn(Transform warehouse) { return Bob() != null && HasNewFloor(warehouse); }
 
         void OnDisable() { if (swallowed) GiveBackE(); if (ghost != null && ghost.root != null) ghost.Hide(); }
 
@@ -183,10 +201,6 @@ namespace LLASO.Storage
             if (lines != null) lines.Remove();
             if (Instance == this) Instance = null;
         }
-
-        // ---------------------------------------------------------------- for Bob
-
-        public CartPlace PlaceOf(SupplyCart c) { return places.Find(p => p.cart == c); }
 
         // ---------------------------------------------------------------- the lower shelves, by hand
 
@@ -252,6 +266,7 @@ namespace LLASO.Storage
             {
                 item = held.GetComponent<SupplyItem>();
                 if (item == null) return;                                       // a CTB: that one goes on a rolling rack
+                if (TooHeavy.Is(item.Body)) { action = Do.Explain; prompt = TooHeavy.Words; return; }
                 Boxed place;
                 Fit fit = shelf.Check(item, out place);
                 action = fit == Fit.Yes ? Do.Put : Do.Explain;
@@ -264,6 +279,7 @@ namespace LLASO.Storage
             RaycastHit near;
             if (Physics.Raycast(view, out near, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && near.transform.GetComponentInParent<ItemInfo>() != null) return;
             item = on;
+            if (TooHeavy.Is(on.Body)) { action = Do.Explain; prompt = TooHeavy.Words; return; }
             action = Do.Take;
             prompt = "Take " + on.itemName;
         }
@@ -345,7 +361,6 @@ namespace LLASO.Storage
         public void Clear()
         {
             foreach (StoreShelf s in shelves) s.Clear();
-            foreach (CartPlace p in places) p.cart = null;
             waiting = action = Do.Nothing;
             leaving = null;
             leavingFrom = null;
@@ -360,26 +375,19 @@ namespace LLASO.Storage
             foreach (ShelfState state in m.shelves)
             {
                 StoreShelf s = shelves.Find(x => x.Id == state.shelf);
+                if (s == null) s = shelves.Find(x => x.Count == 0 && x.Id.Contains(" L1")) ?? shelves.Find(x => x.Count == 0);       // that rack is gone
                 if (s != null) s.Read(state, items);
             }
         }
 
-        // A cart on top of a rack. One that hangs from Bob is saved where he got it.
-        public void WriteCart(SupplyCart c, CartState state)
+        // In the first version carts could stand on top of the racks. Such a cart comes back on the floor.
+        public void ReadCart(SupplyCart c)
         {
-            CartPlace p = PlaceOf(c);
-            if (p != null) { state.stored = p.id; return; }
-            if (BobCrane.Instance != null) BobCrane.Instance.WriteCart(c, state);
-        }
-
-        public bool ReadCart(SupplyCart c, string id)
-        {
-            CartPlace p = places.Find(x => x.id == id && x.cart == null);
-            if (p == null) p = places.Find(x => x.cart == null);
-            if (p == null) { Vector3 at = c.transform.position; at.y = floor; c.transform.position = at; return false; }
-            p.cart = c;
-            c.transform.SetPositionAndRotation(p.at, p.turn);
-            return true;
+            Vector3 at = c.transform.position;
+            Physics.SyncTransforms();
+            if (BobCrane.Instance != null) BobCrane.Instance.FreeFloor(at, new Vector3(1.4f, 1f, 1.4f), out at);
+            at.y = floor;
+            c.transform.position = at;
         }
 
         // ---------------------------------------------------------------- keys, view and the line at the bottom of the view

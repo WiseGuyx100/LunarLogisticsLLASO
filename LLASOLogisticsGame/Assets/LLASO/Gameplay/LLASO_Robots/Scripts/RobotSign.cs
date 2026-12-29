@@ -4,25 +4,27 @@ using UnityEngine;
 
 namespace LLASO.Robots
 {
-    // The little sign above a robot's head: its name, what it is doing, and a light for every good job it has seen.
+    // The little sign above a robot's head: its name, what it is doing, a light for every good job it has seen, and its battery.
     // It always turns to the player.
     public class RobotSign
     {
         static readonly Color Purple = new Color32(141, 58, 219, 255), Green = new Color32(10, 214, 0, 255), Black = new Color32(14, 12, 24, 255),
             Dark = new Color32(70, 62, 96, 255), Red = new Color32(255, 92, 92, 255), White = Color.white;
 
-        const float Wide = 1.1f, High = 0.4f;
+        const float Wide = 1.1f;
+        const int Blocks = 10;                                  // of the battery
 
         readonly Transform root;
         readonly Transform robot;
         readonly float height;
         readonly TextMeshPro name_, words;
-        readonly MeshRenderer[] lights;
+        readonly MeshRenderer[] lights, battery;
         readonly Material purple, green, black, dark, red;
         float bump;
+        int lit = -1;
         string shown;
 
-        public RobotSign(Transform robot, string name, float height, int steps, Material source, TMP_FontAsset font, Transform parent)
+        public RobotSign(Transform robot, string name, float height, int steps, Material source, TMP_FontAsset font, Transform parent, bool hasBattery = false)
         {
             this.robot = robot;
             this.height = height;
@@ -31,25 +33,30 @@ namespace LLASO.Robots
             black = Of(source, Black, 0f);
             dark = Of(source, Dark, 0f);
             red = Of(source, Red, 0.6f);
+            float High = hasBattery ? 0.48f : 0.4f, up = hasBattery ? 0.04f : 0f;
             root = new GameObject(name + "'s Sign").transform;
             root.SetParent(parent, false);
             Box("Frame", new Vector3(0f, 0f, 0.012f), new Vector3(Wide + 0.04f, High + 0.04f, 0.012f), purple);
             Box("Board", Vector3.zero, new Vector3(Wide, High, 0.016f), black);
             Box("Stem", new Vector3(0f, -High * 0.5f - 0.08f, 0.012f), new Vector3(0.03f, 0.12f, 0.012f), purple);
-            name_ = Text(font, new Vector3(-Wide * 0.5f + 0.27f, High * 0.26f, -0.012f), new Vector2(0.46f, High * 0.36f), Green);
+            name_ = Text(font, new Vector3(-Wide * 0.5f + 0.27f, up + 0.104f, -0.012f), new Vector2(0.46f, 0.144f), Green);
             name_.text = name.ToUpper();
-            words = Text(font, new Vector3(0f, -High * 0.17f, -0.012f), new Vector2(Wide - 0.08f, High * 0.5f), White);
+            words = Text(font, new Vector3(0f, up - 0.068f, -0.012f), new Vector2(Wide - 0.08f, 0.2f), White);
             lights = new MeshRenderer[steps];
             for (int i = 0; i < steps; i++)
-                lights[i] = Box("Light", new Vector3(Wide * 0.5f - 0.09f - (steps - 1 - i) * 0.13f, High * 0.26f, -0.006f), new Vector3(0.09f, 0.09f, 0.016f), dark);
+                lights[i] = Box("Light", new Vector3(Wide * 0.5f - 0.09f - (steps - 1 - i) * 0.13f, up + 0.104f, -0.006f), new Vector3(0.09f, 0.09f, 0.016f), dark);
+            battery = new MeshRenderer[hasBattery ? Blocks : 0];
+            const float gap = 0.012f, one = (Wide - 0.1f + gap) / Blocks;
+            for (int i = 0; i < battery.Length; i++)
+                battery[i] = Box("Battery", new Vector3((i - (Blocks - 1) * 0.5f) * one, -High * 0.5f + 0.05f, -0.006f), new Vector3(one - gap, 0.045f, 0.016f), green);
             Place();
         }
 
         // For LLASO > Transform to Play Mode: as it is when nobody taught the robot anything yet.
-        public static void ShowInScene(PlayLook show, Transform parent, Transform robot, string name, float height, int steps, TMP_FontAsset font)
+        public static void ShowInScene(PlayLook show, Transform parent, Transform robot, string name, float height, int steps, TMP_FontAsset font, string words = null, bool battery = false)
         {
-            RobotSign sign = new RobotSign(robot, name, height, steps, show.Plain, font, parent);
-            sign.Show("Watching: 0 of " + steps, 0);
+            RobotSign sign = new RobotSign(robot, name, height, steps, show.Plain, font, parent, battery);
+            sign.Show(words ?? "Watching: 0 of " + steps, 0);
             show.After(sign.Remove);
         }
 
@@ -101,8 +108,9 @@ namespace LLASO.Robots
         }
 
         // "good" lights are green. Below zero, all of them are red: that one was a mistake.
-        public void Show(string text, int good)
+        public void Show(string text, int good, RobotPower power = null)
         {
+            if (power != null && battery.Length > 0) Show(power);
             string now = text + good;
             if (now != shown)
             {
@@ -113,6 +121,15 @@ namespace LLASO.Robots
             }
             bump = Mathf.Max(0f, bump - Time.deltaTime * 4f);
             Place();
+        }
+
+        // Red when it is low. Without a change nothing is touched.
+        void Show(RobotPower power)
+        {
+            int now = RobotPower.BlocksOf(power.Level), key = power.Low && !power.Charging ? -10 - now : now;
+            if (key == lit) return;
+            lit = key;
+            for (int i = 0; i < battery.Length; i++) battery[i].sharedMaterial = i >= now ? dark : key < 0 ? red : green;
         }
 
         public void Hide(bool hidden) { if (root.gameObject.activeSelf == hidden) root.gameObject.SetActive(!hidden); }

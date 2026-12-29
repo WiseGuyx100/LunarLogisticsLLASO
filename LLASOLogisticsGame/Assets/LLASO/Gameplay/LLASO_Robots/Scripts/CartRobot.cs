@@ -18,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 8;
+        public const int Version = 10;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -59,7 +59,11 @@ namespace LLASO.Robots
         public bool Pushes { get { return pushes; } }
         public string Doing { get { return doing; } }
         public SupplyCart Target { get { return target; } }
-        public bool Works { get { return lesson.known && !onBreak && bot != null && !bot.IsControlled; } }
+        public bool Works { get { return lesson.known && !onBreak && bot != null && !Off; } }
+        public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
+        public RobotPower Power { get; private set; }           // its battery
+        bool errand;                                            // it goes to charge, or to a station in the hangar
+        bool Off { get { return bot.IsControlled || (Health != null && Health.Broken); } }       // it can't work now
 
         // For saved games (LLASO_Save): everything Delta has learned, as text. Load with an empty text makes it forget everything.
         [System.Serializable] class Memory { public RobotLesson lesson; public CartHabits habits; }
@@ -114,24 +118,28 @@ namespace LLASO.Robots
             container = grid;
             FindGearGoal();
             MeasureRobot();
-            home = Pose2.Of(bot.transform);
+            Power = RobotPower.Add(bot, Name, gameObject, () => pushes);
+            home = Power.Station;
 
             Bounds around = new Bounds(bot.transform.position, Vector3.zero);
             foreach (Vector3 b in benches) around.Encapsulate(b);
             foreach (SupplyCart c in station.Carts) around.Encapsulate(c.transform.position);
             if (container != null) around.Encapsulate(container.transform.position);
+            around.Encapsulate(home.At(around.center.y));
             around.Expand(new Vector3(20f, 0f, 20f));
+            RobotPower.AddPlaces(ref around);
             var map = new RobotMap(around, warehouse.position.y);
             driver = new RobotDriver(bot.transform, body, map, new Shape(Margin, Itself())) { others = CartBlocks, ignore = Mine };
 
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            sign = new RobotSign(bot.transform, Name, high + 0.75f, GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform);
+            sign = new RobotSign(bot.transform, Name, high + 0.75f, GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform, true);
             cube.SetActive(false);
             Destroy(cube);
             station.PlayerTook += PlayerTook;
             station.PlayerLeft += PlayerLeft;
             Instance = this;
             RobotTalk.All.Add(this);
+            Health = Breakdowns.Add(new Breakable(Name, bot, body, driver, new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length), () => Works));
             StartCoroutine(Life());
             Debug.Log("Delta: cart lessons version " + Version + " are running. It learns after " + lesson.need + " good carts in a row.");
         }
@@ -237,9 +245,10 @@ namespace LLASO.Robots
             else seen.leftAt = Time.time;
         }
 
-        // Is this where such a cart belongs? Water and Gear goes to the container, everything else to the packing benches.
+        // Is this where such a cart belongs? Water and Gear goes to Bob, or to the container when there is no Bob. Everything else goes to the packing benches.
         bool RightPlace(SupplyCart c, Vector3 at)
         {
+            if (IsGear(c) && toBob) return Flat(at - goalAt) < 2.5f && BobCrane.CanReach(warehouse, at);
             if (IsGear(c)) return container == null || FromContainer(at) < RacksReach || (goalMoved && Flat(at - goalAt) < 2.5f);
             foreach (Vector3 b in benches) if (Flat(at - b) < PackingReach) return true;
             return false;
@@ -252,7 +261,7 @@ namespace LLASO.Robots
             return new Vector2(Mathf.Max(0f, Mathf.Abs(p.x) - half.x), Mathf.Max(0f, Mathf.Abs(p.z) - half.z)).magnitude;
         }
 
-        static string Where(SupplyCart c) { return IsGear(c) ? "by the cargo container" : "in the packing area"; }
+        string Where(SupplyCart c) { return IsGear(c) ? (toBob ? "in Bob's bay" : "by the cargo container") : "in the packing area"; }
 
         static float Flat(Vector3 v) { return new Vector2(v.x, v.z).magnitude; }
 
@@ -260,7 +269,7 @@ namespace LLASO.Robots
         {
             if (seen == null || seen.leftAt < 0f) return;
             SupplyCart c = seen.cart;
-            if (c == null || station.IsUp(c)) { seen = null; return; }     // Bob has it now
+            if (c == null) { seen = null; return; }
             float since = Time.time - seen.leftAt;
             bool good = RightPlace(c, c.transform.position);
             if (good ? since < 1f && !now : !now && since < 12f && !(since > 3f && PlayerAway(c.transform.position) > 6f)) return;
@@ -307,17 +316,19 @@ namespace LLASO.Robots
             if (driver == null) return;
             Judge(false);
             if (seen != null && seen.cart == null) seen = null;
+            if (Off) LeaveCart();
             steered = bot.IsControlled;
-            if (steered) LeaveCart();
             body.stepOffset = steered ? 0.05f : 0.2f;               // by itself it may roll over a door sill
             sign.Hide(steered);
-            if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : lesson.inARow);
+            if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : lesson.inARow, Power);
+            driver.pace = Power.Pace(pushes);
         }
 
         float thinks;
 
         string Words()
         {
+            if (Health != null && Health.Broken) return Health.Words;
             if (RobotDriver.Halted) return "HALTED";
             if (Time.time < oopsUntil) return "Not there...";
             if (Time.time < gladUntil) return "Got it!";
@@ -325,7 +336,7 @@ namespace LLASO.Robots
             if (driver.WaitsForPerson) return "After you!";
             if (driver.WaitsForDoor) return "Opening the door";
             if (driver.SomethingInTheWay) return "Something is in the way";
-            if (onBreak && !pushes) return "On a break";
+            if (onBreak && !pushes && !errand) return "On a break";
             if (driver.Planning) thinks += Time.deltaTime; else thinks = 0f;
             if (thinks > 0.4f) return "Looking for a way";
             return doing == "" ? "Ready" : doing;
@@ -334,7 +345,7 @@ namespace LLASO.Robots
         // How far away Delta is when the player looks at it.
         public float Distance(Ray view, float reach)
         {
-            if (driver == null || steered) return float.PositiveInfinity;
+            if (driver == null || steered || Health.Broken) return float.PositiveInfinity;
             return RobotTalk.Distance(bot.transform, new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length), view, reach + 0.6f);
         }
 
@@ -345,7 +356,7 @@ namespace LLASO.Robots
             get
             {
                 if (!lesson.known) return Name + " is watching. Push a sorted cart to where it belongs.";
-                if (unknown != null && !onBreak) return "Show " + Name + " once: push the " + unknown + " cart to " + (unknown == SupplyCart.NameOf(SupplyCart.Gear) ? "the cargo container." : "the packing area.");
+                if (unknown != null && !onBreak) return "Show " + Name + " once: push the " + unknown + " cart to " + (unknown == SupplyCart.NameOf(SupplyCart.Gear) ? (toBob ? "Bob's bay." : "the cargo container.") : "the packing area.");
                 return onBreak ? "Back to work, " + Name : "Take a break, " + Name;
             }
         }
@@ -377,11 +388,18 @@ namespace LLASO.Robots
             MarkGearPlace();
             while (true)
             {
-                giveUp = false;
+                giveUp = errand = false;
                 doing = "";
-                if (bot.IsControlled) { idle = 0f; yield return null; continue; }
+                if (Off) { idle = 0f; yield return null; continue; }
                 driver.speed = SpeedAlone;
-                driver.stop = () => bot.IsControlled;
+                if (Power.HasErrand && station.Pushed == null)
+                {
+                    errand = true;
+                    yield return Power.Errand(driver, SpeedAlone, () => Off, s => doing = s);
+                    idle = 0f;
+                    continue;
+                }
+                driver.stop = () => Off;
                 if (!lesson.known) { yield return Watch(); continue; }
                 SupplyCart next = onBreak ? null : Choose();
                 if (next != null)
@@ -397,7 +415,7 @@ namespace LLASO.Robots
         // Somewhere between the carts and the packing area, out of the way, with room to turn around.
         void FindWatchPlace()
         {
-            foreach (Vector2 p in new[] { new Vector2(4.4f, -13.5f), new Vector2(4f, -12f), new Vector2(0f, -11f), new Vector2(0f, -14f), new Vector2(3f, -8f), new Vector2(-3f, -6f) })
+            foreach (Vector2 p in new[] { new Vector2(-4.9f, -12.4f), new Vector2(4.4f, -13.5f), new Vector2(4f, -12f), new Vector2(0f, -11f), new Vector2(0f, -14f), new Vector2(3f, -8f), new Vector2(-3f, -6f) })
             {
                 Vector3 at = warehouse.TransformPoint(new Vector3(p.x, 0f, p.y));
                 if (driver.Map.Room(at.x, at.z) < driver.Alone.Reach + 0.15f) continue;
@@ -412,13 +430,16 @@ namespace LLASO.Robots
 
         // The mark by the container, when it was dragged in the Scene view.
         const string GoalSpot = "Water and Gear Goal";
-        bool goalMoved;
+        bool goalMoved, toBob;
         Vector3 goalAt;
         Quaternion goalTurn = Quaternion.identity;
 
         void FindGearGoal()
         {
             goalAt.y = warehouse.position.y;
+            StorageStation store = StorageStation.Instance;
+            toBob = store != null && store.HasBay;
+            if (toBob) { goalMoved = true; goalAt = store.GearPlace; goalTurn = store.GearTurn; return; }
             goalMoved = PlaySpot.Find(GoalSpot, ref goalAt, ref goalTurn);
         }
 
@@ -430,7 +451,7 @@ namespace LLASO.Robots
             GridContainer grid = FindFirstObjectByType<GridContainer>();
             DeliveryManager from = FindFirstObjectByType<DeliveryManager>();
             GameObject w = from != null ? GameObject.Find(from.warehouseName) : null;
-            if (grid != null && w != null)
+            if (grid != null && w != null && !StorageStation.BayIn(w.transform))
             {
                 Vector3 at = GoalAt(grid.transform, grid.containerSize.x * 0.5f, GoalPlaces[0]);
                 at.y = Floor(at, w.transform.position.y);
@@ -441,7 +462,7 @@ namespace LLASO.Robots
             CartRobot r = show.Group(Name).gameObject.AddComponent<CartRobot>();        // only to measure the robot
             r.bot = delta;
             r.MeasureRobot();
-            RobotSign.ShowInScene(show, r.transform, delta.transform, Name, r.high + 0.75f, GoodOnesInARow, font);
+            RobotSign.ShowInScene(show, r.transform, delta.transform, Name, r.high + 0.75f, GoodOnesInARow, font, null, true);
             PlayLook.Discard(r);
         }
 
@@ -530,24 +551,30 @@ namespace LLASO.Robots
             return driver.Map.Room(p.x, p.z) > driver.Alone.Reach + 0.05f;
         }
 
-        // Nothing to do: it waits where it can see the carts, and goes home to charge after a while.
+        // Nothing to do: it waits where it can see the carts, and goes to its station after a while.
         IEnumerator Rest()
         {
             idle += 0.5f;
-            Pose2 place = idle > GoHomeAfter || !hasWatch ? home : watch;
+            bool far = idle > GoHomeAfter || !hasWatch || Time.time < noWatchUntil;
+            Pose2 place = far ? home : watch;
             if (driver.At.Distance(place) > 0.6f && Time.time > restAgain)
             {
-                doing = idle > GoHomeAfter ? "Going to charge" : "On my way back";
-                driver.stop = () => bot.IsControlled || (!onBreak && Choose() != null);
+                doing = far ? "Going to my station" : "On my way back";
+                driver.stop = () => Off || Power.HasErrand || (!onBreak && Choose() != null);
                 yield return driver.GoTo(place);
-                if (driver.Result == Trip.NoWay) restAgain = Time.time + 20f;
+                if (driver.Result == Trip.NoWay && far) restAgain = Time.time + 20f;
+                else if (driver.Result == Trip.NoWay)
+                {
+                    restAgain = Time.time + 20f;
+                    if (driver.At.Distance(home) < driver.At.Distance(watch)) { noWatchUntil = Time.time + 60f; restAgain = 0f; }        // it is in the hangar: not in somebody's way there
+                }
                 yield break;
             }
-            doing = Time.time < noWayUntil ? noWay : unknown != null ? "Where does this go? " + unknown : driver.At.Distance(home) < 0.6f ? "Charging" : somethingLeft ? "Filling up the carts" : "Waiting for carts";
+            doing = Time.time < noWayUntil ? noWay : unknown != null ? "Where does this go? " + unknown : Power.Charging ? "Charging" : somethingLeft ? "Filling up the carts" : "Waiting for carts";
             yield return Pause(0.5f);
         }
 
-        float restAgain, noWayUntil;
+        float restAgain, noWayUntil, noWatchUntil;
         readonly float[] fullUntil = new float[2];      // no place for another cart: in the packing area, at the racks
         bool asked;                             // the player has read what it wants to be shown
         bool somethingLeft;                     // carts that it will take when they are fuller
@@ -561,6 +588,8 @@ namespace LLASO.Robots
         CartHabits.Spot Seen(SupplyCart c)
         {
             CartHabits.Spot s = habits.SpotOf(KindOf(c));
+            if (s != null && IsGear(c) && toBob && !RightPlace(c, new Vector3(s.x, goalAt.y, s.z)))       // it learned the old place, by the container
+                return new CartHabits.Spot { cart = s.cart, x = goalAt.x, z = goalAt.z, turn = goalTurn.eulerAngles.y };
             if (s != null || IsGear(c)) return s;
             string gear = SupplyCart.NameOf(SupplyCart.Gear);
             return habits.spots.FindLast(x => x.cart != gear);
@@ -579,7 +608,6 @@ namespace LLASO.Robots
             {
                 if (c.Count == 0 || !c.Ready || c == station.Pushed || c == station.RobotHas || later.ContainsKey(c)) continue;
                 if (Time.time < fullUntil[IsGear(c) ? 1 : 0]) continue;
-                if (c == station.CraneWants || (BobCrane.Instance != null && BobCrane.Instance.Keeps(c))) continue;      // that one goes to the storage
                 float score = habits.Score(KindOf(c), c.Filled);
                 if (station.InPlace(c))
                 {
@@ -609,7 +637,7 @@ namespace LLASO.Robots
         IEnumerator Move(SupplyCart c)
         {
             target = c;
-            driver.stop = () => bot.IsControlled || giveUp || c == null || c == station.Pushed || station.IsUp(c);
+            driver.stop = () => Off || giveUp || c == null || c == station.Pushed;
             yield return driver.Look();
             if (c == null) yield break;
 
@@ -619,7 +647,7 @@ namespace LLASO.Robots
             float wait = SupplyCart.HandleOut + 0.3f, outAgain = inPlace ? c.Made.Outside.z + 0.32f : 0f;
             Pose2 before = cart;
             List<Pose2> goals = Places(c);
-            if (goals.Count == 0) { later[c] = fullUntil[IsGear(c) ? 1 : 0] = Time.time + 6f; NoWay(IsGear(c) ? "No room at the container" : "Packing is full"); yield break; }
+            if (goals.Count == 0) { later[c] = fullUntil[IsGear(c) ? 1 : 0] = Time.time + 6f; NoWay(IsGear(c) ? (toBob ? "Bob's bay is full" : "No room at the container") : "Packing is full"); yield break; }
             doing = "Getting " + KindOf(c);
             var offs = new List<float> { 0f, 0.2f, -0.2f, 0.4f, -0.4f, 0.55f, -0.55f, 0.7f, -0.7f };
             Pose2 middle = Behind(cart, c, 0f), me = driver.At;
@@ -654,7 +682,7 @@ namespace LLASO.Robots
                 yield return driver.Look();
             }
             if (!found) { NotNow(c); yield break; }
-            if (c == null || c == station.Pushed || station.IsUp(c) || Pose2.Of(c.transform).Distance(cart) > 0.05f) yield break;
+            if (c == null || c == station.Pushed || Pose2.Of(c.transform).Distance(cart) > 0.05f) yield break;
 
             PassThroughCarts();
             yield return driver.Straight(wait);
@@ -662,7 +690,7 @@ namespace LLASO.Robots
             noWayUntil = 0f;
             pushes = true;
             driver.speed = Mathf.Lerp(SpeedEmpty, SpeedFull, c.Filled);
-            doing = (IsGear(c) ? "Gear to the container" : KindOf(c) + " to packing");
+            doing = (IsGear(c) ? (toBob ? "Gear to Bob" : "Gear to the container") : KindOf(c) + " to packing");
             Pose2 holding = Behind(cart, c, side);
             if (outAgain > 0f) yield return driver.Straight(-outAgain, 0.8f);
             if (Lost(c)) { yield return HandOver(c); yield break; }
@@ -687,7 +715,7 @@ namespace LLASO.Robots
             pushes = false;
             station.RobotLeaves();
             driver.shape = driver.Alone;
-            AIHelper.Report(Name + " brought the " + c.Name + " (" + Packing.CtbBag.Items(c.Count) + ") " + (IsGear(c) ? "to the cargo container" : "to the packing area"));
+            AIHelper.Report(Name + " brought the " + c.Name + " (" + Packing.CtbBag.Items(c.Count) + ") " + (IsGear(c) ? (toBob ? "to Bob's bay" : "to the cargo container") : "to the packing area"));
             doing = "There you go!";
             yield return BackOff(0.7f);
         }
@@ -702,14 +730,14 @@ namespace LLASO.Robots
         }
 
         // Somebody took the cart, or took Delta.
-        bool Lost(SupplyCart c) { return giveUp || c == null || bot.IsControlled || station.RobotHas != c; }
+        bool Lost(SupplyCart c) { return giveUp || c == null || Off || station.RobotHas != c; }
 
         // "Take over from Delta": it lets go and makes room at the handle.
         IEnumerator HandOver(SupplyCart c)
         {
             bool asked = giveUp;
             LeaveCart();
-            if (!asked || bot.IsControlled) yield break;
+            if (!asked || Off) yield break;
             doing = "All yours!";
             yield return BackOff(1.6f);
             yield return Pause(1.5f);
@@ -718,7 +746,7 @@ namespace LLASO.Robots
         // Straight back, as far as there is room.
         IEnumerator BackOff(float metres)
         {
-            driver.stop = () => bot.IsControlled;
+            driver.stop = () => Off;
             driver.shape = driver.Alone;
             yield return driver.Look();
             float free = 0f;

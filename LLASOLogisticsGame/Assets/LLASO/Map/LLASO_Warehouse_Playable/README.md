@@ -25,14 +25,21 @@ in their room.
 Other tools in **LLASO > Warehouse Tools**: switch between the old and new warehouse, show or hide the floor boxes.
 Building again replaces `LLASO_Warehouse_Playable`, so keep your own objects outside it.
 
+## Update from December 29, 2026: Bob's bay
+
+The storage and the cold store are smaller, so the crane has a floor of his own. In a scene that has the warehouse already,
+run **LLASO > Update Warehouse Floor** once and save the scene. It only takes away, moves and adds what is different. The rest
+of the scene stays the way it is, and Ctrl+Z takes it back.
+
 ## The rooms
 
 | Section | What's there |
 |---|---|
 | Order | 4 truck loaders with extending booms, 4 short lanes joining one belt along the docks |
 | Inspect | One belt through **Alpha** to a sorter with a red and a blue pickup station. Receiving desk, problem shelf and inspection table are against the walls |
-| Store | 6 racks and 3 fragile cabinets, with an aisle open at both ends |
-| Cold store | Walk-in cold room, 2 racks, 4 freezers, and a robot door on two sides so nobody has to back out |
+| Store | 3 racks along the wall |
+| Cold store | Small walk-in cold room with 4 freezers and one door |
+| Bob's bay | The free floor under the crane, with the rescue pad for broken robots |
 | Pack | 2 packing benches, CTB screen, belt through **Bravo**, rail for **Golf**, green pickup station |
 | CTB supply | Your team's CTB models on shelves, plus the new 6U |
 | Ready to load | Lift table for big CTBs, 2 loading cradles, seal cabinet |
@@ -40,7 +47,7 @@ Building again replaces `LLASO_Warehouse_Playable`, so keep your own objects out
 ## Room for the robots
 
 `tools/route_check.py` drives a rectangle the size of each robot, plus 10 cm all round, through the whole building. From
-the hall door, Charlie, Delta, Echo, Foxtrot and Hotel each get to all 24 work places (every rack, pickup, bench, desk and
+the hall door, Charlie, Delta, Echo, Foxtrot and Hotel each get to all work places (every rack, pickup, bench, desk and
 door). Foxtrot is checked at scale 1.65. It assumes robots can turn on the spot.
 
 The pockets between the truck lanes are too closed off for robots. The player can squeeze in along the dock wall.
@@ -66,8 +73,8 @@ left for two 1U). Three flat 2U fit exactly. The 6U prefabs have no `ItemInfo` y
 |---|---|
 | Belts | every object ending in `_Belt` (the frame is separate). Front (+Z) is the way it runs. The decks at the merge and the sorter are `MergeDeck` and `SorterDeck` |
 | Route of a box | `BeltPaths/Path_Dock1_To_Sorter` (to Dock4), `Path_Sorter_To_Red`, `Path_Sorter_To_Cold`, `Path_Packing_To_Pickup`: children P0, P1, ... in order |
-| Shelf positions | `RackRed_*` and `RackCold_*` > `Slots` > `Slot_L1_1` to `Slot_L3_3` (72 in total) |
-| Robot points | `RobotSpots`: `Point_Pickup_Red`, `Point_Pickup_Cold`, `Point_Pickup_Packed`, `Point_PackingBench_1/2`, `Point_BigCTB`, `Point_Load_1/2`, `Point_CTBSupply`, `Point_ColdRoomDoor`, `Point_ColdRoomSouthDoor`, `Point_RobotTurn`, `Point_ToFacility` |
+| Shelf positions | `RackRed_*` > `Slots` > `Slot_L1_1` to `Slot_L3_3` (27 in total) |
+| Robot points | `RobotSpots`: `Point_Pickup_Red`, `Point_Pickup_Cold`, `Point_Pickup_Packed`, `Point_PackingBench_1/2`, `Point_BigCTB`, `Point_Load_1/2`, `Point_CTBSupply`, `Point_ColdRoomDoor`, `Point_Rescue`, `Point_RobotTurn`, `Point_ToFacility` |
 | Fixed robots | `RobotSpots`: `Spot_Alpha`, `Spot_Bravo`, `Spot_Golf`, `Spot_Bob` |
 | Bob's bridge | `CraneAndRails/CraneBridge`, slides along local Z on the yellow rails |
 | Truck loader booms | `Lanes/Lane1_TruckLoader_Boom` (to Lane4), slide along local Z |

@@ -33,10 +33,12 @@ namespace LLASO.Robots
         readonly OpenAreaDoor[] doors;
 
         public float speed = 2.6f;                          // metres a second
+        public float pace = 1f;                             // times that speed (RobotPower)
         public Shape shape;                                 // what has to fit, with or without a load
         public Action<Pose2> moved;                         // called after every step, to take the load along
         public Func<Collider, bool> ignore;                 // the robot's own load
         public Func<bool> stop;                             // give up this trip
+        public bool away;                                   // it hangs from Bob or rides on Foxtrot, so it isn't in anybody's way
         public Func<List<Block>> others;                    // more things to plan around
 
         public Trip Result { get; private set; }
@@ -101,15 +103,20 @@ namespace LLASO.Robots
 
         IEnumerable<RobotDriver> Others()
         {
-            foreach (RobotDriver d in RobotDriver.all) if (d != this && d.robot != null) yield return d;
+            foreach (RobotDriver d in RobotDriver.all) if (d != this && !d.away && d.robot != null) yield return d;
         }
 
-        // Would it touch another robot there, or what that one pushes?
+        // Would it touch another robot there, or what that one pushes? When it is too close already, it may still drive away from it.
         bool Meets(Pose2 p, float gap)
         {
+            Pose2 now = At;
             foreach (RobotDriver d in Others())
                 foreach (Block theirs in d.shape.boxes)
-                    foreach (Block mine in shape.boxes) if (Block.Touch(mine.For(p), theirs.For(d.At), gap)) return true;
+                    foreach (Block mine in shape.boxes)
+                    {
+                        float then = Block.Gap(mine.For(p), theirs.For(d.At));
+                        if (then < gap && then < Block.Gap(mine.For(now), theirs.For(d.At)) - 0.01f) return true;
+                    }
             return false;
         }
 
@@ -236,7 +243,7 @@ namespace LLASO.Robots
         IEnumerator Follow(List<Pose2> line, bool careful, float top = 0f)
         {
             route = line;
-            Measure(top > 0f ? Mathf.Min(top, speed) : speed);
+            Measure(top > 0f ? Mathf.Min(top, speed * pace) : speed * pace);
             float along = 0f, end = lengths[lengths.Count - 1], nextLook = 0f, blockedFor = 0f, offFor = 0f;
             int i = 0;
             Going = 0f;
@@ -258,7 +265,7 @@ namespace LLASO.Robots
                 if (!careful)                               // only another robot can come in between here
                 {
                     int k = i;
-                    blockedFor = Meets(PlaceAt(ref k, Mathf.Min(end, along + braking + 0.12f)), 0.04f) && !Meets(At, 0.04f) ? blockedFor + dt : 0f;
+                    blockedFor = Meets(PlaceAt(ref k, Mathf.Min(end, along + braking + 0.12f)), 0.04f) ? blockedFor + dt : 0f;
                 }
                 WaitsForPerson = person;
                 WaitsForDoor = door;
@@ -409,12 +416,11 @@ namespace LLASO.Robots
         bool Blocked(int i, float along, float look)
         {
             int k = i;
-            bool close = Meets(At, 0.1f);                   // too close already: it must be able to leave
             float tall = (map.high - 0.55f) * 0.5f, y = map.floor + 0.17f + tall, end = lengths[lengths.Count - 1];
             for (float s = Mathf.Min(0.3f, look); s <= look + 0.01f; s += 0.3f)
             {
                 Pose2 p = PlaceAt(ref k, Mathf.Min(along + s, end));
-                if (!close && Meets(p, 0.1f)) return true;
+                if (Meets(p, 0.1f)) return true;
                 foreach (Block b in shape.boxes)
                 {
                     Pose2 m = p.Moved(b.at.x, b.at.z);

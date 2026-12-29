@@ -45,15 +45,19 @@ namespace LLASO.Robots
         public Block For(Pose2 p) { Block b = this; b.at = p.Moved(at.x, at.z); b.at.turn = p.turn + at.turn; return b; }
 
         // Is there less than "gap" between these two?
-        public static bool Touch(Block a, Block b, float gap)
+        public static bool Touch(Block a, Block b, float gap) { return Gap(a, b) < gap; }
+
+        // The metres between them. Below zero, that is how deep they are in each other.
+        public static float Gap(Block a, Block b)
         {
+            float most = float.NegativeInfinity;
             Vector3 between = b.at.At(0f) - a.at.At(0f);
             for (int i = 0; i < 4; i++)
             {
                 Vector3 way = new Pose2(0f, 0f, (i < 2 ? a.at.turn : b.at.turn) + i % 2 * 90f).Forward;
-                if (Mathf.Abs(Vector3.Dot(between, way)) >= a.Half(way) + b.Half(way) + gap) return false;
+                most = Mathf.Max(most, Mathf.Abs(Vector3.Dot(between, way)) - a.Half(way) - b.Half(way));
             }
-            return true;
+            return most;
         }
 
         float Half(Vector3 way)

@@ -31,6 +31,7 @@ namespace LLASO.Packing
             public Vector3 from;
             public float joining = 1f;                          // 1 to 0 while it slides onto the belt
             public float scan;                                  // seconds under the scanner
+            public bool rolls;
         }
 
         readonly List<Ride> rides = new List<Ride>();           // the front one first
@@ -183,6 +184,20 @@ namespace LLASO.Packing
 
         public bool Has(CtbBag bag) { return rides.Exists(r => r.bag == bag); }
 
+        // It has rolled as far as it can.
+        public bool StandsStill(CtbBag bag) { return rides.Exists(r => r.bag == bag && !r.rolls && r.joining <= 0f); }
+
+        // Bob lifts it off.
+        public void Take(CtbBag bag) { rides.RemoveAll(r => r.bag == bag); }
+
+        // Can a closed CTB slide onto the belt from here? It lies on a bench next to it.
+        public bool InReach(CtbBag bag, out float s)
+        {
+            Vector3 p = bag.transform.position;
+            s = At(p);
+            return ready && !bag.IsOpen && Mathf.Abs(Off(p)) < 2f && p.y > start.y - 0.1f && Room(bag, ref s, 1.5f);
+        }
+
         void Join(CtbBag bag, float s)
         {
             Ride r = new Ride { bag = bag, s = s, half = bag.Kind.size.x * 0.5f, from = bag.transform.position, fromTurn = bag.transform.rotation };
@@ -231,7 +246,7 @@ namespace LLASO.Packing
                 bool past = r.bag.Scanned || r.s > scanAt + 0.01f;
                 float to = Mathf.Min(limit - r.half, past ? end : scanAt);
                 if (r.joining > 0f) r.joining = Mathf.Max(0f, r.joining - Time.deltaTime / SlideTime);
-                else if (r.s < to) r.s = Mathf.Min(to, r.s + speed * Time.deltaTime);
+                else if (r.rolls = r.s < to) r.s = Mathf.Min(to, r.s + speed * Time.deltaTime);
                 else if (!past && r.s >= scanAt - UnderIt)       // right under it, or nearly when the ones in front of it wait
                 {
                     under = r;

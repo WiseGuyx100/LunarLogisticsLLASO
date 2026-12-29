@@ -1,6 +1,5 @@
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
+using LLASO.Robots;
 using UnityEngine;
 
 namespace LLASO.Storage
@@ -20,9 +19,9 @@ namespace LLASO.Storage
         static readonly Vector3 RestTip = new Vector3(0f, -10.05f, 7.1882f);
 
         readonly Transform root;
-        readonly Dictionary<string, Transform> parts = new Dictionary<string, Transform>();
-        readonly Dictionary<string, Vector3> pivots = new Dictionary<string, Vector3>();
-        readonly List<Mesh> meshes = new List<Mesh>();
+        readonly ModelParts made;
+        readonly Dictionary<string, Transform> parts;
+        readonly Dictionary<string, Vector3> pivots;
         readonly Renderer whole;                                // the one-piece Bob of the scene
         readonly Collider[] solid;
         readonly Transform bridge;                              // the warehouse's crane bridge, which carries his rail
@@ -62,7 +61,9 @@ namespace LLASO.Storage
             root.SetPositionAndRotation(whole.transform.position, whole.transform.rotation);
             root.localScale = whole.transform.lossyScale;
             Scale = root.lossyScale.x;
-            Read(data, whole.sharedMaterials);
+            made = new ModelParts(data, whole, root, "Bob ");
+            parts = made.parts;
+            pivots = made.pivots;
             solid = bob.GetComponentsInChildren<Collider>();
 
             // The bridge stays on its runway.
@@ -80,66 +81,6 @@ namespace LLASO.Storage
             Rest();
         }
 
-        void Read(byte[] data, Material[] materials)
-        {
-            using (BinaryReader r = new BinaryReader(new MemoryStream(data), Encoding.ASCII))
-            {
-                r.ReadBytes(4);
-                int count = r.ReadInt32();
-                for (int p = 0; p < count; p++)
-                {
-                    string name = Name(r);
-                    Vector3 pivot = Three(r);
-                    int n = r.ReadInt32();
-                    Vector3 min = Three(r), size = Three(r);
-                    float u = r.ReadSingle(), v = r.ReadSingle(), us = r.ReadSingle(), vs = r.ReadSingle();
-                    var at = new Vector3[n];
-                    var normals = new Vector3[n];
-                    var uv = new Vector2[n];
-                    for (int i = 0; i < n; i++) at[i] = min + Vector3.Scale(size, new Vector3(r.ReadUInt16() / 65535f, r.ReadUInt16() / 65535f, r.ReadUInt16() / 65535f));
-                    for (int i = 0; i < n; i++) normals[i] = new Vector3(r.ReadSByte() / 127f, r.ReadSByte() / 127f, r.ReadSByte() / 127f).normalized;
-                    for (int i = 0; i < n; i++) uv[i] = new Vector2(u + us * r.ReadUInt16() / 65535f, v + vs * r.ReadUInt16() / 65535f);
-                    int subs = r.ReadInt32();
-                    var used = new Material[subs];
-                    Mesh mesh = new Mesh { name = "Bob " + name };
-                    mesh.vertices = at;
-                    mesh.normals = normals;
-                    mesh.uv = uv;
-                    mesh.subMeshCount = subs;
-                    for (int s = 0; s < subs; s++)
-                    {
-                        string material = Name(r);
-                        var triangles = new int[r.ReadInt32()];
-                        for (int i = 0; i < triangles.Length; i++) triangles[i] = r.ReadUInt16();
-                        mesh.SetTriangles(triangles, s);
-                        used[s] = Find(materials, material);
-                    }
-                    mesh.RecalculateBounds();
-                    mesh.RecalculateTangents();
-                    meshes.Add(mesh);
-                    GameObject g = new GameObject(name);
-                    g.transform.SetParent(root, false);
-                    g.transform.localPosition = pivot;
-                    g.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    MeshRenderer shown = g.AddComponent<MeshRenderer>();
-                    shown.sharedMaterials = used;
-                    shown.shadowCastingMode = whole.shadowCastingMode;
-                    g.layer = whole.gameObject.layer;
-                    parts[name] = g.transform;
-                    pivots[name] = pivot;
-                }
-            }
-        }
-
-        static string Name(BinaryReader r) { return Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())); }
-        static Vector3 Three(BinaryReader r) { float x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(); return new Vector3(x, y, z); }
-
-        static Material Find(Material[] all, string name)
-        {
-            foreach (Material m in all) if (m != null && m.name.StartsWith(name)) return m;
-            return all.Length > 0 ? all[0] : null;
-        }
-
         // The moving Bob is there, the one of the scene isn't, or the other way around. The scene itself doesn't change.
         public void Show(bool moving)
         {
@@ -149,7 +90,7 @@ namespace LLASO.Storage
             if (!moving && bridge != null) bridge.position = bridgeAt;
         }
 
-        public void Remove() { foreach (Mesh m in meshes) Object.Destroy(m); }
+        public void Remove() { made.Remove(); }
 
         public void Rest() { Reach(RestAt, RestTip.z * Scale, 0f, 0f, 0f); }
 

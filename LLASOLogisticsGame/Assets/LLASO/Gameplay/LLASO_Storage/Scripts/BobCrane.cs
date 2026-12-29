@@ -1,128 +1,129 @@
 using System.Collections;
 using System.Collections.Generic;
 using LLASO.Carts;
+using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.PlayMode;
 using LLASO.Robots;
-using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 
 namespace LLASO.Storage
 {
-    // Bob, the crane under the warehouse roof. He lifts whole sorted carts to the tops of the red racks, and brings them back.
+    // Bob, the crane under the warehouse roof. He lifts what nobody can carry: spacesuits and really full CTBs. He also empties the Water and Gear carts.
     //
-    // The player drives him first, from his control post (BobDriving). After three carts in the storage he does it alone:
-    //   - a cart with nothing that packing needs now goes up, so it isn't in the way
-    //   - as soon as packing needs something from it, or has nothing left to do, it comes down again next to the benches
-    // He uses the racks the way the player did. Nobody has to use the storage: Delta takes every cart that Bob doesn't want.
+    // The player drives him first, from his control post or from the office computer (BobDriving), and puts the heavy things on the rolling rack that stands under him.
+    // After three of them he does it alone. He empties the Water and Gear carts in his bay, takes the heavy CTBs from the green
+    // rollers behind the packing benches, and picks up what is too heavy for a person from the floor. The player rolls the rack to the
+    // container (LoadingStation), and an empty one comes.
+    //
+    // He is also the rescue crane: when a robot breaks down under him (Breakdowns), he lifts it onto the rescue pad, and Foxtrot
+    // brings it to the repair dock. The player shows him that too, twice.
     [DefaultExecutionOrder(210)]            // after Delta and Hotel
-    public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot
+    public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot, IComputerLinkRobot
     {
-        public const int Version = 1;
+        public const int Version = 4;
         public const string Name = "Bob";
         public static BobCrane Instance { get; private set; }
 
         // ---- the numbers to play with ----
-        const int GoodOnesInARow = 3;
+        const int GoodOnesInARow = 3, GoodRescues = 2;
         const float Fast = 3.2f, Lifting = 2.2f, Lowering = 1.6f, Push = 3f;    // metres a second, and how quickly he gets there
-        const float Hang = 1.21f;                               // from the floor of a cart to his fingertips
-        const float FlyUnder = 5.05f;                           // metres under a hanging cart: over the STORE sign and the racks
+        const float FlyTip = 6.26f;                             // how high his fingertips are while he goes somewhere
+        const float Rope = 0.35f, LowestTip = 1.2f;             // from the top of a thing to his fingertips, and how low they go
         const float LongArm = 3.3f, ShortArm = 2.75f;           // how far he reaches out, high up and near the floor
-        const float Quiet = 15f;                                // seconds without anything new in a cart, then it goes
-        const float NothingToPack = 20f;                        // seconds without work at the benches, then he brings something
+        const float LeaveAlone = 5f;                            // seconds that something lies on the floor before he takes it
         const float GoHomeAfter = 25f;
-        const float BenchReach = 6.8f, GoodBenchReach = 5.9f;   // metres. Hotel takes supplies from carts this close
 
         CartStation station;
         StorageStation store;
         BobRig rig;
         StoreLook.Slings slings;
         StoreLook.Mark mark;
+        readonly List<StoreLook.Mark> marks = new List<StoreLook.Mark>();       // on everything he can lift
+        Transform plumb;
         RobotSign sign;
         Transform warehouse, post;
         float floor;
-        readonly List<Vector3> benches = new List<Vector3>();
         CharacterController[] people = new CharacterController[0];
 
-        [SerializeField] RobotLesson lesson = new RobotLesson { robot = Name, job = "Store the sorted carts", need = GoodOnesInARow };
-        [SerializeField] StoreHabits habits = new StoreHabits();
+        const string Job = "Lift the heavy cargo";
+        [SerializeField] RobotLesson lesson = new RobotLesson { robot = Name, job = Job, need = GoodOnesInARow };
+        const string Rescue = "Rescue broken robots";
+        [SerializeField] RobotLesson rescue = new RobotLesson { robot = Name, job = Rescue, need = GoodRescues };
 
         // the machine
         Vector3 tip, speed;
         float side, sideGoal, arm, hand, handGoal, closed, closedGoal, ropes;
-        SupplyCart hoisted;
-        float hoistedTurn;                                      // of the cart, seen from the hand
-        Vector3 cameFrom;                                       // where he got it
-        Quaternion cameFromTurn = Quaternion.identity;
-        CartPlace cameFromPlace;
+        HeavyThing hoisted;
+        Quaternion hoistedTurn = Quaternion.identity;           // of the thing, seen from the hand
+        float hang;                                             // from its middle to his fingertips
+        Vector3 slideFrom;                                      // from a rack it slides out to the front first
+        float slide;
+        bool fromRack;
         bool homing, waitsForPerson;
 
         bool onBreak;
         string doing = "";
-        float idle, benchesEmpty, gladUntil;
-        SupplyCart lastGood;
-        readonly Dictionary<SupplyCart, float> later = new Dictionary<SupplyCart, float>();         // not before this time
+        float idle, gladUntil;
+        readonly HashSet<Rigidbody> counted = new HashSet<Rigidbody>();          // the same one twice is no new lesson
+        readonly Dictionary<Rigidbody, float> later = new Dictionary<Rigidbody, float>();           // not before this time
 
         public RobotLesson Lesson { get { return lesson; } }
-        public StoreHabits Habits { get { return habits; } }
         public BobRig Rig { get { return rig; } }
-        public SupplyCart Hoisted { get { return hoisted; } }
+        public HeavyThing Hoisted { get { return hoisted; } }
         public string Doing { get { return doing; } }
+        public RobotLesson RescueLesson { get { return rescue; } }
+        public bool KnowsRescue { get { return rescue.known && !onBreak; } }
         public bool Works { get { return lesson.known && !onBreak && !driven; } }
         public Vector3 Hook { get { return tip; } }
 
-        // Which carts went where. Bob copies it.
-        [System.Serializable]
-        public class StoreHabits
-        {
-            [System.Serializable] public class Choice { public string cart, place; }
-            public List<Choice> choices = new List<Choice>();
-            public void Stored(string cart, string place) { choices.RemoveAll(c => c.cart == cart); choices.Add(new Choice { cart = cart, place = place }); }
-            public string PlaceOf(string cart) { Choice c = choices.Find(x => x.cart == cart); return c != null ? c.place : ""; }
-        }
-
         // ---------------------------------------------------------------- saved games (LLASO_Save)
 
-        [System.Serializable] class Memory { public RobotLesson lesson; public StoreHabits habits; public bool onBreak; }
-        public string Save() { return JsonUtility.ToJson(new Memory { lesson = lesson, habits = habits, onBreak = onBreak }); }
+        [System.Serializable] class Memory { public RobotLesson lesson, rescue; public bool onBreak; }
+        public string Save() { return JsonUtility.ToJson(new Memory { lesson = lesson, rescue = rescue, onBreak = onBreak }); }
 
-        // With an empty text he forgets everything.
+        // With an empty text he forgets everything. What he learned about storing carts, in his first version, is another job.
         public void Load(string text)
         {
-            Memory m = string.IsNullOrEmpty(text) ? new Memory { lesson = new RobotLesson { robot = Name, job = lesson.job }, habits = new StoreHabits() } : JsonUtility.FromJson<Memory>(text);
-            if (m == null || m.lesson == null || m.habits == null) return;
+            Memory m = string.IsNullOrEmpty(text) ? null : JsonUtility.FromJson<Memory>(text);
+            if (m == null || m.lesson == null || m.lesson.job != Job) m = new Memory { lesson = new RobotLesson { robot = Name, job = Job }, rescue = m != null ? m.rescue : null };
+            rescue = m.rescue != null && m.rescue.job == Rescue ? m.rescue : new RobotLesson { robot = Name, job = Rescue };
+            rescue.need = GoodRescues;
+            if (!rescue.known) rescue.inARow = Mathf.Clamp(rescue.inARow, 0, rescue.need - 1);
             lesson = m.lesson;
             lesson.need = GoodOnesInARow;
             if (!lesson.known) lesson.inARow = Mathf.Clamp(lesson.inARow, 0, lesson.need - 1);
-            habits = m.habits;
             onBreak = m.onBreak;
             StartFresh();
         }
 
-        // The carts are about to be replaced.
+        // Everything in the warehouse is about to be replaced.
         public void StartFresh()
         {
             StopAllCoroutines();
-            hoisted = lastGood = null;
-            cameFromPlace = null;
-            if (station != null) station.CraneWants = null;
+            hoisted = roped = null;
             later.Clear();
-            closedGoal = closed = ropes = idle = benchesEmpty = gladUntil = 0f;
+            counted.Clear();
+            closedGoal = closed = ropes = idle = gladUntil = nextJob = 0f;
+            job = null;
+            rackFull = false;
             doing = "";
             speed = Vector3.zero;
             busy = waitsForPerson = byPlayer = false;
             if (rig != null && isActiveAndEnabled) StartCoroutine(Life());
         }
 
-        // A cart that hangs in the air is saved where he got it.
-        public void WriteCart(SupplyCart c, CartState state)
+        // Where a thing is saved. What hangs from him is saved on the floor.
+        public static Vector3 PlaceToSave(Transform t)
         {
-            if (c != hoisted) return;
-            if (cameFromPlace != null) state.stored = cameFromPlace.id;
-            state.at = cameFrom;
-            state.turn = cameFromTurn;
+            BobCrane b = Instance;
+            Vector3 at;
+            if (b == null || b.hoisted == null || b.hoisted.body == null || b.hoisted.body.transform != t) return t.position;
+            Vector3 size = b.hoisted.Extents(t.rotation) * 2f;
+            b.FreeFloor(b.tip, size, out at);
+            return at + Vector3.up * (t.position.y - b.hoisted.Bottom + 0.02f);
         }
 
         // ---------------------------------------------------------------- setting up
@@ -143,22 +144,23 @@ namespace LLASO.Storage
             c.floor = warehouse.position.y;
             c.slings = look.MakeSlings(group.transform);
             c.mark = look.MakeMark(group.transform);
+            for (int i = 0; i < 14; i++) c.marks.Add(look.MakeSmallMark(group.transform));
+            c.plumb = look.MakePlumb(group.transform);
             c.sign = new RobotSign(post, Name, StoreLook.SignHeight, GoodOnesInARow, plain, font, group.transform);
             c.tip = rig.RestAt;
             c.arm = c.RestArm;
             c.homing = true;
-            Transform area = warehouse.Find("PackingArea");
-            if (area != null) foreach (Transform t in area) if (t.name.StartsWith("PackingBench")) c.benches.Add(t.position);
             rig.Show(true);
             Instance = c;
             RobotTalk.All.Add(c);
+            group.AddComponent<BobOnComputer>();
         }
 
         void Start()
         {
             people = FindObjectsByType<CharacterController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             StartCoroutine(Life());
-            Debug.Log("Bob: crane version " + Version + " is running. He learns after " + lesson.need + " carts in the storage.");
+            Debug.Log("Bob: crane version " + Version + " is running. He learns after " + lesson.need + " heavy things on the rack.");
         }
 
         public static void SignInScene(PlayLook show, Transform post, TMP_FontAsset font)
@@ -177,15 +179,15 @@ namespace LLASO.Storage
         }
 
         float RestArm { get { return 7.1882f * rig.Scale; } }
-        float FlyHeight { get { return floor + FlyUnder + Hang; } }
+        float FlyHeight { get { return floor + FlyTip; } }
 
         // ---------------------------------------------------------------- where he can go
 
-        // Seen from the warehouse: z runs along the hall, x across it. Low signs hang in front of the cold store.
+        // Seen from the warehouse: z runs along the hall, x across it.
         static Vector3 Inside(Vector3 p)
         {
-            p.z = Mathf.Clamp(p.z, -23f, -5.9f);
-            p.x = Mathf.Clamp(p.x, p.z > -17.4f && p.z < -8f ? -3.5f : -5.4f, 6.95f);
+            p.z = Mathf.Clamp(p.z, -23f, -3.2f);
+            p.x = Mathf.Clamp(p.x, -5.4f, 6.95f);
             return p;
         }
 
@@ -221,13 +223,13 @@ namespace LLASO.Storage
                 closed = Mathf.MoveTowards(closed, closedGoal, dt * 2f);
                 hand = Mathf.MoveTowards(hand, handGoal, dt * 90f);
                 side = Mathf.MoveTowards(side, sideGoal, dt * 80f);
-                float reach = homing ? RestArm : Mathf.Lerp(ShortArm, LongArm, Mathf.InverseLerp(floor + Hang, FlyHeight, tip.y));
+                float reach = homing ? RestArm : Mathf.Lerp(ShortArm, LongArm, Mathf.InverseLerp(floor + LowestTip, FlyHeight, tip.y));
                 arm = Mathf.MoveTowards(arm, reach, dt * 1.2f);
                 ropes = Mathf.MoveTowards(ropes, closedGoal, dt * 2.5f);
             }
             rig.Reach(tip, arm, side, hand, closed);
-            if (driven) Look();
-            else mark.Hide();
+            if (driven) { Look(); ShowMarks(); }
+            else HideMarks();
             if (hoisted != null) Carry();
             DrawSlings();
             sign.Show(Words(), lesson.inARow);
@@ -235,19 +237,27 @@ namespace LLASO.Storage
 
         void Carry()
         {
-            hoisted.transform.SetPositionAndRotation(tip + Vector3.down * Hang, Quaternion.Euler(0f, hand + hoistedTurn, 0f));
+            if (hoisted.body == null) { hoisted = null; closedGoal = 0f; return; }
+            slide = Mathf.MoveTowards(slide, 0f, Time.deltaTime * 1.6f);
+            Quaternion turn = Quaternion.Euler(0f, hand, 0f) * hoistedTurn;
+            hoisted.Stand(tip + Vector3.down * hang + slideFrom * Mathf.SmoothStep(0f, 1f, slide), turn);
         }
 
-        SupplyCart roped;
+        HeavyThing roped;
         readonly Vector3[] corners = new Vector3[4];
 
+        // From his fingers to the top corners, whichever way it is turned.
         void DrawSlings()
         {
             if (hoisted != null) roped = hoisted;
-            if (roped == null || ropes <= 0.01f) { slings.Hide(); return; }
-            Vector3 s = roped.Made.Outside * 0.5f;
-            for (int i = 0; i < 4; i++) corners[i] = roped.transform.TransformPoint(new Vector3(((i & 1) * 2 - 1) * s.x, roped.Made.rim, ((i & 2) - 1) * s.z));
-            slings.Show(rig.Tip + Vector3.up * 0.06f, roped.transform.rotation, corners, ropes);
+            if (roped == null || roped.body == null || ropes <= 0.01f) { slings.Hide(); return; }
+            Transform t = roped.body.transform;
+            Vector3 half = roped.Extents(t.rotation), middle = roped.Middle;
+            float turn = Quarter(t.eulerAngles.y);
+            Quaternion way = Quaternion.Euler(0f, turn, 0f);
+            Vector3 mine = roped.Extents(Quaternion.Inverse(way) * t.rotation);
+            for (int i = 0; i < 4; i++) corners[i] = middle + way * new Vector3(((i & 1) * 2 - 1) * mine.x, 0f, ((i & 2) - 1) * mine.z) + Vector3.up * half.y;
+            slings.Show(rig.Tip + Vector3.up * 0.06f, way, corners, ropes);
         }
 
         // Straight there. He speeds up and slows down, and stands still while the robots are halted.
@@ -282,20 +292,19 @@ namespace LLASO.Storage
             while (Mathf.Abs(hand - handGoal) > 0.5f || Mathf.Abs(side - sideGoal) > 1f || Mathf.Abs(rig.Tip.y - tip.y) > 0.05f) yield return null;
         }
 
-        // Down, but never onto somebody. False when it isn't free there any more.
-        IEnumerator Down(Vector3 at, System.Func<bool> stillGood)
+        // Down, but never onto somebody. "at" is for his fingertips. False when it isn't free there any more.
+        IEnumerator Down(Vector3 at, float under, System.Func<bool> stillGood)
         {
             went = false;
-            at.y += Hang;
             Vector3 above = at;
-            above.y = Mathf.Max(at.y, floor + 2.6f + Hang);                     // from here on people could be hit
+            above.y = Mathf.Min(FlyHeight, Mathf.Max(at.y, floor + 2.4f + under));       // from here on people could be hit
             if (above.y < tip.y) yield return Go(above, Lowering);
             float waited = 0f;
-            while (at.y < floor + 2.6f && SomebodyAt(at))
+            while (SomebodyAt(at))
             {
                 waitsForPerson = true;
                 waited += Time.deltaTime;
-                if (!stillGood() || waited > 25f) { waitsForPerson = false; yield break; }
+                if (!stillGood() || waited > (byPlayer ? 8f : 25f)) { waitsForPerson = false; yield break; }
                 yield return null;
             }
             waitsForPerson = false;
@@ -309,9 +318,12 @@ namespace LLASO.Storage
         bool SomebodyAt(Vector3 at)
         {
             foreach (CharacterController p in people)
-                if (p != null && p.gameObject.activeInHierarchy && Flat(p.transform.position - at) < 1.15f + p.radius * p.transform.lossyScale.x && Mathf.Abs(p.transform.position.y - floor) < 2.5f) return true;
+                if (p != null && p.enabled && p.gameObject.activeInHierarchy && !IsBroken(p) && Flat(p.transform.position - at) < 0.85f + p.radius * p.transform.lossyScale.x && Mathf.Abs(p.transform.position.y - floor) < 2.5f) return true;
             return false;
         }
+
+        // The one he is lifting isn't in its own way.
+        static bool IsBroken(CharacterController p) { Breakable b = Breakdowns.Broken; return b != null && b.body == p; }
 
         static float Flat(Vector3 v) { return new Vector2(v.x, v.z).magnitude; }
 
@@ -320,40 +332,35 @@ namespace LLASO.Storage
         bool busy;                              // between grabbing and letting go
         bool byPlayer;                          // the player pressed E for this one
 
-        static bool Fits(SupplyCart c) { return c.Cargo != SupplyCart.Gear; }
-
-        bool CanTake(SupplyCart c)
+        IEnumerator Grab(HeavyThing t)
         {
-            return c != null && c.Ready && c != station.Pushed && c != station.RobotHas;
-        }
-
-        IEnumerator Grab(SupplyCart c)
-        {
-            if (hoisted != null || !CanTake(c)) yield break;
+            if (hoisted != null || !t.Free) yield break;
             busy = true;
-            station.CraneWants = c;
-            Vector3 at = c.transform.position;
-            float turn = c.transform.eulerAngles.y;
-            handGoal = hand + Quarter(turn - hand);                             // his fingers line up with the cart, whichever way is closest
+            CargoRack rack = t.rack;
+            Vector3 at = rack != null ? InFront(rack, t) : t.Middle, was = t.Middle;
+            handGoal = hand + Quarter(t.body.transform.eulerAngles.y - hand);       // his fingers line up with it, whichever way is closest
             yield return Over(at);
-            yield return Down(at, () => CanTake(c) && Flat(c.transform.position - at) < 0.03f);
+            at.y = Mathf.Max(t.Top + Rope, floor + LowestTip);
+            yield return Down(at, 0f, () => t.Free && (t.Middle - was).magnitude < 0.05f);
             if (went)
             {
-                roped = c;
+                roped = t;
                 closedGoal = 1f;
                 yield return Wait(0.6f);
-                cameFrom = c != null ? c.transform.position : at;
-                cameFromPlace = c != null ? store.PlaceOf(c) : null;
-                if (CanTake(c) && Flat(c.transform.position - at) < 0.03f && station.CraneTakes(c))
+                if (t.Free && (t.Middle - was).magnitude < 0.05f)
                 {
-                    cameFromTurn = c.transform.rotation;
-                    hoistedTurn = Mathf.DeltaAngle(hand, turn);
-                    if (cameFromPlace != null) cameFromPlace.cart = null;
-                    hoisted = c;
+                    Vector3 middle = t.Middle;
+                    fromRack = rack != null;
+                    t.Take();
+                    hang = tip.y - middle.y;
+                    slideFrom = middle - (tip + Vector3.down * hang);
+                    slide = fromRack ? 1f : 0f;
+                    hoistedTurn = Quaternion.Inverse(Quaternion.Euler(0f, hand, 0f)) * t.body.transform.rotation;
+                    hoisted = t;
+                    while (slide > 0f) yield return null;
                 }
                 else closedGoal = 0f;
             }
-            station.CraneWants = null;
             yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
             busy = false;
         }
@@ -361,27 +368,109 @@ namespace LLASO.Storage
         // From -45 to 45: what is left of an angle after whole quarter turns.
         static float Quarter(float a) { return Mathf.Repeat(a + 45f, 90f) - 45f; }
 
-        // "place" is null for the floor.
-        IEnumerator PutDown(Vector3 at, float turn, CartPlace place)
+        // Over the floor, where something slides on and off the rack.
+        static Vector3 InFront(CargoRack rack, HeavyThing t)
         {
-            SupplyCart c = hoisted;
-            if (c == null) yield break;
-            busy = true;
-            handGoal = hand + Mathf.DeltaAngle(hand + hoistedTurn, turn);
-            yield return Over(at);
-            yield return Down(at, () => c != null && (place != null ? place.cart == null : IsFree(at, turn)));
-            if (went && hoisted == c)
+            Transform r = rack.transform;
+            Vector3 p = r.InverseTransformPoint(t.Middle), half = t.Extents(Quaternion.Inverse(r.rotation) * t.body.transform.rotation);
+            return r.TransformPoint(new Vector3(Mathf.Clamp(p.x, -0.3f, 0.3f), p.y, CargoRack.Depth * 0.5f + half.z + 0.08f));
+        }
+
+        // The shelf where it goes, from the lowest up.
+        static Fit ShelfFor(CargoRack rack, HeavyThing t, out int shelf)
+        {
+            Fit why = Fit.NoRoom;
+            shelf = -1;
+            if (t.robot != null) return Fit.TooBig;
+            for (shelf = 0; shelf < CargoRack.Shelves; shelf++)
             {
-                c.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, turn, 0f));
+                List<Boxed> places;
+                bool fold;
+                Fit fit = rack.Check(t.body, shelf, out places, out fold);
+                if (fit == Fit.Yes) return fit;
+                if (shelf == 0 || fit != Fit.TooBig) why = fit;
+            }
+            shelf = -1;
+            return why;
+        }
+
+        // On a rack: down in front of it, and then in.
+        IEnumerator PutOn(CargoRack rack)
+        {
+            HeavyThing t = hoisted;
+            int shelf;
+            if (t == null || rack == null || ShelfFor(rack, t, out shelf) != Fit.Yes) yield break;
+            busy = true;
+            Transform r = rack.transform;
+            handGoal = hand + Quarter(r.eulerAngles.y - (Quaternion.Euler(0f, hand, 0f) * hoistedTurn).eulerAngles.y);
+            Vector3 stood = r.position;
+            Quaternion turned = Quaternion.Euler(0f, handGoal, 0f) * hoistedTurn;
+            Vector3 half = t.Extents(Quaternion.Inverse(r.rotation) * turned);
+            Vector3 at = r.TransformPoint(new Vector3(0f, CargoRack.FloorOf(shelf) + 0.02f + half.y, CargoRack.Depth * 0.5f + half.z + 0.08f));
+            yield return Over(at);
+            int now = shelf;
+            yield return Down(at + Vector3.up * hang, hang + half.y, () => t.body != null && rack != null && LoadingStation.Instance != null && LoadingStation.Instance.BayRack == rack && (r.position - stood).magnitude < 0.02f && ShelfFor(rack, t, out now) == Fit.Yes);
+            if (went && hoisted == t)
+            {
                 hoisted = null;
-                if (place != null) place.cart = c;
-                else station.CraneLeaves(c);
-                bool wasStored = cameFromPlace != null;
-                cameFromPlace = null;
+                t.Leave();
+                bool on = rack.Put(t.body, now);
                 closedGoal = 0f;
-                yield return Wait(0.5f);
-                AIHelper.Report((byPlayer ? "Put" : Name + " put") + " the " + c.Name + " (" + CtbBag.Items(c.Count) + ") " + (place != null ? "on top of a red rack" : "down on the warehouse floor"));
-                if (place != null) Stored(c, place, wasStored);
+                yield return Wait(0.45f);
+                if (on)
+                {
+                    AIHelper.Report((byPlayer ? "Lifted" : Name + " lifted") + " the " + t.Name + " onto a rolling rack");
+                    Loaded(t);
+                }
+            }
+            yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
+            busy = false;
+        }
+
+        // A broken robot on the rescue pad, with its face to the side where Foxtrot comes.
+        IEnumerator PutOnPad()
+        {
+            HeavyThing t = hoisted;
+            Breakdowns pad = Breakdowns.Instance;
+            if (t == null || t.robot == null || pad == null) yield break;
+            busy = true;
+            Pose2 place = pad.PadPlace(t.robot);
+            handGoal = hand + Mathf.DeltaAngle((Quaternion.Euler(0f, hand, 0f) * hoistedTurn).eulerAngles.y, place.turn);
+            Vector3 half = t.Extents(place.Rotation), at = place.At(pad.PadHeight + half.y) + place.Rotation * new Vector3(t.robot.middle.x, 0f, t.robot.middle.z);
+            yield return Over(at);
+            yield return Down(at + Vector3.up * hang, hang + half.y, () => t.body != null && pad.PadFree);
+            if (went && hoisted == t)
+            {
+                hoisted = null;
+                t.Stand(at, place.Rotation);
+                t.robot.Is(Stands.OnThePad);
+                closedGoal = 0f;
+                yield return Wait(0.45f);
+                AIHelper.Report((byPlayer ? "Lifted" : Name + " lifted") + " the broken robot " + t.Name + " onto the rescue pad");
+                Rescued(t);
+            }
+            yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
+            busy = false;
+        }
+
+        IEnumerator PutDown(Vector3 at)
+        {
+            HeavyThing t = hoisted;
+            if (t == null) yield break;
+            busy = true;
+            yield return Over(at);
+            Quaternion turn = Quaternion.Euler(0f, handGoal, 0f) * hoistedTurn;
+            Vector3 half = t.Extents(turn);
+            at.y = floor + half.y + 0.01f;
+            yield return Down(at + Vector3.up * hang, hang + half.y, () => t.body != null && IsFree(at, half));
+            if (went && hoisted == t)
+            {
+                hoisted = null;
+                t.Stand(at, turn);
+                t.Leave();
+                later[t.body] = Time.time + 20f;
+                closedGoal = 0f;
+                yield return Wait(0.45f);
             }
             yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
             busy = false;
@@ -392,36 +481,75 @@ namespace LLASO.Storage
             for (float t = 0f; t < seconds; ) { yield return null; if (!RobotDriver.Halted) t += Time.deltaTime; }
         }
 
-        // Is there room for a cart on the floor?
-        bool IsFree(Vector3 at, float turn)
+        // Is there room on the floor? "half" is half its size there.
+        bool IsFree(Vector3 at, Vector3 half)
         {
-            Vector3 size = SupplyCart.Small.Outside;
-            Quaternion way = Quaternion.Euler(0f, turn, 0f);
-            Vector3 middle = at + way * new Vector3(0f, 0.58f, SupplyCart.HandleOut * 0.5f);
-            foreach (Collider c in Physics.OverlapBox(middle, new Vector3(size.x * 0.5f + 0.04f, 0.45f, (size.z + SupplyCart.HandleOut) * 0.5f + 0.04f), way))
-                if (!c.isTrigger && (hoisted == null || !c.transform.IsChildOf(hoisted.transform))) return false;
+            Vector3 middle = new Vector3(at.x, floor + 0.06f + half.y, at.z);
+            foreach (Collider c in Physics.OverlapBox(middle, new Vector3(half.x + 0.04f, half.y, half.z + 0.04f), Quaternion.identity))
+                if (!c.isTrigger) return false;
             return true;
+        }
+
+        // A free place on the floor that he reaches, close to "near".
+        public bool FreeFloor(Vector3 near, Vector3 size, out Vector3 at)
+        {
+            near = warehouse.InverseTransformPoint(InReach(near));
+            at = warehouse.TransformPoint(new Vector3(2.5f, 0f, -9f));
+            at.y = floor;
+            float best = float.PositiveInfinity;
+            for (float x = -4.8f; x <= 6.6f; x += 0.6f)
+                for (float z = -18f; z <= -6f; z += 0.6f)
+                {
+                    if (x > 4f && z > -9f) continue;                            // that is where the rack stands
+                    float far = new Vector2(x - near.x, z - near.z).magnitude;
+                    if (far >= best) continue;
+                    Vector3 p = warehouse.TransformPoint(new Vector3(x, 0f, z));
+                    p.y = floor;
+                    if (!IsFree(p, size * 0.5f)) continue;
+                    best = far;
+                    at = p;
+                }
+            return !float.IsPositiveInfinity(best);
         }
 
         // ---------------------------------------------------------------- learning
 
-        // The player put a cart in the storage.
-        void Stored(SupplyCart c, CartPlace place, bool wasStored)
+        void Loaded(HeavyThing t)
         {
-            if (!byPlayer) return;
-            habits.Stored(KindOf(c), place.id);
-            if (wasStored || c == lastGood || lesson.known) return;             // the same cart again doesn't count
-            lastGood = c;
+            if (!byPlayer || fromRack || lesson.known || !counted.Add(t.body)) return;
             gladUntil = Time.time + 4f;
             if (lesson.Good())
             {
-                station.Tell(Name + " has learned to store carts! He brings them back when packing needs them.", 9f);
-                AIHelper.Report("Taught the crane " + Name + " to store the sorted carts on the red racks.");
+                station.Tell(Name + " has learned to lift the heavy cargo! He fills the rack, and you roll it to the container.", 9f);
+                AIHelper.Report("Taught the crane " + Name + " to lift the heavy cargo onto a rolling rack.");
             }
-            else AIHelper.Report("The crane " + Name + " learned from a stored cart (" + lesson.inARow + " of " + lesson.need + ")");
+            else AIHelper.Report("The crane " + Name + " learned from a good lift (" + lesson.inARow + " of " + lesson.need + ")");
         }
 
-        static string KindOf(SupplyCart c) { return SupplyCart.NameOf(c.Cargo); }
+        void Rescued(HeavyThing t)
+        {
+            if (!byPlayer || rescue.known) { if (byPlayer) station.Tell(RescueRobot.Name + " brings " + t.Name + " to the hangar.", 6f); return; }
+            gladUntil = Time.time + 4f;
+            if (rescue.Good())
+            {
+                station.Tell(Name + " has learned to rescue robots! Next time he does it by himself.", 9f);
+                AIHelper.Report("Taught the crane " + Name + " to rescue broken robots.");
+            }
+            else
+            {
+                station.Tell("Good rescue! " + RescueRobot.Name + " brings " + t.Name + " to the hangar.", 7f);
+                AIHelper.Report("The crane " + Name + " learned from a rescue (" + rescue.inARow + " of " + rescue.need + ")");
+            }
+        }
+
+        // The broken robot that he can lift now, or null.
+        HeavyThing BrokenOne()
+        {
+            Breakable b = Breakdowns.Broken;
+            if (b == null || b.Where != Stands.OnTheFloor) return null;
+            HeavyThing t = new HeavyThing(b);
+            return CanReach(warehouse, t.Middle) ? t : null;
+        }
 
         string Words()
         {
@@ -429,12 +557,11 @@ namespace LLASO.Storage
             if (waitsForPerson) return "Step aside, please";
             if (Time.time < gladUntil) return "Got it!";
             if (driven) return "You drive";
-            if (!lesson.known) return "Watching: " + lesson.inARow + " of " + lesson.need;
+            if (BrokenOne() != null && !rescue.known) return Breakdowns.Broken.name + " needs help";
+            if (!lesson.known && doing == "") return "Watching: " + lesson.inARow + " of " + lesson.need;
             if (doing != "") return doing;
             if (onBreak) return "On a break";
-            int n = 0;
-            foreach (CartPlace p in store.Places) if (p.cart != null) n++;
-            return n == 0 ? "Ready" : n == 1 ? "1 cart stored" : n + " carts stored";
+            return rackFull ? "This rack is full" : "Ready";
         }
 
         // ---------------------------------------------------------------- the control post, with E
@@ -457,36 +584,37 @@ namespace LLASO.Storage
             {
                 doing = "";
                 if (driven) { yield return Drive(); continue; }
-                if (!lesson.known || onBreak)
+                if (!onBreak && hoisted == null && rescue.known)
+                {
+                    HeavyThing b = BrokenOne();
+                    if (b != null && Breakdowns.Instance.PadFree && !later.ContainsKey(b.body))
+                    {
+                        idle = 0f;
+                        doing = "Rescuing " + b.Name;
+                        yield return Grab(b);
+                        if (hoisted == null && b.body != null) later[b.body] = Time.time + 8f;
+                        else if (!driven) yield return PutOnPad();
+                        continue;
+                    }
+                    foreach (Rigidbody l in new List<Rigidbody>(later.Keys)) if (l == null || later[l] < Time.time) later.Remove(l);
+                }
+                if ((!lesson.known && (hoisted == null || hoisted.robot == null || !rescue.known)) || onBreak)
                 {
                     if (hoisted == null) yield return GoHome();
                     else yield return Pause(0.25f);                              // it hangs there until somebody comes back
                     continue;
                 }
                 if (hoisted != null) { yield return Finish(); continue; }
-                SupplyCart cart;
-                CartPlace place;
-                Vector3 at;
-                float turn;
-                if (ToBring(out cart, out at, out turn))
+                if (FindJob())
                 {
+                    HeavyThing t = job;
                     idle = 0f;
-                    doing = "Getting " + KindOf(cart);
-                    yield return Grab(cart);
-                    if (hoisted != cart) { later[cart] = Time.time + 10f; continue; }
-                    doing = KindOf(cart) + " to packing";
-                    if (!driven) yield return PutDown(at, turn, null);
-                    benchesEmpty = 0f;
-                    if (hoisted != null) yield return Pause(1f);
-                }
-                else if (ToStore(out cart, out place))
-                {
-                    idle = 0f;
-                    doing = "Getting " + KindOf(cart);
-                    yield return Grab(cart);
-                    if (hoisted != cart) { later[cart] = Time.time + 10f; continue; }
-                    doing = "Storing " + KindOf(cart);
-                    if (!driven) yield return PutDown(place.at, place.turn.eulerAngles.y, place);
+                    doing = "Getting " + t.Name;
+                    yield return Grab(t);
+                    if (hoisted != t) { if (t.body != null) later[t.body] = Time.time + 8f; continue; }
+                    if (driven) continue;
+                    doing = "Loading " + t.Name;
+                    yield return PutOn(LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null);
                 }
                 else
                 {
@@ -497,22 +625,33 @@ namespace LLASO.Storage
             }
         }
 
-        // Something still hangs from him: the player left, or the place was taken.
+        // Something still hangs from him: the player left, or the rack was pushed away.
         IEnumerator Finish()
         {
-            CartPlace p = PlaceFor(hoisted);
-            if (p != null)
+            if (hoisted.robot != null)
             {
-                doing = "Storing " + KindOf(hoisted);
-                yield return PutDown(p.at, p.turn.eulerAngles.y, p);
+                doing = "Rescuing " + hoisted.Name;
+                if (Breakdowns.Instance.PadFree) yield return PutOnPad();
+                else yield return Pause(1f);
                 yield break;
             }
-            Vector3 at;
-            float turn;
-            doing = "No room for this cart";
-            if (ByTheBenches(out at, out turn)) yield return PutDown(at, turn, null);
-            else if (IsFree(cameFrom, cameFromTurn.eulerAngles.y)) yield return PutDown(cameFrom, cameFromTurn.eulerAngles.y, null);
-            yield return Pause(2f);
+            CargoRack rack = LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null;
+            int shelf;
+            if (rack != null && ShelfFor(rack, hoisted, out shelf) == Fit.Yes)
+            {
+                doing = "Loading " + hoisted.Name;
+                yield return PutOn(rack);
+                if (hoisted == null) yield break;
+            }
+            else if (rack != null)                                               // it has to go somewhere
+            {
+                Vector3 at;
+                doing = "Putting it down";
+                if (FreeFloor(tip, hoisted.Extents(hoisted.body.transform.rotation) * 2f, out at)) yield return PutDown(at);
+                yield break;
+            }
+            doing = "Waiting for a rack";
+            yield return Pause(1f);
         }
 
         // Back to where he hangs in the scene.
@@ -533,177 +672,88 @@ namespace LLASO.Storage
 
         IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds && !driven; t += Time.deltaTime) yield return null; }
 
-        // ---------------------------------------------------------------- what goes up, and what comes down
+        // ---------------------------------------------------------------- what there is to lift
 
-        PackingStation Packing_ { get { return PackingStation.Instance != null && PackingStation.Instance.Ready && PackingStation.Instance.KnowsDays ? PackingStation.Instance : null; } }
-
-        bool NearBenches(Vector3 at)
+        // Everything under him that he can take now, the player's choice or his own.
+        public List<HeavyThing> Things()
         {
-            foreach (Vector3 b in benches) if (Flat(at - b) < BenchReach + 0.4f) return true;
-            return false;
-        }
-
-        // How many of each supply packing is waiting for now: for the first day that isn't done, and for every open CTB.
-        // What stands by the benches already, or is on its way there, isn't missed.
-        readonly Dictionary<string, int> missed = new Dictionary<string, int>();
-        readonly HashSet<int> days = new HashSet<int>();
-        float countAgain;
-
-        void CountMissed()
-        {
-            if (Time.time < countAgain) return;
-            countAgain = Time.time + 0.5f;
-            missed.Clear();
-            days.Clear();
-            PackingStation packing = Packing_;
-            if (packing == null) return;
-            foreach (int d in MissionDays.InOrder) if (packing.ToPack(d) > 0) { days.Add(d); break; }
-            foreach (CtbBag b in packing.Bags) if (b != null && b.IsOpen) days.Add(b.Day);
-            foreach (SupplyCart c in station.Carts)
-                if (c == station.RobotHas || c == station.Pushed || NearBenches(c.transform.position))
-                    foreach (SupplyItem i in c.Items()) { int n; missed.TryGetValue(i.id, out n); missed[i.id] = n - 1; }
-        }
-
-        int Missed(SupplyItem i)
-        {
-            PackingStation packing = Packing_;
-            if (packing == null || !i.Approved || i.damaged) return 0;
-            int n;
-            missed.TryGetValue(i.id, out n);
-            foreach (int d in days) n += packing.ToPack(i.Supply, d);
-            return n;
-        }
-
-        int Useful(SupplyCart c)
-        {
-            CountMissed();
-            int n = 0;
-            foreach (SupplyItem i in c.Items()) if (Missed(i) > 0) n++;
-            return n;
-        }
-
-        // Delta asks this: does this cart go to the storage?
-        public bool Keeps(SupplyCart c) { return Works && c != hoisted && ForStorage(c) && PlaceFor(c) != null; }
-
-        bool ForStorage(SupplyCart c)
-        {
-            if (c == null || c.Count == 0 || !Fits(c) || Packing_ == null || !CanReach(warehouse, c.transform.position) || NearBenches(c.transform.position)) return false;
-            return Useful(c) == 0;
-        }
-
-        // The place where the player puts this kind, or one in the same rack, or the first free one.
-        CartPlace PlaceFor(SupplyCart c)
-        {
-            string like = habits.PlaceOf(KindOf(c));
-            CartPlace best = null;
-            float least = 0f;
-            foreach (CartPlace p in store.Places)
-            {
-                if (p.cart != null) continue;
-                float far = p.id == like ? 0f : (like != "" && p.id.Split(' ')[0] == like.Split(' ')[0] ? 1f : 100f) + Flat(p.at - c.transform.position) * 0.1f;
-                if (best != null && far >= least) continue;
-                best = p;
-                least = far;
-            }
-            return best;
-        }
-
-        bool ToStore(out SupplyCart cart, out CartPlace place)
-        {
-            cart = null;
-            place = null;
-            if (later.Count > 0) foreach (SupplyCart c in new List<SupplyCart>(later.Keys)) if (c == null || later[c] < Time.time) later.Remove(c);
-            bool quiet = Time.time - station.LastDrop > Quiet;
-            float most = -1f;
+            var all = new List<HeavyThing>();
             foreach (SupplyCart c in station.Carts)
             {
-                if (!CanTake(c) || later.ContainsKey(c) || (CartRobot.Instance != null && CartRobot.Instance.Target == c) || !ForStorage(c)) continue;
-                float score = c.Filled;
-                if (station.InPlace(c))
+                if (c.Cargo != SupplyCart.Gear || !c.Ready || c == station.Pushed || c == station.RobotHas || !CanReach(warehouse, c.transform.position)) continue;
+                List<SupplyItem> items = c.Items();
+                foreach (SupplyItem i in items)
                 {
-                    if (station.IsFull(c)) score += 2f;                         // Alpha is waiting
-                    else if (station.Expects(c) || !quiet) continue;
+                    HeavyThing t = new HeavyThing(i.Body) { cart = c };
+                    if (!t.Covered(items)) all.Add(t);
                 }
-                else if (PlayerAway(c.transform.position) < 4f) continue;       // the player is busy with it
-                if (score <= most) continue;
-                CartPlace p = PlaceFor(c);
-                if (p == null) continue;
-                cart = c;
-                place = p;
-                most = score;
             }
-            return cart != null;
+            PackingBelt belt = PackingBelt.Instance;
+            if (belt != null) foreach (CtbBag b in belt.Waiting) if (belt.StandsStill(b)) all.Add(new HeavyThing(b.Body) { belt = belt });
+            CargoRack rack = LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null;
+            if (rack != null) foreach (Rigidbody b in rack.Bodies) all.Add(new HeavyThing(b) { rack = rack });
+            HeavyThing broken = BrokenOne();
+            if (broken != null) all.Add(broken);
+            LookForLoose();
+            foreach (Rigidbody b in loose) if (HeavyThing.IsLoose(b)) all.Add(new HeavyThing(b));
+            all.RemoveAll(t => !CanReach(warehouse, t.Middle));
+            return all;
+        }
+
+        readonly List<Rigidbody> loose = new List<Rigidbody>();
+        readonly Dictionary<Rigidbody, float> looseSince = new Dictionary<Rigidbody, float>();
+        float nextLook;
+
+        void LookForLoose()
+        {
+            if (Time.time < nextLook) return;
+            nextLook = Time.time + 0.5f;
+            loose.Clear();
+            foreach (SupplyItem i in FindObjectsByType<SupplyItem>(FindObjectsSortMode.None)) if (i.Approved && !i.damaged && !i.Supply.NeedsCtb && HeavyThing.IsLoose(i.Body)) loose.Add(i.Body);
+            if (PackingStation.Instance != null) foreach (CtbBag b in PackingStation.Instance.Bags) if (b != null && !b.IsOpen && HeavyThing.IsLoose(b.Body)) loose.Add(b.Body);
+            foreach (Rigidbody b in new List<Rigidbody>(looseSince.Keys)) if (b == null || !loose.Contains(b)) looseSince.Remove(b);
+            foreach (Rigidbody b in loose) if (!looseSince.ContainsKey(b)) looseSince[b] = Time.time;
+        }
+
+        HeavyThing job;
+        float nextJob;
+        bool rackFull, toldFull;
+
+        // What he would take now, if there is a place for it on the rack. The heaviest first, so it stands low.
+        bool FindJob()
+        {
+            job = null;
+            CargoRack rack = LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null;
+            if (rack == null) { rackFull = false; toldFull = false; return false; }
+            foreach (Rigidbody b in new List<Rigidbody>(later.Keys)) if (b == null || later[b] < Time.time) later.Remove(b);
+            bool left = false;
+            var things = Things();
+            things.Sort((a, b) => b.body.mass.CompareTo(a.body.mass));
+            var tried = new HashSet<string>();
+            foreach (HeavyThing t in things)
+            {
+                if (t.robot != null || t.rack != null || later.ContainsKey(t.body) || !t.Free) continue;
+                if (t.cart != null && station.InPlace(t.cart)) continue;        // Alpha still fills it. He empties it in his own bay
+                if (t.cart == null && !TooHeavy.Is(t.body)) continue;            // people carry those
+                float since;
+                if (t.cart == null && t.belt == null && (!looseSince.TryGetValue(t.body, out since) || Time.time - since < LeaveAlone || PlayerAway(t.Middle) < 1.6f)) continue;
+                left = true;
+                if (t.supply != null && !tried.Add(t.supply.id)) continue;       // the same kind doesn't fit either
+                int shelf;
+                if (ShelfFor(rack, t, out shelf) != Fit.Yes) continue;
+                job = t;
+                break;
+            }
+            rackFull = left && job == null;
+            if (rackFull && !toldFull) station.Tell(Name + "'s rack is full. Roll it to the container.", 7f);
+            toldFull = rackFull;
+            return job != null;
         }
 
         static float PlayerAway(Vector3 at)
         {
             Camera cam = Camera.main;
             return cam != null ? Flat(cam.transform.position - at) : 100f;
-        }
-
-        // Something in the storage that packing waits for. Or, when there is nothing to pack at all, what comes next.
-        bool ToBring(out SupplyCart cart, out Vector3 at, out float turn)
-        {
-            cart = null;
-            at = Vector3.zero;
-            turn = 0f;
-            bool work = false;
-            foreach (SupplyCart c in station.Carts) if (c.Count > 0 && Fits(c) && (NearBenches(c.transform.position) || c == station.RobotHas || c == station.Pushed)) work = true;
-            benchesEmpty = work ? 0f : benchesEmpty + 0.5f;
-            int most = 0;
-            foreach (CartPlace p in store.Places)
-            {
-                if (p.cart == null || later.ContainsKey(p.cart)) continue;
-                int n = Useful(p.cart) * 100;
-                if (n == 0 && benchesEmpty > NothingToPack) n = NextDay(p.cart);
-                if (n <= most) continue;
-                most = n;
-                cart = p.cart;
-            }
-            return cart != null && ByTheBenches(out at, out turn);
-        }
-
-        // The first day, from day 14 down, that still needs something from this cart. 0 when none does.
-        int NextDay(SupplyCart c)
-        {
-            PackingStation packing = Packing_;
-            if (packing != null)
-                foreach (int d in MissionDays.InOrder)
-                    foreach (SupplyItem i in c.Items()) if (packing.ToPack(i.Supply, d) > 0) return d;
-            return 0;
-        }
-
-        // A free place on the floor that he reaches, as close to the packing benches as possible.
-        bool ByTheBenches(out Vector3 at, out float turn)
-        {
-            at = Vector3.zero;
-            turn = 0f;
-            float best = float.PositiveInfinity;
-            for (float x = -5.4f; x <= -1f; x += 0.4f)
-                for (float z = -8f; z <= -5.9f; z += 0.35f)
-                {
-                    Vector3 p = warehouse.TransformPoint(new Vector3(x, 0f, z));
-                    float near = float.PositiveInfinity;
-                    foreach (Vector3 b in benches) near = Mathf.Min(near, Flat(p - b));
-                    if (near > BenchReach) continue;
-                    float score = Mathf.Max(near, GoodBenchReach - 0.5f);
-                    if (score >= best) continue;
-                    float t = warehouse.eulerAngles.y + 90f;                    // the handle to the hall, where there is room to push it
-                    if (!IsFree(p, t)) continue;
-                    if (PackRobot.Instance != null && PackRobot.Instance.NeedsFree(new Pose2(p.x, p.z, t), SupplyCart.Small.Outside)) continue;
-                    if (Crowded(p)) continue;
-                    best = score;
-                    at = p;
-                    turn = t;
-                }
-            return !float.IsPositiveInfinity(best);
-        }
-
-        // Carts need some air, so Delta and Hotel can get in between.
-        bool Crowded(Vector3 at)
-        {
-            foreach (SupplyCart c in station.Carts) if (Flat(c.transform.position - at) < 1.35f) return true;
-            return false;
         }
     }
 }

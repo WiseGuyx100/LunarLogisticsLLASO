@@ -10,6 +10,9 @@ Delta watches the player push sorted carts. After three good ones in a row it do
 One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
 as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
 
+## Breakdowns and Foxtrot (comes with LLASO_BobRescue_v1)
+Delta and Hotel can break down, and Foxtrot brings them home. How it works is in the README of LLASO_Storage.
+
 ## New in version 5 (comes with LLASO_Save_v1)
 - What Delta has learned survives stopping Play. A delivery truck that stands there when the game loads no longer counts as a wall of the building.
 

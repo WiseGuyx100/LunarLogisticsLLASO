@@ -6,6 +6,7 @@ namespace LLASO.Robots
     // as it can reach. Without a place it goes back to how the model was made.
     public class RobotArms
     {
+        public float pace = 1f;                         // for upgrades
         const float Speed = 4.5f;                       // metres a second
 
         class Arm
@@ -77,7 +78,7 @@ namespace LLASO.Robots
         void Move(Arm a, float dt)
         {
             Vector3 goal = a.goal != null ? Seen(a.goal.Value) : a.rest, way = goal - a.hand;
-            float far = way.magnitude, step = Mathf.Min(far, Mathf.Max(0.6f, Mathf.Min(Speed, far * 9f)) * dt);
+            float far = way.magnitude, step = Mathf.Min(far, Mathf.Max(0.6f, Mathf.Min(Speed, far * 9f)) * pace * dt);
             if (far > 0.0001f) a.hand += way * (step / far);
             if (a.goal == null && far < 0.005f)
             {

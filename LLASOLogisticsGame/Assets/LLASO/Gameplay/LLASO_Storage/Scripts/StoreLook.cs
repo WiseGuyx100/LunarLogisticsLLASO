@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace LLASO.Storage
 {
-    // Everything new the player sees in the storage: Bob's control post, the frames for the carts, the slings, and the ring under the hook.
+    // Everything new the player sees in the storage: Bob's control post, the frame for his rack, the slings, and the ring under the hook.
     // Made from plain boxes in the Pixel Packers colors.
     public class StoreLook
     {
@@ -95,21 +95,35 @@ namespace LLASO.Storage
             c.size = PostSize;
         }
 
-        // A frame on top of the rack, for one cart.
-        public void Place(Transform parent, Vector3 at, Quaternion turn)
+        // The frame on the floor where Bob's rolling rack stands.
+        public void RackFrame(Transform parent, Vector3 at, Quaternion turn)
         {
-            Transform t = Group(parent, "Cart Frame");
+            Transform t = Group(parent, "Rack Frame");
             t.SetPositionAndRotation(at, turn);
-            const float w = 0.76f, d = 0.88f, thin = 0.03f, up = 0.004f;
-            Material m = Of(Purple, 0.4f);
+            const float w = 1.34f, d = 1.14f, thin = 0.05f, up = 0.012f;
+            Material m = Of(Green, 0.5f);
             for (int s = -1; s <= 1; s += 2)
             {
-                Box(t, "Line", new Vector3(s * (w - thin) * 0.5f, up, -0.08f), new Vector3(thin, 0.006f, d), m);
-                Box(t, "Line", new Vector3(0f, up, s * (d - thin) * 0.5f - 0.08f), new Vector3(w - thin * 2f, 0.006f, thin), m);
+                Box(t, "Line", new Vector3(s * (w - thin) * 0.5f, up, 0f), new Vector3(thin, 0.008f, d), m);
+                Box(t, "Line", new Vector3(0f, up, s * (d - thin) * 0.5f), new Vector3(w - thin * 2f, 0.008f, thin), m);
             }
         }
 
-        // ---- the slings between Bob's fingers and the cart
+        // Two blocks on the rescue pad. A robot stands on them, so Foxtrot's forks fit under it. "top" is how high they reach.
+        public void PadBlocks(Transform parent, Vector3 at, Quaternion turn, float top, bool solid)
+        {
+            Transform t = Group(parent, "Rescue Blocks");
+            t.SetPositionAndRotation(new Vector3(at.x, top, at.z), turn);
+            float high = LLASO.Robots.Breakdowns.BlockHigh;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Transform b = Box(t, "Block", new Vector3(s * 0.7f, -high * 0.5f, 0f), new Vector3(0.12f, high, 2.1f), Of(Black));
+                Box(t, "Stripe", new Vector3(s * 0.7f, -0.012f, 0f), new Vector3(0.124f, 0.03f, 2.104f), Of(Green, 0.5f));
+                if (solid) b.gameObject.AddComponent<BoxCollider>();
+            }
+        }
+
+        // ---- the slings between Bob's fingers and what he lifts
         public class Slings
         {
             public Transform root;
@@ -169,6 +183,23 @@ namespace LLASO.Storage
             }
 
             public void Hide() { if (root.gameObject.activeSelf) root.gameObject.SetActive(false); }
+        }
+
+        // A small purple square on everything he can lift, while the player drives him.
+        public Mark MakeSmallMark(Transform parent)
+        {
+            Mark m = MakeMark(parent);
+            m.good = Of(Purple, 2f);
+            return m;
+        }
+
+        // From the hook straight down, to see where he is.
+        public Transform MakePlumb(Transform parent)
+        {
+            Transform t = Box(parent, "Plumb Line", Vector3.zero, Vector3.one, Of(Green, 1.5f));
+            t.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            t.gameObject.SetActive(false);
+            return t;
         }
 
         public Mark MakeMark(Transform parent)

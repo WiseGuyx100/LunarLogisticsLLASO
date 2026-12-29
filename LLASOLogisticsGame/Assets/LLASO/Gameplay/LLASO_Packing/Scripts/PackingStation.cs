@@ -23,7 +23,7 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 8;
+        public const int Version = 9;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
@@ -242,6 +242,14 @@ namespace LLASO.Packing
         {
             if (carried.IsOpen) return;
             float s;
+            if (TooHeavy.Is(carried.Body))                              // it slides over the floor, and stays there
+            {
+                if (belt == null || !belt.Aim(view, reach, out s)) return;
+                bag = carried;
+                action = Do.Explain;
+                prompt = TooHeavy.Words;
+                return;
+            }
             if (belt != null && belt.Aim(view, reach, out s))
             {
                 bag = carried;

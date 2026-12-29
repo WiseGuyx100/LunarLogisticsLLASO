@@ -125,6 +125,8 @@ class Model:
         self.name = name
         self.groups = {}
         self._order = []
+        self.tag = ""                   # name of the part that is being made, for pieces.py
+        self.tags = {}                  # material -> the tag of every quad and triangle in that group
         self.lo = [math.inf] * 3
         self.hi = [-math.inf] * 3
 
@@ -145,6 +147,7 @@ class Model:
         self._grow(pts)
         it = ("quad", list(pts), list(uvs), normal)
         self.groups.setdefault(mat, []).append(it)
+        self.tags.setdefault(mat, []).append(self.tag)
         self._order.append(it)
 
     def tri(self, mat, pts, normal, uvs=None):
@@ -157,6 +160,7 @@ class Model:
             pts, uvs = list(pts)[::-1], list(uvs)[::-1]
         self._grow(pts)
         self.groups.setdefault(mat, []).append(("tri", list(pts), list(uvs), normal))
+        self.tags.setdefault(mat, []).append(self.tag)
 
     def box(self, x0, y0, z0, x1, y1, z1, mat, faces=None, stretch=False, tile=1.0):
         faces = faces or {}

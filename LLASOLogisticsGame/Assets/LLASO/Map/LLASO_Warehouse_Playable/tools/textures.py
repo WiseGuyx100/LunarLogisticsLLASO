@@ -215,6 +215,7 @@ def make_signs():
         nm = "ftext_" + (k.lower() if k != "STORE" else "store_" + c)
         floor_text(nm, "COLD" if c == "cold" else k, FLOOR[c], ZONE[c])
     floor_text("ftext_load", "LOAD", FLOOR["out"], ZONE["out"])
+    floor_text("ftext_bob", "BOB", FLOOR["spine"], (255, 214, 40))
     floor_text("ftext_robots", "ROBOTS", FLOOR["spine"], (236, 238, 244))
     img = Image.new("RGB", (32, 32), FLOOR["spine"])
     d = ImageDraw.Draw(img)

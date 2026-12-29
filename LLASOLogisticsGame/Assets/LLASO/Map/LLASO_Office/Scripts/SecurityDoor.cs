@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace LLASO.Office
 {
-    // Sliding security door. Opens when a BadgeReader is used, stays open while someone is in the doorway,
-    // then closes by itself. The leaf has a solid collider, so the door blocks the player when shut.
+    // Sliding security door. Look at the door itself (or at a BadgeReader) and press E to swipe the badge.
+    // Stays open while someone is in the doorway, then closes by itself. The leaf has a solid collider, so the door blocks the player when shut.
     // Sits on the "SecurityDoor" object, which also holds a trigger BoxCollider covering both sides of the opening.
     [DisallowMultipleComponent]
-    public class SecurityDoor : MonoBehaviour
+    public class SecurityDoor : MonoBehaviour, IOfficeInteractable
     {
         [Tooltip("Door leaf. Slides between its closed and open local positions.")]
         public Transform leaf;
@@ -36,6 +36,39 @@ namespace LLASO.Office
         float timer;
 
         public bool CanOpen { get { return !requireBadge || PlayerHasBadge; } }
+
+        // Tells the readers to light up: true = accepted, false = no badge.
+        public event System.Action<bool> Swiped;
+
+        // True while the leaf is still sliding open.
+        bool Opening { get { return IsOpen && leaf != null && leaf.localPosition != openLocal; } }
+
+        // ---- aiming at the door leaf (OfficeInteractor finds this through the leaf's collider) ----
+        public string Prompt
+        {
+            get
+            {
+                if (Opening) return null;
+                if (IsOpen) return "Close door";
+                return CanOpen ? "Swipe badge" : "Badge required";
+            }
+        }
+
+        public void Interact()
+        {
+            // the leaf is still in front of the player while it slides, so a second press must not stop it halfway
+            if (Opening) return;
+            if (IsOpen) Close();
+            else Swipe();
+        }
+
+        // Swipe the badge, from the door or from a reader.
+        public void Swipe()
+        {
+            bool ok = CanOpen;
+            if (ok) Open();
+            if (Swiped != null) Swiped(ok);
+        }
 
         public void Open()
         {

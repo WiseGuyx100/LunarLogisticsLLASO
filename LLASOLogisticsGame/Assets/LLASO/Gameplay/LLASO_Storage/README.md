@@ -1,47 +1,81 @@
-# Red storage and Bob the crane (version 1, 2026-12-28)
+# Bob, robot batteries and rescues, and the small storage (version 4, 2026-12-29)
 
-Storage between inspection and packing. It helps when carts pile up. Nobody has to use it: without it everything works as before.
+Bob lifts what people can't: spacesuits, and CTBs of more than 90 kg. He puts them on a rolling rack, and you roll that rack to the
+container. When a robot breaks down, he lifts it onto the rescue pad, and Foxtrot brings it
+to the repair dock. Every robot that drives has its own battery and its own charging station in the hangar.
 
 ## Install
-1. Save your scene and stop Play. Drag `LLASO_Storage_v1.unitypackage` into Unity and press Import.
-2. Press Play. There is nothing to build: the storage starts with the carts.
-3. In the Scene view: LLASO > Transform to Play Mode shows Bob's control post, his sign and the green places for carts. The post can be dragged somewhere else.
+1. Save your scene and stop Play. Drag `LLASO_RobotPower_v1.unitypackage` into Unity and press Import. It has everything of
+   LLASO_HeavyBob_v1 and LLASO_BobRescue_v1 in it too, so it doesn't matter whether you imported those.
+2. Open the game's scene and run **LLASO > Update Warehouse Floor** once. It makes the storage and the cold store smaller and
+   gives Bob a bay. Save the scene. If you did this for one of those two already, skip it.
+3. Press Play.
 
-If the Console says that `BobParts` is missing, import the whole package again.
+Without step 2 the game tells you to do it, and Bob stays asleep. Ctrl+Z takes step 2 back.
+In the Scene view, LLASO > Transform to Play Mode shows Bob's post, his rack and the place for the Water and Gear cart. All three can be dragged.
+
+## Too heavy for a person
+- A person carries up to 90 kg: water, cold lockers, gas tanks and most CTBs. Over that nobody can lift it any more. That is every spacesuit (177 kg), and a 4U or 6U CTB with a lot in it.
+- E on a heavy thing on the floor: shove it along the floor, slowly.
+- E on a heavy closed CTB on a packing bench: it slides onto the belt.
 
 ## Bob
-His control post stands at the end of the red racks, on the side of the loading zone.
+You can drive him from two places: his control post, between his bay and the red racks, and the office computer (robot screen, BOB).
 
 | Key | What it does |
 |---|---|
 | E at the post | drive Bob |
 | W A S D, mouse | move the hook, look around |
-| E | take the cart below, or put it down. Green frame: it fits here |
-| R | turn the hanging cart |
+| Shift | twice as fast |
+| Mouse wheel | camera closer or farther |
+| F | he flies there by himself: to the next thing to lift, or with a load to the rack or the rescue pad |
+| E | lift what is under the hook, put it on the rack, or put it down |
+| R | turn what hangs from him |
 | B | send him on a break, or back to work (when he knows his job) |
-| Q | leave |
+| Q or 0 | leave |
 
-- There are 9 places for carts, on top of the three racks next to the hall.
-- He takes every sorted cart except the Water and Gear cart, which is too big. When a cart leaves the belt, an empty one of the same kind rolls up, as always.
-- After 3 carts in the storage (the same cart again doesn't count) he has learned it and works alone:
-  - A cart that has nothing for the day that is being packed goes up on a rack. He uses the rack where you put that kind.
-  - When packing needs something from it, or has nothing left to do, he puts it down close to the benches.
-  - Delta leaves those carts to him and brings the others as before. Delta or Hotel finish the way to the bench.
-- He never comes down on a person. He waits above and his sign says "Step aside, please". The halt button in the office stops him too.
+- Purple squares show everything he can lift, and a green line shows where his hook is. The line at the top says what is left to lift and what is on his rack.
+- He takes things out of the Water and Gear cart, heavy CTBs from the green rollers behind packing, and anything loose on the floor under him.
+- After 3 different things on the rack he has learned it and works alone. He empties the Water and Gear cart in his bay, fetches heavy CTBs, and picks up heavy things that lie around.
+- Delta brings the Water and Gear cart to Bob's bay now. If Delta learned the old place at the container, it uses the bay instead.
+- Bob never comes down on somebody. He waits above, and his sign says "Step aside, please". The halt button stops him too.
+
+## Batteries
+- Delta, Hotel, Foxtrot, Echo and Charlie each have their own battery. The strip at the bottom of a robot's sign shows it, red when it is low.
+- It lasts about 7 minutes of work, and four times as long when the robot only stands there.
+- When it is low, the robot finishes what it is doing first. Then it drives to its own charging station in the hangar, is full again after less than two seconds, and goes back to work.
+- While you steer a robot you see its battery at the bottom of the screen. Park it on its station to charge it. An empty battery never stops you.
+- Echo and Charlie have no job yet. They only drive to their stations when their battery is low.
+- Bob hangs on the building's power and needs no battery.
+- To see it without waiting: in Play, use **LLASO > Run the Robots' Batteries Down (test)**.
+
+## Rescue
+- Now and then Delta or Hotel breaks down while it works alone in the part of the warehouse that Bob reaches. This happens after 6 to 12 minutes of work, and only one robot is broken at a time. It smokes, and its sign says "Broken down".
+- Drive Bob over it and press E to lift it. Over the rescue pad, press E again.
+- Foxtrot drives over from the hangar, takes it from the pad and brings it to the repair dock in the hangar. There it is repaired for 20 seconds, gets a full battery and goes back to work.
+  When the way to the dock is blocked, it is repaired in its own bay.
+- After 2 rescues Bob knows how to do it and rescues robots by himself.
+- Foxtrot does its part alone from the start. If the way is blocked, it tries five times, and then the robot is repaired in the warehouse.
+- To see it without waiting: in Play, use **LLASO > Break Down a Robot (test)**. The robot has to know its job already. A robot that pushes a cart breaks down as soon as it has let go of it.
+- A robot that is broken can't be steered from the computer.
+
+## The rolling rack
+- E on Bob's rack: roll it. E again: let go. A full rack is slow.
+- Next to the loading ramp it rolls onto the rails by itself. From there it goes into the container the way it did before. R takes a rack off the rails again.
+- As soon as his rack is gone, Bob gets an empty one.
+- A spacesuit needs the two lowest shelves of an empty rack, so load it first.
 
 ## Red shelves
-- The two lower shelves of all six racks are for single supplies: 36 places, up to 24 things each. E puts down what you hold, E on a thing takes it out.
-- Only supplies that Alpha has checked, and nothing damaged.
-- The robots don't take anything from these shelves. They are yours, to sort the way you like.
+Three racks are left. The lower two shelves are for single checked supplies by hand: 18 places. The robots don't use them.
 
 ## Saved game
-Carts on the racks, supplies on the shelves and what Bob has learned are saved. The SAVED GAME screen has a line for Bob. Old saved games still load.
+Racks, shelves, and what Bob has learned are saved. Something that hangs from him is saved on the floor. After loading, a broken robot is repaired and stands at its place, and every battery is full. Saved games from before still load:
+carts that stood on the racks come back on the floor, supplies from the removed racks move to the others, and Bob has to learn his new job.
 
-## Bob's model
-It is the team's own model. It was one piece, so it is cut at its joints to let it move: every triangle and texture is the same. During Play the model in the scene is hidden and the moving one takes its place. Nothing in the scene or in Bob's folder is changed. A new Bob model needs a new `BobParts.bytes` (tools_test/storage/bobparts.py in the sources).
+## The models of Bob and Foxtrot
+They are the team's own models, cut at the joints so they can move. Nothing in their folders is changed. In the scene Foxtrot's model
+stands 3 m in front of its own center. In Play the center is moved under it, so it turns on the spot. It looks the same.
 
 ## Numbers to change
-At the top of `BobCrane.cs`: how many carts he needs to learn, how fast he is, how long he waits. `Most` in `StoreShelf.cs`: things in one place.
-
-## Changed files of other packs
-CartStation, CartRobot, PackRobot, SaveData, GameSave, SaveScreen.
+`Limit` in `TooHeavy.cs`: what a person can lift. At the top of `BobCrane.cs`: how many lifts he needs to learn, and how fast he is.
+At the top of `RobotPower.cs`: how long a battery lasts, and how long charging takes. At the top of `Breakdowns.cs`: how often a robot breaks down, and how long the repair takes. At the top of `RescueRobot.cs`: how fast Foxtrot is.

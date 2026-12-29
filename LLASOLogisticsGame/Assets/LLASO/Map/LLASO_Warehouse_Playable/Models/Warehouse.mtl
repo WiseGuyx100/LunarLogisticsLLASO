@@ -184,17 +184,17 @@ Kd 1 1 1
 Ks 0 0 0
 map_Kd ../Textures/tex_floor_spine.png
 
-newmtl m_foam
-Ka 1 1 1
-Kd 1 1 1
-Ks 0 0 0
-map_Kd ../Textures/tex_foam.png
-
 newmtl m_ftext_arrow
 Ka 1 1 1
 Kd 1 1 1
 Ks 0 0 0
 map_Kd ../Textures/tex_ftext_arrow.png
+
+newmtl m_ftext_bob
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd ../Textures/tex_ftext_bob.png
 
 newmtl m_ftext_inspect
 Ka 1 1 1
@@ -231,12 +231,6 @@ Ka 1 1 1
 Kd 1 1 1
 Ks 0 0 0
 map_Kd ../Textures/tex_ftext_store_cold.png
-
-newmtl m_ftext_store_red
-Ka 1 1 1
-Kd 1 1 1
-Ks 0 0 0
-map_Kd ../Textures/tex_ftext_store_red.png
 
 newmtl m_galv
 Ka 1 1 1
@@ -519,12 +513,6 @@ Ka 1 1 1
 Kd 1 1 1
 Ks 0 0 0
 map_Kd ../Textures/tex_sign_exit.png
-
-newmtl m_sign_fragile
-Ka 1 1 1
-Kd 1 1 1
-Ks 0 0 0
-map_Kd ../Textures/tex_sign_fragile.png
 
 newmtl m_sign_hall
 Ka 1 1 1

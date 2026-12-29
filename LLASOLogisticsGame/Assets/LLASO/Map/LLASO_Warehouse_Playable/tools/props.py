@@ -288,6 +288,19 @@ def staging_pad():
     return m
 
 
+def rescue_pad():
+    """A broken robot stands on this one, high enough for forks or for Echo's lift to get under."""
+    m = Model("RescuePad")
+    for x in (-1.12, 1.12):
+        m.box(x - 0.07, 0, -1.15, x + 0.07, 0.04, 1.15, "m_steel_dark")
+        for z in (-1.05, 1.05):
+            m.box(x - 0.05, 0.04, z - 0.05, x + 0.05, 0.30, z + 0.05, "m_steel_dark")
+    m.box(-1.2, 0.30, -1.15, 1.2, 0.36, 1.15, "m_deck", tile=0.5)
+    for a in ((-1.2, 0.30, 1.15, 1.2, 0.36, 1.156), (-1.2, 0.30, -1.156, 1.2, 0.36, -1.15)):
+        m.box(*a, "m_hazard_green", tile=0.5)
+    return m
+
+
 def seal_cabinet():
     m = Model("SealCabinet")
     m.box(-0.7, 0, 0, 0.7, 1.9, 0.45, "m_navy")
@@ -551,7 +564,7 @@ def build_props():
             fragile_cabinet(), freezer(),
             strip_curtain(COLD_DOOR[1] - COLD_DOOR[0] - 0.08, 3.7, "StripCurtain_Door"),
             bin_box("bin_red", "Bin_Red"), bin_box("bin_blue", "Bin_Blue"),
-            pack_bench(), ctb_kiosk(), golf_rail_mount(), lift_table(), staging_pad(), seal_cabinet(), inspection_table(), reject_shelf(), order_desk(),
+            pack_bench(), ctb_kiosk(), golf_rail_mount(), lift_table(), staging_pad(), rescue_pad(), seal_cabinet(), inspection_table(), reject_shelf(), order_desk(),
             ctb_shelf(), status_board(), wall_screen("ColdRoomDisplay", "m_scr_temp", 1.2, 0.68),
             first_aid(), waste_bins(), guard_rail(), beacon(), extinguisher(), bollard(), high_bay(),
             panel_model("Sign_Order", 4.8, 1.3, "m_sign_order"), hanging_sign("Sign_Inspect", "m_sign_inspect", 4.8, 1.3), sign_rods("Sign_Inspect_Rods", 4.8, ROD),
@@ -563,7 +576,7 @@ def build_props():
             plush_girl("MiniPlush_Pippa", "m_plush_caramel", "m_plush_honey", "m_plush_honey_dark", "m_plush_face_b", "hat")]
     out += [panel_model("DockNumber_%d" % n, 1.4, 0.7, "m_dock%d" % n) for n in range(1, 5)]
     for n, mat, w, d in (("order", "order", 4.4, 1.1), ("inspect", "inspect", 4.4, 1.1), ("red", "store_red", 2.8, 0.7), ("cold", "store_cold", 2.8, 0.7),
-                         ("pack", "pack", 3.2, 0.8), ("load", "load", 3.2, 0.8), ("robots", "robots", 2.8, 0.7), ("arrow", "arrow", 1.2, 1.2)):
+                         ("pack", "pack", 3.2, 0.8), ("load", "load", 3.2, 0.8), ("robots", "robots", 2.8, 0.7), ("bob", "bob", 2.8, 0.7), ("arrow", "arrow", 1.2, 1.2)):
         m = Model("FloorText_" + n)
         m.picture_up("m_ftext_" + mat, w, d, 0, 0.008, 0)
         out.append(m)

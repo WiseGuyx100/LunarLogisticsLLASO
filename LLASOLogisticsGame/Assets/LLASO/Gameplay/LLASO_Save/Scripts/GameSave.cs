@@ -27,7 +27,7 @@ namespace LLASO.Saving
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 3;           // of these scripts
+        public const int Version = 5;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
 
@@ -46,6 +46,29 @@ namespace LLASO.Saving
         int startBudget;
         bool loaded, canSaveMission, warned;
         float nextSave;
+
+        // Other packs can keep something with the training: a name, and how to write and read it as text. "load" gets an empty text when
+        // everything starts all over. It may be called at any time, also after the game was loaded.
+        class Extra { public string name; public Func<string> save; public Action<string> load; }
+        static readonly List<Extra> extras = new List<Extra>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void NoExtras() { extras.Clear(); }
+
+        public static void Also(string name, Func<string> save, Action<string> load)
+        {
+            extras.RemoveAll(e => e.name == name);
+            Extra extra = new Extra { name = name, save = save, load = load };
+            extras.Add(extra);
+            AlsoState state = Instance != null && Instance.loaded ? Instance.file.training.also.Find(a => a.name == name) : null;
+            if (state != null) Give(extra, state.text);
+        }
+
+        static void Give(Extra e, string text)
+        {
+            try { e.load(text ?? ""); }                         // it shouldn't stop the rest from loading
+            catch (Exception x) { Debug.LogWarning("Saved game: " + e.name + " couldn't be loaded. " + x); }
+        }
 
         void Awake() { Instance = this; }
 
@@ -108,6 +131,13 @@ namespace LLASO.Saving
             if (CartRobot.Instance != null) file.training.delta = CartRobot.Instance.Save();
             if (PackRobot.Instance != null) file.training.hotel = PackRobot.Instance.Save();
             if (BobCrane.Instance != null) file.training.bob = BobCrane.Instance.Save();
+            foreach (Extra e in extras)
+            {
+                string text = e.save();
+                AlsoState state = file.training.also.Find(a => a.name == e.name);
+                if (state == null) file.training.also.Add(state = new AlsoState { name = e.name });
+                state.text = text ?? "";
+            }
             if (!canSaveMission || !StationsReady()) return;
 
             Mission m = new Mission();
@@ -118,7 +148,7 @@ namespace LLASO.Saving
             {
                 if (i.Gone || inTrucks.Contains(i)) continue;
                 numbers[i] = m.items.Count;
-                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, at = i.transform.position, turn = i.transform.rotation });
+                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, at = BobCrane.PlaceToSave(i.transform), turn = i.transform.rotation });
             }
             Func<SupplyItem, int> number = i =>
             {
@@ -213,6 +243,11 @@ namespace LLASO.Saving
             if (CartRobot.Instance != null) CartRobot.Instance.Load(file.training.delta);
             if (PackRobot.Instance != null) PackRobot.Instance.Load(file.training.hotel);
             if (BobCrane.Instance != null) BobCrane.Instance.Load(file.training.bob);
+            foreach (Extra e in extras)
+            {
+                AlsoState state = file.training.also.Find(a => a.name == e.name);
+                Give(e, state != null ? state.text : "");
+            }
         }
 
         // Clears the whole warehouse and puts everything back the way it is in "file". All in one frame.
@@ -222,6 +257,7 @@ namespace LLASO.Saving
             if (CartRobot.Instance != null) CartRobot.Instance.StartFresh();
             if (PackRobot.Instance != null) PackRobot.Instance.StartFresh();
             if (BobCrane.Instance != null) BobCrane.Instance.StartFresh();
+            if (Breakdowns.Instance != null) Breakdowns.Instance.StartFresh();
             LoadingStation.Instance.Clear();
             PackingStation.Instance.Clear();
             CartStation.Instance.Clear();
@@ -348,7 +384,7 @@ namespace LLASO.Saving
                 alpha != null && alpha.Ready ? "Knows " + alpha.Lessons.Known + " of " + alpha.Lessons.lessons.Count : "-",
                 delta == null ? "-" : delta.Lesson.known ? "Moves the carts alone" : "Watched " + delta.Lesson.inARow + " of " + delta.Lesson.need,
                 hotel == null ? "-" : hotel.Lesson.known ? "Packs CTBs alone" : "Watched " + hotel.Lesson.inARow + " of " + hotel.Lesson.need,
-                bob == null ? "-" : bob.Lesson.known ? "Stores the carts alone" : "Watched " + bob.Lesson.inARow + " of " + bob.Lesson.need,
+                bob == null ? "-" : bob.Lesson.known ? "Lifts the heavy cargo alone" : "Watched " + bob.Lesson.inARow + " of " + bob.Lesson.need,
             };
         }
 

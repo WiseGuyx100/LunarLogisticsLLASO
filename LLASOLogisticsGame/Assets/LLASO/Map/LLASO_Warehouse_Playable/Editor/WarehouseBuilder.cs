@@ -20,7 +20,7 @@ namespace LLASO.Warehouse
     //
     // Orientation: Unity's OBJ import negates X. The layout is stored for the normal LLASO_Warehouse.obj and is mirrored
     // automatically for the _MIRRORED file. Props are never mirrored, only the building itself.
-    public static class WarehouseBuilder
+    public static partial class WarehouseBuilder
     {
         public const string RootName = "LLASO_Warehouse_Playable";
         const string CopiesName = "RobotCopies";

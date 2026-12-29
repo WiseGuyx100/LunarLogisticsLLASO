@@ -280,7 +280,9 @@ def battery_rack():
         for i in range(BATT["n"]):
             if (i, r) == BATT["empty"]:
                 continue
+            m.tag = "battery_%d_%d" % (r, i)
             battery_pack(m, -w + (i + .5) * BATT["pitch"], y - .02, .34, c=("m_blue", "m_purple", "m_green", "m_cyan", "m_orange")[(i + r * 2) % 5])
+    m.tag = ""
     m.box(-.75, 2.02, .08, .75, 2.36, .14, "m_black")
     m.picture("m_sign_battery", 1.4, .275, 0, 2.19, .145)
     return m
@@ -355,21 +357,28 @@ def repair_dock():
         m.box(x - .05, 5.60, -Z, x + .05, 5.68, Z, "m_steel_dark")                # hoist rail
         for z in (-1.75, 1.75):                                                   # tool reels
             q = x + s * .10
+            m.tag = ""
             m.box(q - .10, 4.98, z - .12, q + .10, 5.25, z + .12, "m_purple")
+            m.tag = "tool_%d_%d" % (x > 0, z > 0)
             pipe(m, (q, 4.98, z), (q, 2.55, z), .012, "m_orange", n=6)
             m.box(q - .035, 2.25, z - .03, q + .035, 2.55, z + .03, "m_steel_dark")
             m.box(q - .035, 2.44, z + .03, q + .035, 2.55, z + .20, "m_green")
             pipe(m, (q, 2.495, z + .20), (q, 2.495, z + .30), .018, "m_chrome", n=8)
+        m.tag = ""
     for z in (-Z, Z):
         m.box(-X + .19, 5.28, z - .13, X - .19, 5.55, z + .13, "m_yellow")
         m.box(-X + .30, 5.265, z - .06, X - .30, 5.28, z + .06, "m_glow_white")
+    m.tag = "bridge"
     m.box(-X - .10, 5.68, .40, X + .10, 5.98, .76, "m_orange")                     # bridge
     m.box(-.35, 5.98, .32, .35, 6.20, .84, "m_steel_dark")
     m.box(-.22, 5.36, .40, .22, 5.68, .76, "m_steel_dark")
+    m.tag = "rope"
     for x in (-.07, .07):
         pipe(m, (x, 5.36, .58), (x, 5.12, .58), .012, "m_chrome", n=6)
+    m.tag = "hook"
     m.box(-.13, 4.98, .50, .13, 5.12, .66, "m_yellow")
     cable(m, [(0, 4.98, .58), (0, 4.90, .58), (.08, 4.84, .58), (0, 4.80, .58), (-.07, 4.85, .58)], .02, "m_chrome")
+    m.tag = ""
     m.box(-1.80, 5.62, Z + .02, 1.80, 6.22, Z + .10, "m_black")
     m.picture("m_sign_repair", 3.5, .557, 0, 5.92, Z + .104)
     return m
@@ -441,9 +450,11 @@ def tool_chest():
     m.box(-.45, .13, -.26, .45, 1.02, .26, "m_purple", faces={"+z": None})
     m.quad("m_drawers", [(.45, .13, .26), (-.45, .13, .26), (-.45, 1.02, .26), (.45, 1.02, .26)], (0, 0, 1))
     m.box(-.46, 1.02, -.27, .46, 1.06, .27, "m_black")
+    m.tag = "toolbox"
     m.box(-.28, 1.06, -.13, .22, 1.26, .13, "m_red")
     m.box(-.10, 1.26, -.02, .04, 1.31, .02, "m_black")
     m.box(-.28, 1.18, .13, .22, 1.195, .135, "m_black")
+    m.tag = ""
     m.cylinder(.35, .05, .045, 1.06, 1.16, "m_cyan", n=12, cap="m_coffee")
     return m
 
@@ -471,7 +482,9 @@ def parts_rack():
         pipe(m, (x, 1.60, .52), (x, 1.60, .53), .05, "m_glow_cyan", n=12)
     for i in range(3):                                                   # rolls of cable
         x = .56 + i * .20
+        m.tag = "cable" if i == 1 else ""
         pipe(m, (x - .07, 1.63, .34), (x + .07, 1.63, .34), .14, ("m_rubber", "m_orange", "m_purple")[i], n=14, cap_mat="m_lightgrey")
+    m.tag = ""
     m.box(-.95, 2.09, .12, -.25, 2.36, .52, "m_steel_dark")
     m.box(-.90, 2.20, .52, -.30, 2.24, .526, "m_glow_amber")
     m.box(.05, 2.09, .12, .95, 2.30, .50, "m_lightgrey")
@@ -488,11 +501,14 @@ def wheel_rack():
         m.box(x - .04, 0, .04, x + .04, 2.1, .12, "m_steel_dark")
         m.box(x - .04, 0, .12, x + .04, .08, .66, "m_steel_dark")
     for y in (.62, 1.62):
+        m.tag = ""
         m.box(-1.11, y - .04, .05, 1.11, y + .04, .11, "m_steel")
         for i in range(3):
             x = -.76 + i * .76
             big = y < 1
+            m.tag = ""
             pipe(m, (x, y, .11), (x, y, .60), .03, "m_chrome", n=8)
+            m.tag = "wheel" if (i, big) == (1, True) else ""
             wheel(m, (x, y, .34), .36 if big else .28, .26 if big else .20, hub=("m_purple", "m_blue", "m_green", "m_cyan", "m_orange", "m_white")[i + 3 * (not big)], axis=2)
     return m
 
@@ -552,7 +568,9 @@ def upgrade_ring():
     m = Model("UpgradeRing")
     D = 4.0
     m.cylinder(0, 0, .30, -.12, 0, "m_steel_dark", n=18)
+    m.tag = "pole"
     m.cylinder(0, 0, .10, -D + .35, -.12, "m_white", n=14)
+    m.tag = "ring"
     m.cylinder(0, 0, .17, -2.2, -1.9, "m_purple", n=16)
     m.cylinder(0, 0, .34, -D + .05, -D + .35, "m_purple", n=20)
     m.cylinder(0, 0, .24, -D - .02, -D + .05, "m_glow_cyan", n=20)
@@ -705,7 +723,9 @@ def module_wall():
         x, y = -W / 2 + (n - 1 - i + .5) * pw, ys[1 - r]                    # first one top left as you look at it
         m.cylinder(x, .30, .24, y, y + .05, "m_steel_dark", n=20)
         m.cylinder(x, .30, .19, y + .05, y + .06, "m_glow_cyan", n=20)
+        m.tag = "module_" + key
         module_shape(m, key, x, y + .06, .30)
+        m.tag = ""
         m.box(x - .47, y + .84 - .06, .07, x + .47, y + .84 - .03, .16, "m_glow_white")
         m.picture("m_sign_mod_" + key, .46, .115, x, y - .06, .535)
     m.box(-1.35, 2.76, .10, 1.35, 3.22, .18, "m_black")
@@ -744,8 +764,10 @@ def paint_booth():
         m.box(x - .65, h - .03, .70, x + .65, h, 3.4, "m_glow_white")
     for x in (-1.9, 1.9):                                                  # extractor fans
         m.box(x - .75, 1.2, .10, x + .75, 2.7, .16, "m_steel_dark")
+        m.tag = "fan_%d" % (x > 0)
         pipe(m, (x, 1.95, .16), (x, 1.95, .19), .62, "m_vent", n=24)
         pipe(m, (x, 1.95, .19), (x, 1.95, .22), .14, "m_pink", n=14)
+        m.tag = ""
     rnd = random.Random(5)
     for i in range(22):                                                    # years of happy accidents
         x, y = rnd.uniform(-.95, .95), rnd.uniform(.4, 3.2)
@@ -775,10 +797,12 @@ def paint_shelf():
             if k >= len(PAINTS):
                 continue
             nm = PAINTS[k][0]
+            m.tag = "can_" + nm
             m.cylinder(x, .20, .14, y, y + .32, "m_chrome", n=16, cap="m_" + nm)
             m.cylinder(x, .20, .147, y + .07, y + .23, "m_" + nm, n=16)
             m.box(x - .02, y + .20, .20 + .146, x + .02, y + .32, .20 + .158, "m_" + nm)       # a drip
             k += 1
+    m.tag = ""
     pipe(m, (.40, 1.44, .20), (.40, 1.72, .20), .05, "m_fabric_purple", n=10)                   # roller sleeve
     return m
 
@@ -854,14 +878,18 @@ def dress_up():
         m.box(-w, y - .04, .04, w, y, .52, "m_white")
         m.box(-w, y - .06, .10, w, y - .04, .13, "m_glow_white")
     for i, k in enumerate(("cat", "party", "top", "crown")):
+        m.tag = "hat_" + k
         hat(m, k, -1.26 + i * .84, 1.85, .30)
     for i, k in enumerate(("prop", "chef", "hard")):
+        m.tag = "hat_" + k
         hat(m, k, -1.05 + i * 1.05, 1.20, .30)
     for i, c in enumerate(("m_red", "m_cyan", "m_green", "m_yellow", "m_pink", "m_purple")):   # bow ties
         x = -1.40 + i * .56
+        m.tag = "bow_" + c[2:]
         for s in (-1, 1):
             m.tri(c, [(x, .95, .062), (x + s * .15, 1.03, .062), (x + s * .15, .87, .062)], (0, 0, 1))
         m.box(x - .028, .92, .04, x + .028, .98, .075, "m_white")
+    m.tag = ""
     m.box(-.62, 2.66, 0, .62, 2.94, .06, "m_black")
     m.picture("m_sign_dress", 1.2, .236, 0, 2.80, .064)
     return m
@@ -878,6 +906,7 @@ def shell_rack():
         m.box(x - .03, .22, .02, x + .03, 1.30, .08, "m_steel_dark")
     for i, (nm, _) in enumerate(PAINTS):
         x = -w + .16 + i * .255
+        m.tag = "panel_" + nm
         m.box(x - .035, .14, .10, x + .035, 1.18, .62, "m_" + nm)
         m.box(x - .037, .55, .62, x + .037, .75, .635, "m_black")
         m.box(x - .015, .60, .635, x + .015, .70, .642, "m_glow_cyan")

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Reflection;
+using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
 using TMPro;
@@ -9,7 +10,7 @@ namespace LLASO.Carts
 {
     // Makes carrying feel like carrying. The heavier the thing in the player's hands, the slower they walk, and it stays right in
     // front of them. Big things are held low and turn see-through, so they don't block the view. A cart slows the player down too,
-    // but far less than carrying the same weight.
+    // but far less than carrying the same weight. What is too heavy to lift (TooHeavy) stays on the floor and slides.
     //
     // FirstPersonPickup still does the picking up and the putting down, and FPSMovement the walking. Neither script is changed:
     // this one runs after them, and sets the speeds of FPSMovement for as long as something is carried.
@@ -24,7 +25,7 @@ namespace LLASO.Carts
         const float HalfSpeedAt = 32f;          // this many kg more, and the player walks half as fast
         const float Slowest = 0.24f;            // of the normal speed
         const float NoRunning = 15f;            // kg from which running is walking
-        const float CartEmpty = 0.9f, CartFull = 0.5f;
+        const float CartEmpty = 0.9f, CartFull = 0.5f, RackFull = 0.42f;
         const float SeeThrough = 0.35f;         // how solid a big thing still looks, 1 = not see-through
         const float BigFrom = 0.45f;            // metres. CTBs are always big
 
@@ -37,7 +38,8 @@ namespace LLASO.Carts
 
         Rigidbody body;                         // what the player holds
         Vector3 size;
-        bool big;
+        bool big, shoved;
+        CargoRack rack;                         // the one the player pushes, it is see-through too
         Quaternion hold;                        // how it is turned, seen from the player
         float oldTopSpin;
 
@@ -103,14 +105,22 @@ namespace LLASO.Carts
                 End();
                 if (now != null) Begin(now);
             }
-            SupplyCart cart = CartStation.IsPushing ? CartStation.Instance.Pushed : null;
+            CargoRack rolls = LoadingStation.Pushed;
+            if (rolls != rack)
+            {
+                if (rack != null && body == null) Solid();
+                rack = rolls;
+                if (rack != null) Fade(rack);
+            }
+            SupplyCart cart = CartStation.Instance != null ? CartStation.Instance.Pushed : null;
             if (cart != null) SetPace(Mathf.Lerp(CartEmpty, CartFull, cart.Load / cart.Made.limit), false, 0f);
+            else if (rack != null) SetPace(Mathf.Lerp(CartEmpty, RackFull, rack.Load / CargoRack.Limit), false, 0f);
             else if (body != null) SetPace(PaceWith(body.mass), body.mass < NoRunning, Mathf.Lerp(0.4f, 1f, PaceWith(body.mass)));
             else SetPace(1f, true, 1f);
 
             if (body == null) return;
             // The arrow keys: FirstPersonPickup has turned it already in this frame.
-            if (GameControls.TurnLeftHeld() || GameControls.TurnRightHeld() || GameControls.TipUpHeld() || GameControls.TipDownHeld())
+            if (!shoved && (GameControls.TurnLeftHeld() || GameControls.TurnRightHeld() || GameControls.TipUpHeld() || GameControls.TipDownHeld()))
                 hold = Quaternion.Inverse(Facing()) * body.rotation;
         }
 
@@ -149,7 +159,8 @@ namespace LLASO.Carts
             size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
             big = ctb != null || Mathf.Max(size.x, Mathf.Max(size.y, size.z)) > BigFrom;
             hold = Quaternion.Inverse(Facing()) * b.rotation;
-            if (big) hold = Square(hold);
+            shoved = TooHeavy.Is(b);
+            if (big && !shoved) hold = Square(hold);
             oldTopSpin = b.maxAngularVelocity;
             b.maxAngularVelocity = 20f;
             if (big) Fade(b);
@@ -159,6 +170,11 @@ namespace LLASO.Carts
         {
             if (body != null) body.maxAngularVelocity = oldTopSpin;     // FirstPersonPickup puts everything else back
             body = null;
+            Solid();
+        }
+
+        void Solid()
+        {
             foreach (Seen s in seen) if (s.renderer != null) s.renderer.sharedMaterials = s.before;
             seen.Clear();
             foreach (Renderer t in texts) if (t != null) t.enabled = true;
@@ -200,7 +216,13 @@ namespace LLASO.Carts
                 return;
             }
             Vector3 along = player != null ? player.velocity : Vector3.zero;
-            if (big) body.linearVelocity = along + Limit((InTheArms(cam) - body.worldCenterOfMass) * Grip, 10f);
+            if (shoved)
+            {
+                Vector3 v = along + Limit((OnTheFloor(cam) - body.worldCenterOfMass) * 12f, 3f);
+                v.y = -0.3f;
+                body.linearVelocity = v;
+            }
+            else if (big) body.linearVelocity = along + Limit((InTheArms(cam) - body.worldCenterOfMass) * Grip, 10f);
             else body.linearVelocity += along;
 
             body.constraints = RigidbodyConstraints.None;
@@ -212,6 +234,15 @@ namespace LLASO.Carts
         }
 
         static Vector3 Limit(Vector3 v, float most) { return v.magnitude > most ? v.normalized * most : v; }
+
+        // In front of the player's feet.
+        Vector3 OnTheFloor(Camera cam)
+        {
+            Quaternion facing = Facing();
+            Vector3 flat = facing * Vector3.forward, p = cam.transform.position + flat * (Reach(facing * hold, flat) + 0.5f);
+            p.y = body.worldCenterOfMass.y;
+            return p;
+        }
 
         // The place for the middle of a big thing: against the chest, a little below the eyes. It goes up and down with the view.
         public Vector3 InTheArms(Camera cam)
@@ -246,7 +277,7 @@ namespace LLASO.Carts
 
         // ---------------------------------------------------------------- see-through
 
-        void Fade(Rigidbody b)
+        void Fade(Component b)
         {
             foreach (Renderer r in b.GetComponentsInChildren<Renderer>())
             {

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LLASO.Office
 {
-    // Card reader beside the security door. Aim at it and press E to badge in (or out).
+    // Card reader beside the security door. Aim at it, or at the door itself, and press E to badge in (or out).
     // A small status light shows blue (idle), green (accepted) or red (no badge).
     [DisallowMultipleComponent]
     public class BadgeReader : MonoBehaviour, IOfficeInteractable, IPlayModeLook
@@ -36,9 +36,12 @@ namespace LLASO.Office
         {
             if (door == null) return;
             if (door.IsOpen) { door.Close(); return; }
-            if (door.CanOpen) { door.Open(); Flash(Ok); }
-            else Flash(Denied);
+            door.Swipe();   // the door answers through Swiped, which lights up both readers
         }
+
+        void OnEnable() { if (door != null) door.Swiped += OnSwiped; }
+        void OnDisable() { if (door != null) door.Swiped -= OnSwiped; }
+        void OnSwiped(bool ok) { Flash(ok ? Ok : Denied); }
 
         void Awake()
         {

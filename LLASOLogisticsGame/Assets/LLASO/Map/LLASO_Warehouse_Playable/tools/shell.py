@@ -179,7 +179,7 @@ def floor_rects():
     ins = (-25.1, -18.9)
     return [(-HW, HW, Z1, ins[0], "order"),
             (-HW, HW, ins[0], ins[1], "inspect"),
-            (-HW, -SPINE, ins[1], s1, "red"), (SPINE, HW, ins[1], s1, "cold"), (-SPINE, SPINE, ins[1], Z0, "spine"),
+            (-HW, BAY[0] - 0.06, ins[1], s1, "red"), (COLD[0] - 0.96, HW, ins[1], s1, "cold"), (BAY[0] - 0.06, COLD[0] - 0.96, ins[1], s1, "spine"), (-SPINE, SPINE, s1, Z0, "spine"),
             (SPINE, HW, s1, Z0, "pack"), (-HW, -SPINE, s1, Z0, "out")]
 
 
@@ -201,8 +201,9 @@ def floor_paint():
     e = 0.12
     paint_rect(m, "m_paint_cyan", -12.4, 12.4, -29.7, -25.1 - e)
     paint_rect(m, "m_paint_orange", -12.4, 12.4, -25.1 + e, -18.9 - e)
-    paint_rect(m, "m_paint_red", -12.4, -SPINE - e, -18.9 + e, s1 - e)
-    paint_rect(m, "m_paint_cold", SPINE + e, 12.4, -18.9 + e, COLD[2] - 0.3)       # strip in front of the cold room
+    paint_rect(m, "m_paint_red", -12.4, BAY[0] - 0.12, -18.9 + e, s1 - e)
+    paint_rect(m, "m_paint_yellow", *BAY)                                           # Bob's bay
+    paint_rect(m, "m_paint_cold", COLD[0] - 0.9, COLD[0] - 0.2, COLD[2], COLD[3])     # strip in front of the cold room
     paint_rect(m, "m_paint_purple", SPINE + e, 12.4, s1 + e, -0.8)
     paint_rect(m, "m_paint_green", -12.4, -SPINE - e, s1 + e, -0.8)
     # robot crossing: lane edges out to the facility door + a turning circle big enough for Foxtrot
@@ -218,9 +219,6 @@ def floor_paint():
         p = [(-(r - 0.12) * math.cos(a), 0.008, cz + (r - 0.12) * math.sin(a)), (-(r - 0.12) * math.cos(b), 0.008, cz + (r - 0.12) * math.sin(b)),
              (-r * math.cos(b), 0.008, cz + r * math.sin(b)), (-r * math.cos(a), 0.008, cz + r * math.sin(a))]
         m.quad("m_paint_yellow", p, (0, 1, 0))
-    # through-aisle in the red store (docks <-> stores <-> packing)
-    for x in (-11.0, -7.45):
-        fb(m, "m_paint_white", x, x + 0.08, 0, 0.008, s0, s1 - 0.4, faces={"-y": None})
     return m
 
 
@@ -278,10 +276,10 @@ def annex():
     return m
 
 
-COLD = (SPINE + 0.1, 12.28, -16.2, STORE[1], 4.5)      # x0, x1, z0, z1, height (outer)
+COLD = (8.1, 12.28, -16.2, STORE[1], 4.5)      # x0, x1, z0, z1, height (outer)
 COLD_T = 0.2
 COLD_DOOR = (-14.9, -11.1, 3.9)       # to the robot crossing: z0, z1, height
-COLD_DOOR_S = (5.2, 9.0, 3.9)         # to the pickup side: x0, x1, height
+BAY = (-9.9, -4.12, -18.78, -9.32)       # the floor under Bob: x0, x1, z0, z1
 
 
 def cold_room():
@@ -294,28 +292,24 @@ def cold_room():
     GY0, GY1 = 1.2, 3.0
     west = [(zd0, zd1, 0, dh)]
     wall(m, P, "x", x0, x0 + t, z0, z1, 0, h, west)
-    xd0, xd1, dh2 = COLD_DOOR_S
-    south = [(xd0, xd1, 0, dh2), (9.5, 11.7, GY0, GY1)]
+    south = [(9.0, 11.2, GY0, GY1)]
     wall(m, P, "z", z0, z0 + t, x0 + t, x1, 0, h, south)
     wall(m, P, "z", z1 - t, z1, x0 + t, x1, 0, h, [])
     fb(m, P, x1 - 0.04, x1, 0, h, z0 + t, z1 - t, tile=2)
     fb(m, P, x0, x1, h, h + 0.15, z0, z1, tile=2)
     zm = z0 + t / 2
-    fb(m, "m_glass", 9.5, 11.7, GY0, GY1, zm - 0.02, zm + 0.02)
+    fb(m, "m_glass", 9.0, 11.2, GY0, GY1, zm - 0.02, zm + 0.02)
     # door frame + lintel stripe
     for a, b in ((zd0 - 0.2, zd0 + 0.03), (zd1 - 0.03, zd1 + 0.2)):
         fb(m, B, x0 - 0.05, x0 + t + 0.05, 0, dh - 0.03, a, b)
     fb(m, B, x0 - 0.05, x0 + t + 0.05, dh - 0.03, dh + 0.2, zd0 - 0.2, zd1 + 0.2)
-    for a, b in ((xd0 - 0.2, xd0 + 0.03), (xd1 - 0.03, xd1 + 0.2)):
-        fb(m, B, a, b, 0, dh2 - 0.03, z0 - 0.05, z0 + t + 0.05)
-    fb(m, B, xd0 - 0.2, xd1 + 0.2, dh2 - 0.03, dh2 + 0.2, z0 - 0.05, z0 + t + 0.05)
     # blue rim + kick strip outside
     fb(m, B, x0 - 0.03, x0, 0, 0.35, z0, zd0 - 0.2)
     fb(m, B, x0 - 0.03, x0, 0, 0.35, zd1 + 0.2, z1)
     fb(m, B, x0 - 0.03, x0, h - 0.25, h + 0.15, z0, z1)
     # ceiling lights and evaporator units
     for z in (-14.8, -12.7, -10.6):
-        fb(m, "m_glow_cyan", 5.4, 11.2, h - 0.08, h, z - 0.08, z + 0.08)
+        fb(m, "m_glow_cyan", 9.0, 11.2, h - 0.08, h, z - 0.08, z + 0.08)
     for z in (-14.7, -12.1):
         fb(m, "m_galv", 10.3, 11.6, h - 0.75, h, z - 0.7, z + 0.7)
         fb(m, "m_louvre", 10.26, 10.3, h - 0.68, h - 0.07, z - 0.6, z + 0.6)

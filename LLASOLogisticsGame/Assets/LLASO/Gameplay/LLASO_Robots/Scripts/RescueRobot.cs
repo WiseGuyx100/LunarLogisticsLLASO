@@ -1,0 +1,410 @@
+using System.Collections;
+using System.Collections.Generic;
+using LLASO.Carts;
+using LLASO.PlayMode;
+using TMPro;
+using UnityEngine;
+
+namespace LLASO.Robots
+{
+    // Foxtrot, the team's lift bot, on rescue duty: it fetches a broken robot from the rescue pad and brings it to the repair dock
+    // in the hangar. It does this by itself. Its model is one piece, so while it works Resources/FoxtrotParts takes its place, which has the
+    // same triangles with the forks and the clamp apart.
+    [DefaultExecutionOrder(215)]            // after the other robots
+    public class RescueRobot : MonoBehaviour
+    {
+        public const string Name = "Foxtrot";
+        public static RescueRobot Instance { get; private set; }
+
+        // ---- the numbers to play with ----
+        const float Speed = 1.7f, SpeedLoaded = 1.3f, ForkSpeed = 0.35f;
+        const float Margin = 0.05f;
+        const float Travel = 0.12f, Lift = 0.14f;               // how high the forks are when it drives with a load, and how far it lifts it off the pad
+        const int Tries = 5;
+
+        // from the model, in its own space
+        const float Plate = 1.14f, ForkTop = 0.093f, ForkBottom = 0.03f, ClampBottom = 0.93f, ClampTop = 1.13f, Tip = 2.1f, Back = -1.352f, Wide = 1.53f, Tall = 2.17f;
+
+        CartStation station;
+        Transform warehouse;
+        FoxtrotBotRemoteControl bot;
+        CharacterController body;
+        RobotDriver driver;
+        RobotSign sign;
+        Pose2 home;
+        float scale;
+        int toDock;                                             // tries to get to the repair dock
+
+        ModelParts parts;
+        Transform model;
+        readonly List<Renderer> whole = new List<Renderer>();
+        float forks, clamp;                                     // metres above where the model has them
+        Breakable load;                                         // on the forks
+        float loadDrop;                                         // while it is set down, how far it is lower than the forks
+        string doing = "";
+        int failed;
+        float notBefore;
+
+        public string Doing { get { return doing; } }
+        public Breakable Load { get { return load; } }
+        public RobotPower Power { get; private set; }
+        public RobotDriver Driver { get { return driver; } }
+        public float Forks { get { return forks; } }
+        public bool GaveUp { get { return failed >= Tries; } }
+
+        public static void StartUp(CartStation station, Transform warehouse, Material plain, TMP_FontAsset font)
+        {
+            RescueRobot r = station.gameObject.AddComponent<RescueRobot>();
+            r.station = station;
+            r.warehouse = warehouse;
+            r.SetUp(plain, font);
+            Instance = r;
+        }
+
+        void SetUp(Material plain, TMP_FontAsset font)
+        {
+            bot = FindFirstObjectByType<FoxtrotBotRemoteControl>();
+            body = bot != null ? bot.GetComponent<CharacterController>() : null;
+            if (body == null) { Debug.LogWarning("Foxtrot: no robot with FoxtrotBotRemoteControl was found, so broken robots are repaired in the warehouse."); return; }
+            Center();
+            foreach (Collider c in bot.GetComponentsInChildren<Collider>()) if (c != body && c.enabled) Physics.IgnoreCollision(body, c, true);        // it doesn't bump into its own model
+            scale = bot.transform.lossyScale.x;
+            Power = RobotPower.Add(bot, Name, gameObject, () => load != null);
+            home = Power.Station;
+            sign = new RobotSign(bot.transform, Name, SignHeight(bot.transform), 0, plain, font, transform, true);
+        }
+
+        // In the scene its model stands 3 m in front of its own zero, where the CharacterController is. Now it turns on the spot, and
+        // nothing looks different.
+        void Center()
+        {
+            MeshRenderer r = bot.GetComponentInChildren<MeshRenderer>();
+            if (r == null || r.transform == bot.transform) return;
+            Vector3 off = bot.transform.InverseTransformPoint(r.transform.position);
+            off.y = 0f;
+            if (r.transform.parent != bot.transform || off.magnitude < 0.02f) return;
+            bool was = body.enabled;
+            body.enabled = false;
+            Vector3 at = bot.transform.TransformPoint(off);
+            r.transform.localPosition -= off;
+            bot.transform.position = at;
+            body.enabled = was;
+        }
+
+        static float SignHeight(Transform bot) { return Tall * bot.lossyScale.y + 0.4f; }
+
+        // LLASO > Transform to Play Mode: its sign.
+        public static void ShowInScene(PlayLook show, TMP_FontAsset font)
+        {
+            FoxtrotBotRemoteControl foxtrot = FindFirstObjectByType<FoxtrotBotRemoteControl>();
+            if (foxtrot == null) return;
+            MeshRenderer r = foxtrot.GetComponentInChildren<MeshRenderer>();        // see Center()
+            RobotSign.ShowInScene(show, show.Group(Name), r != null ? r.transform : foxtrot.transform, Name, SignHeight(foxtrot.transform), 0, font, "Ready", true);
+        }
+
+        void Start() { if (body != null) StartCoroutine(Life()); }
+
+        void OnDestroy()
+        {
+            if (sign != null) sign.Remove();
+            if (parts != null) parts.Remove();
+            if (Instance == this) Instance = null;
+        }
+
+        // ---------------------------------------------------------------- its size
+
+        Block Itself(float front) { return new Block(new Pose2(0f, (front + Back * scale) * 0.5f, 0f), Wide * scale, front - Back * scale); }
+
+        Shape Alone { get { return new Shape(Margin, Itself(Tip * scale)); } }
+
+        // How far a robot's own zero is in front of Foxtrot's, when its front touches the fork plate.
+        float Ahead(Breakable b) { return Plate * scale + 0.03f + b.Front; }
+
+        Shape With(Breakable b)
+        {
+            float end = Ahead(b) - b.middle.z + b.size.z * 0.5f;
+            Shape one = new Shape(Margin, Itself(Mathf.Max(end, Tip * scale)));
+            return b.size.x <= Wide * scale ? one : new Shape(Margin, Itself(Tip * scale), new Block(new Pose2(0f, end - b.size.z * 0.5f, 0f), b.size.x, b.size.z));
+        }
+
+        // ---------------------------------------------------------------- the forks
+
+        // The parts take the place of the model as long as the forks aren't where the model has them.
+        void ShowParts(bool show)
+        {
+            if (show && parts == null)
+            {
+                TextAsset data = Resources.Load<TextAsset>("FoxtrotParts");
+                Renderer most = null;
+                foreach (MeshRenderer r in bot.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (!r.enabled || r.GetComponent<TextMeshPro>() != null) continue;
+                    whole.Add(r);
+                    if (most == null || r.bounds.size.sqrMagnitude > most.bounds.size.sqrMagnitude) most = r;
+                }
+                if (data == null || most == null) return;
+                model = new GameObject("Foxtrot (moving, made in Play)").transform;
+                model.SetParent(bot.transform, false);
+                parts = new ModelParts(data.bytes, most, model, "Foxtrot ");
+            }
+            if (parts == null) return;
+            if (model.gameObject.activeSelf == show && whole.TrueForAll(r => r == null || r.enabled != show)) return;
+            model.gameObject.SetActive(show);
+            foreach (Renderer r in whole) if (r != null) r.enabled = !show;
+        }
+
+        IEnumerator Forks_(float to, float clampTo)
+        {
+            while (Mathf.Abs(forks - to) > 0.001f || Mathf.Abs(clamp - clampTo) > 0.001f)
+            {
+                if (!RobotDriver.Halted && !bot.IsControlled)
+                {
+                    float step = ForkSpeed * Power.Pace(true) * Time.deltaTime;
+                    forks = Mathf.MoveTowards(forks, to, step);
+                    clamp = Mathf.MoveTowards(clamp, clampTo, step * 2.5f);
+                }
+                yield return null;
+            }
+        }
+
+        // The clamp stays with the forks, unless the robot on them is taller.
+        float ClampFor(Breakable b, float at) { return b == null ? at : Mathf.Max(at, at + ForkTop * scale + b.size.y + 0.06f - ClampBottom * scale); }
+
+        void LateUpdate()
+        {
+            if (sign == null) return;
+            bool steered = bot.IsControlled;
+            sign.Hide(steered);
+            if (!steered) sign.Show(Words(), 0, Power);
+            if (steered && bot.hideBodyWhileControlled) { if (model != null) model.gameObject.SetActive(false); }       // its own camera doesn't see it
+            else ShowParts(forks != 0f || clamp != 0f || load != null);
+            if (parts != null)
+            {
+                parts.parts["Carriage"].localPosition = Vector3.up * (forks / scale);
+                parts.parts["Clamp"].localPosition = Vector3.up * (clamp / scale);
+            }
+            if (load == null) return;
+            Pose2 p = Pose2.Of(bot.transform).Moved(0f, Ahead(load));
+            p.turn += 180f;
+            load.Stand(p.At(bot.transform.position.y + ForkTop * scale + forks - loadDrop - load.FromFeet), p.Rotation);
+        }
+
+        string Words()
+        {
+            if (RobotDriver.Halted) return "HALTED";
+            if (driver != null)
+            {
+                if (driver.WaitsForPerson) return "After you!";
+                if (driver.WaitsForDoor) return "Opening the door";
+                if (driver.SomethingInTheWay) return "Something is in the way";
+            }
+            return doing == "" ? "Ready" : doing;
+        }
+
+        // ---------------------------------------------------------------- its day
+
+        IEnumerator Life()
+        {
+            float idle = 0f;
+            while (true)
+            {
+                doing = "";
+                Breakable b = Breakdowns.Broken;
+                if (bot.IsControlled) { yield return null; continue; }
+                if (load != null && Time.time >= notBefore) { yield return Deliver(load); idle = 0f; continue; }
+                if (load == null && b != null && b.Where == Stands.OnThePad && !GaveUp && Time.time - b.Since > 1.5f && Time.time >= notBefore)
+                {
+                    yield return Prepare();
+                    if (Breakdowns.Broken == b && b.Where == Stands.OnThePad) yield return Fetch(b);
+                    idle = 0f;
+                    continue;
+                }
+                if (load == null && Power.HasErrand)
+                {
+                    if (forks != 0f || clamp != 0f) yield return Forks_(0f, 0f);
+                    yield return Prepare();
+                    driver.pace = Power.Pace(false);
+                    body.stepOffset = 0.2f;
+                    yield return Power.Errand(driver, Speed, () => bot.IsControlled || (Breakdowns.Broken != null && Breakdowns.Broken.Where == Stands.OnThePad), s => doing = s);
+                    body.stepOffset = 0.05f;
+                    idle = 0f;
+                    continue;
+                }
+                idle += 0.25f;
+                if (load == null && (forks != 0f || clamp != 0f)) yield return Forks_(0f, 0f);
+                if (load == null && idle > 2f && driver != null && driver.At.Distance(home) > 0.4f && Time.time >= notBefore)
+                {
+                    doing = "On my way back";
+                    yield return Drive(home);
+                    if (driver.Result != Trip.Arrived) notBefore = Time.time + 10f;
+                    idle = 0f;
+                    continue;
+                }
+                for (float t = 0f; t < 0.25f; t += Time.deltaTime) yield return null;
+            }
+        }
+
+        // Its floor plan is measured the first time it is needed. It is taller than the others, so it can't use theirs.
+        IEnumerator Prepare()
+        {
+            doing = "On my way";
+            if (driver == null)
+            {
+                Bounds around = new Bounds(bot.transform.position, Vector3.zero);
+                around.Encapsulate(Breakdowns.Instance.PadMiddle);
+                around.Encapsulate(home.At(around.center.y));
+                foreach (string n in new[] { "PackingArea", "LoadingArea" })
+                {
+                    Transform area = warehouse.Find(n);
+                    if (area != null) foreach (Transform t in area) around.Encapsulate(t.position);
+                }
+                around.Expand(new Vector3(20f, 0f, 20f));
+                foreach (RobotDriver other in new[] { CartRobot.Instance != null ? CartRobot.Instance.Driver : null, PackRobot.Instance != null ? PackRobot.Instance.Driver : null })
+                {
+                    if (other == null) continue;                // they know the way out of the hangar
+                    RobotMap m = other.Map;
+                    around.Encapsulate(new Vector3(m.left, around.center.y, m.bottom));
+                    around.Encapsulate(new Vector3(m.left + m.wide * RobotMap.Cell, around.center.y, m.bottom + m.deep * RobotMap.Cell));
+                }
+                RobotPower.AddPlaces(ref around);
+                driver = new RobotDriver(bot.transform, body, new RobotMap(around, warehouse.position.y, Tall * scale + 0.05f), Alone) { others = () => ParkedRobot.CartBlocks(station), stop = () => bot.IsControlled };
+            }
+            if (!driver.Map.Ready) yield return driver.Map.Measure();
+        }
+
+        IEnumerator Drive(Pose2 to)
+        {
+            driver.shape = load != null ? With(load) : driver.Alone;
+            driver.speed = load != null ? SpeedLoaded : Speed;
+            driver.pace = Power.Pace(load != null);
+            body.stepOffset = 0.2f;                             // over the door sills
+            yield return driver.GoTo(to);
+            body.stepOffset = 0.05f;
+        }
+
+        // Exactly straight, and again when something was in between.
+        IEnumerator Slowly(Pose2 to)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                Pose2 at = driver.At;
+                float metres = Vector3.Dot(to.At(0f) - at.At(0f), at.Forward);
+                if (Mathf.Abs(metres) < 0.01f) { slowly = true; yield break; }
+                yield return driver.Straight(metres, 0.45f);
+                if (driver.Result == Trip.Stopped) break;
+                if (driver.Result == Trip.NoWay) for (float t = 0f; t < 0.5f; t += Time.deltaTime) yield return null;
+            }
+            slowly = false;
+        }
+
+        bool slowly;
+
+        IEnumerator Fetch(Breakable b)
+        {
+            Pose2 stands = Pose2.Of(b.robot), edge = Breakdowns.Instance.PadEdge;
+            Pose2 under = stands.Moved(0f, Ahead(b)), before = edge.Moved(0f, Tip * scale + 0.35f);
+            under.turn = before.turn = stands.turn + 180f;
+            before.x = under.x + stands.Forward.x * Vector3.Dot(before.At(0f) - under.At(0f), stands.Forward);        // on one line
+            before.z = under.z + stands.Forward.z * Vector3.Dot(before.At(0f) - under.At(0f), stands.Forward);
+            doing = "Fetching " + b.name;
+            yield return Drive(before);
+            if (driver.Result != Trip.Arrived)
+            {
+                if (driver.Result == Trip.NoWay) Failed(b);
+                yield break;
+            }
+            // under it, between the blocks of the pad
+            float deck = Breakdowns.Instance.PadHeight - bot.transform.position.y, enter = deck - Breakdowns.BlockHigh * 0.5f - (ForkTop + ForkBottom) * 0.5f * scale;
+            yield return Forks_(enter, ClampFor(b, enter + 0.2f));
+            yield return Slowly(under);
+            if (slowly && !bot.IsControlled && b.Where == Stands.OnThePad)
+            {
+                float touch = deck - ForkTop * scale;
+                yield return Forks_(touch, ClampFor(b, touch));
+                if (b.Where == Stands.OnThePad)
+                {
+                    loadDrop = 0f;
+                    load = b;
+                    b.Is(Stands.OnTheForks);
+                    failed = toDock = 0;
+                    yield return Forks_(touch + Lift, ClampFor(b, touch + Lift));
+                }
+            }
+            if (load == null) yield return Slowly(before);
+        }
+
+        IEnumerator Deliver(Breakable b)
+        {
+            // off the pad first, if it is still over it
+            Pose2 edge = Breakdowns.Instance.PadEdge;
+            float over = edge.Distance(driver.At) < 6f ? Tip * scale + 0.35f + Mathf.Max(0f, Ahead(b) - b.middle.z + b.size.z * 0.5f - Tip * scale) - Vector3.Dot(driver.At.At(0f) - edge.At(0f), edge.Forward) : 0f;
+            if (forks > Travel + 0.01f)
+            {
+                doing = "Got you, " + b.name;
+                if (over > 0f && Mathf.Abs(Mathf.DeltaAngle(driver.At.turn, edge.turn + 180f)) < 5f)
+                {
+                    yield return Slowly(driver.At.Moved(0f, -over));
+                    if (!slowly) yield break;
+                }
+                yield return Forks_(Travel, ClampFor(b, Travel));
+            }
+            Pose2 place;
+            bool dock = Breakdowns.DockFor(b, out place) && toDock < 2;     // else its own bay
+            if (!dock) place = b.home;
+            Pose2 there = place.Moved(0f, Ahead(b)), before = place.Moved(0f, Ahead(b) + 1.6f);
+            there.turn = before.turn = place.turn + 180f;
+            doing = "Bringing " + b.name + (dock ? " to the dock" : " home");
+            yield return Drive(before);
+            if (driver.Result != Trip.Arrived)
+            {
+                if (driver.Result != Trip.NoWay) yield break;
+                if (dock) toDock++;
+                else Failed(b);
+                yield break;
+            }
+            yield return Slowly(there);
+            if (!slowly) yield break;
+            yield return SetDown(b);
+            yield return Slowly(before);
+        }
+
+        // The last centimetres it slides off the forks.
+        IEnumerator SetDown(Breakable b)
+        {
+            yield return Forks_(0f, ClampFor(b, 0f));
+            while (loadDrop < ForkTop * scale)
+            {
+                if (!RobotDriver.Halted) loadDrop += 0.15f * Time.deltaTime;
+                yield return null;
+            }
+            load = null;
+            loadDrop = 0f;
+            Pose2 p = Pose2.Of(b.robot);
+            b.StandAt(p);
+            b.Is(Stands.AtHome);
+        }
+
+        void Failed(Breakable b)
+        {
+            notBefore = Time.time + 8f;
+            if (++failed < Tries) return;
+            station.Tell(Name + " can't get through, so " + b.name + " is repaired in the warehouse.", 9f);
+            load = null;
+            loadDrop = 0f;
+            failed = 0;
+            Breakdowns.Instance.RepairHere(b);
+        }
+
+        public void StartFresh()
+        {
+            load = null;
+            loadDrop = failed = toDock = 0;
+            notBefore = 0f;
+            if (bot == null || !isActiveAndEnabled) return;
+            StopAllCoroutines();
+            StartCoroutine(Life());
+        }
+
+        public bool Here { get { return body != null && bot != null && bot.gameObject.activeInHierarchy; } }
+    }
+}

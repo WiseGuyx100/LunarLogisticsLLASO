@@ -1,6 +1,21 @@
 # LLASO Robot Hangar
 
-Furnishes the robot hangar: a bay with its own charger for every driving robot, plus a workshop to grow into. Nothing has a function yet.
+Furnishes the robot hangar: a bay with its own charger for every driving robot, plus a workshop where the player looks after them. The stations start by themselves in Play.
+
+## In the game
+| Look at | E |
+|---|---|
+| Battery in the rack | Take it, then E on any robot fills its battery. The empty one charges for a minute |
+| Module on the wall | Take it, then E on a robot or on the console sends that robot to the turntable |
+| Upgrade console | See and take out modules. Three fit in a robot |
+| Paint can or body panel | Take it, then E on a robot or on the booth sends that robot to the paint booth |
+| Paint booth | Give a robot its own colors back |
+| Hat or bow tie | Take it, then E on a robot puts it on |
+| Spare wheel, roll of cable | The one on the dock's sign repairs a broken robot there at once |
+| Toolbox | Take it, then E on a robot checks it: half the breakdowns for 15 minutes |
+| Control desk | Charge, check or steer every robot |
+
+Q puts back what you carry. Foxtrot is too long for the turntable and the booth, so it goes to the repair dock for both.
 
 ## Install
 1. Copy the whole `LLASO_RobotHangar` folder into `Assets` and let Unity import it.
@@ -24,7 +39,9 @@ Furnishes the robot hangar: a bay with its own charger for every driving robot, 
 ## For scripts later
 - `RobotSpots/Spot_Delta`, `Spot_Charlie`, `Spot_Echo`, `Spot_Hotel`, `Spot_Foxtrot`: where each robot charges. Blue arrow = the way it faces.
 - `RobotSpots/Point_Repair`, `Point_Upgrade`, `Point_Paint`: where a robot stands at each station.
-- Screens and battery bars are pictures for now.
+- `HangarStations` runs everything and starts by itself when `LLASO_RobotHangar` is in the scene. The partial files hold the machines, the live screens, and the desks with the saved game.
+- `RobotLink` asks LLASO_Robots for batteries, visits and repairs by name. `RobotPaint` colors copies of the robots' materials, never the files.
+- `Resources/HangarParts.bytes` has the models cut into parts, and the screens' pictures. After a change in `tools/props.py` or `textures.py`, run `tools/pieces.py` too.
 
 ## Foxtrot's size
 At its GameTest scale of 2, Foxtrot is 4.34 m tall and the hangar opening is 4.00 m. At scale 1.65 or less (3.58 m) it gets out,

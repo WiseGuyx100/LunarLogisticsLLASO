@@ -34,7 +34,7 @@ namespace LLASO.Loading
         RackLook.Parts parts;
 
         // where it is on the rails, set by LoadingStation
-        public int Spot = -1;                                           // the loading spot it belongs to, -1 when it is parked
+        public int Spot = -1;                                           // the loading spot it belongs to, -1 when it is parked. 2 = under Bob, 3 = anywhere else
         public Lane Lane;                                               // the row in the container it goes to
         public float At;                                                // metres along its rails
         public float Speed;
@@ -70,12 +70,15 @@ namespace LLASO.Loading
             return rack;
         }
 
-        static float FloorOf(int shelf) { return FirstShelf + shelf * (Clear + Board); }
+        public static float FloorOf(int shelf) { return FirstShelf + shelf * (Clear + Board); }
 
         Vector3 SizeOf(int shelf) { return Tall && shelf == 0 ? new Vector3(Shelf.x, Clear * 2f + Board, Shelf.z) : Shelf; }
 
         // A shelf's lowest left back corner, in the rack's own space.
         static Vector3 Corner(int shelf) { return new Vector3(-Shelf.x * 0.5f, FloorOf(shelf), -Shelf.z * 0.5f); }
+
+        public bool Holds(Rigidbody body) { return things.Exists(t => t.body == body); }
+        public List<Rigidbody> Bodies { get { return things.ConvertAll(t => t.body); } }
 
         List<Thing> On(int shelf) { return things.FindAll(t => t.shelf == shelf); }
 
@@ -150,7 +153,7 @@ namespace LLASO.Loading
         // For saved games.
         public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
         {
-            RackState state = new RackState { spot = Spot, at = At, tall = Tall };
+            RackState state = new RackState { spot = Spot, at = At, tall = Tall, stood = transform.position, turned = transform.rotation };
             foreach (Thing t in things)
             {
                 if (t.body == null) continue;
