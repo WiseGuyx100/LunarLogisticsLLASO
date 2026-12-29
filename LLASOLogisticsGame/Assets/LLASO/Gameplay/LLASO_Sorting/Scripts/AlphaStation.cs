@@ -18,7 +18,7 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 8;
+        public const int Version = 9;
 
         [Header("VERSION 8 (December 26, 2026). These fill in by themselves.")]
         public TextAsset catalog;

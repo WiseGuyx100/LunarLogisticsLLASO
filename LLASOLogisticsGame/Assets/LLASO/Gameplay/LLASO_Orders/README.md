@@ -15,6 +15,9 @@ The menu can be run again at any time. Ctrl+Z undoes it. None of the team's file
 ## What happens
 - **Shop:** 8 groups, then the items in each group (116 in total). + and - fill one truck, up to 20 items.
   The panel shows the price, how many the mission needs and how many were ordered so far.
+- **Picture and description:** click an item to see its model turn, what it is and why NASA needs it. The picture uses the
+  same model as the delivered item, so better models show up by themselves. The texts are in
+  `Resources/SupplyDescriptions.txt`.
 - **Computer:** while it is in use, the other tools (manifest, scanner, tablet, chat, pickup) don't react to keys, its
   screen is on top of the hidden HUD panels, and the covered world behind it isn't drawn. `ComputerFocus` does this by
   itself when the game starts.

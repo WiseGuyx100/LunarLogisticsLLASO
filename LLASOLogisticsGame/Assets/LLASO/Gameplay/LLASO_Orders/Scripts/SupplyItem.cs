@@ -143,7 +143,8 @@ namespace LLASO.Orders
             Body.MoveRotation(turn);
         }
 
-        static void AddModel(Transform root, Supply supply)
+        // Also for the pictures on the screens: only the looks, no physics.
+        public static void AddModel(Transform root, Supply supply)
         {
             GameObject source = Resources.Load<GameObject>("ItemModels/" + supply.id);
             if (source == null) source = Resources.Load<GameObject>("ItemModels/" + supply.id.Split('-')[0]);

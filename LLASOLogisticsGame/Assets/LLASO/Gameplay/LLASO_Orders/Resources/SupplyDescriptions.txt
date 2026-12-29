@@ -1,0 +1,359 @@
+# The texts next to the picture in SUPPLY ORDERS.
+# One supply is three lines: [its id in LunarItemCatalog.csv], What: and Why:. Keep every text on one line.
+# About 110 letters fit nicely for What, and 230 for Why. Only plain letters: the computer's font has no others.
+
+[FOOD-01]
+What: Breakfasts for the crew: scrambled eggs, granola with blueberries, vegetable quiche and sausage. May contain nuts.
+Why: Moonwalks and repairs burn a lot of energy, so the day has to start with real calories. Everything keeps without a fridge.
+[FOOD-02]
+What: Ready-to-heat pouches of beef brisket, chicken and salmon.
+Why: Protein helps the crew hold on to their muscles, which weaken when gravity is low. The pouches are already cooked, so they only need warming up.
+[FOOD-03]
+What: Freeze-dried main meals. Add hot water and wait a few minutes.
+Why: Taking the water out makes food lighter and helps it keep for a long time. The crew puts the water back in right before they eat.
+[FOOD-04]
+What: Macaroni and cheese, rice, and couscous with nuts. CONTAINS NUTS.
+Why: Side dishes bring the carbohydrates that fuel a long working day. Familiar comfort food also lifts the mood far from home.
+[FOOD-05]
+What: Broccoli au gratin, green beans, squash and soups.
+Why: No garden grows at the base, so vitamins and fiber have to come from Earth. Good nutrition helps protect bones, muscles and the immune system.
+[FOOD-06]
+What: Dried fruit, mango salad, almonds and cashews. CONTAINS NUTS, so keep it apart for allergies.
+Why: Fruit and nuts pack vitamins, fiber and healthy fats into very little space. They are also quick to eat between two jobs.
+[FOOD-07]
+What: Cookies, pudding, cobbler, chocolate and candy-coated almonds. CONTAINS NUTS.
+Why: Crews can get tired of their menu and eat too little. A treat they look forward to helps them keep their weight and their spirits up.
+[FOOD-08]
+What: Powders for coffee, tea, cocoa, lemonade and breakfast drinks, with straws.
+Why: Astronauts need to drink plenty, and flavor makes that easier. Powder is far lighter to launch than ready-made drinks, because the water is added on the Moon.
+[FOOD-09]
+What: Snack bars and meal bars. May contain nuts.
+Why: A bar needs no water, no heating and no cleaning up. It keeps the crew going when a job takes longer than planned.
+[FOOD-10]
+What: Tortillas and wheat flatbread, the bread of choice in space.
+Why: Normal bread makes crumbs, and crumbs get into equipment, filters and eyes. Astronauts have eaten tortillas instead since the 1980s.
+[FOOD-11]
+What: Hot sauce, mustard, peanut butter, honey and jam. CONTAINS NUTS.
+Why: Many astronauts say food tastes weaker in space. Sauces bring the flavor back, so the crew enjoys their meals and eats enough.
+[FOOD-12]
+What: Extra food for one astronaut on one spacewalk day.
+Why: Hours of work in a stiff spacesuit burn many extra calories. This pack makes up for them, so nobody runs out of energy outside.
+[FOOD-13]
+What: Mixed meals that keep for a long time. Only opened if the ride home is late.
+Why: The nearest store is about 384,000 km away. If the trip home is delayed, these meals keep the crew fed until it can leave.
+[FOOD-14]
+What: Fresh fruit and vegetables. Keep them cold and eat them first.
+Why: Fresh food spoils fast, so it is for the first days only. Its crunch and smell are a big boost for a crew that eats packaged meals.
+
+[WATER-01]
+What: One soft tank with 21.7 kg of water for drinking, meals and washing.
+Why: People need water every single day, and there is no tap on the Moon. Lunar ice may help one day, but for now the water has to come along.
+[WATER-02]
+What: One soft tank with 21.7 kg of water for the spacesuits and the base's machines.
+Why: A spacesuit keeps its astronaut cool by letting water turn to vapor in space. That water is used up, so every spacewalk needs more.
+[WATER-03]
+What: One soft tank with 21.7 kg of water that is only for emergencies.
+Why: A leak or a broken recycler could cost the crew its water. This tank buys time to fix the problem or go home.
+[GAS-01]
+What: One high-pressure tank with 35.6 kg of oxygen for the crew to breathe.
+Why: The Moon has no air to breathe. An astronaut uses close to one kilogram of oxygen a day, and it all has to be brought or made.
+[GAS-02]
+What: One high-pressure tank with 35.6 kg of oxygen for spacesuits and the airlock.
+Why: Each spacewalk uses oxygen for breathing and for keeping the suit under pressure. Some air is also lost when the airlock opens.
+[GAS-03]
+What: One high-pressure tank with 31.2 kg of nitrogen.
+Why: Pure oxygen makes fires far more dangerous, so cabin air is mixed with nitrogen. This tank replaces what slowly leaks out.
+
+[CLOTH-01]
+What: 7 pairs of men's underwear.
+Why: There is no washing machine in space, so clothes are worn and then thrown away. Clean underwear keeps skin healthy and the crew comfortable.
+[CLOTH-02]
+What: 7 pairs of women's underwear.
+Why: There is no washing machine in space, so clothes are worn and then thrown away. Clean underwear keeps skin healthy and the crew comfortable.
+[CLOTH-03]
+What: 2 sports bras.
+Why: Every crew member exercises to stay strong in low gravity. Good support makes that comfortable, and also helps on long working days.
+[CLOTH-04]
+What: 2 pairs of socks.
+Why: Warm, dry feet matter when every step counts. Fresh socks help prevent blisters and skin infections, and nothing can be washed.
+[CLOTH-05]
+What: 2 T-shirts for normal working days inside.
+Why: The base is kept at a comfortable temperature, so light clothes are enough. Each shirt is worn for several days, because it can't be washed.
+[CLOTH-06]
+What: 1 polo shirt with a collar.
+Why: The crew talks to schools and reporters on video. A neat shirt is for those moments, and for normal work on the other days.
+[CLOTH-07]
+What: 1 pair of work pants.
+Why: Strong pants protect the legs during repairs. Pockets keep small tools close, where they can't get lost.
+[CLOTH-08]
+What: 1 pair of shoes that are only worn inside.
+Why: Moon dust is sharp and sticks to everything. Shoes that never go outside help to keep it out of the living area.
+[CLOTH-09]
+What: A sleep top, a sleep bottom and an eye cover.
+Why: A day on the Moon lasts about 29 Earth days, so the Sun is no help at bedtime. Dark and comfy means better sleep, and fewer mistakes.
+[CLOTH-10]
+What: 2 shorts, 3 shirts and 2 pairs of socks for exercise.
+Why: Muscles and bones weaken in low gravity. Space station crews exercise about two hours a day against it, so they go through a lot of sweaty clothes.
+[CREW-01]
+What: Family photos, keepsakes and a few clothes of their own.
+Why: The crew is far from everyone they love. A few personal things help against homesickness, and a happy crew works better together.
+[CREW-02]
+What: Games, books, headphones and music.
+Why: Nobody can work all day, and nobody can step outside for a break. Free time together keeps stress low and the team close.
+[CREW-03]
+What: A tablet with its charger and case.
+Why: Instructions, schedules and messages from home all live on it. A tablet weighs far less than the piles of paper it replaces.
+[CREW-04]
+What: Notebooks, pens, printed instructions and labels.
+Why: Paper still works when the power or the computers don't. The most important emergency steps are always worth having in print.
+
+[HYG-01]
+What: A toothbrush, toothpaste and floss.
+Why: The nearest dentist is on another world. Brushing every day is the best way to keep a toothache from ruining a mission.
+[HYG-02]
+What: A hairbrush, comb, hair ties, nail clippers, tweezers and a mirror in one bag.
+Why: Long nails can hurt inside spacesuit gloves, and loose hair ends up in the air filters. Looking after yourself also just feels good.
+[HYG-03]
+What: Shampoo, conditioner, soap, no-rinse bath pouches and cotton swabs.
+Why: Water is too precious for long showers. No-rinse products let the crew get clean with only a tiny amount of it.
+[HYG-04]
+What: Deodorant, lotion, hand cream and lip balm.
+Why: Dry cabin air and constant wiping are hard on the skin. Healthy skin keeps germs out, and deodorant is a kindness in a small base.
+[HYG-05]
+What: Shave cream, a razor and 2 spare cartridges.
+Why: In an emergency, a breathing mask has to seal tightly against the face. Stubble can let bad air in.
+[HYG-06]
+What: 1 electric razor.
+Why: It shaves without any water or foam. That saves water, and there is less to clean up.
+[HYG-07]
+What: Pads or tampons for 30 days.
+Why: Periods don't stop on the Moon. The pack lasts longer than the mission, so there is enough even if the trip home is late.
+[HYG-08]
+What: 4 sickness bags and 2 bags for hygiene waste.
+Why: Many astronauts feel sick while their body gets used to a new gravity. A bag that closes keeps the mess and the smell out of the air.
+[HYG-09]
+What: Wet wipes, dry wipes and gloves for 1 crew member for 7 days.
+Why: Wipes do the job of a sink, a shower and a mop. Germs spread easily when people share a small space, so clean hands matter.
+[HYG-10]
+What: 2 bath towels and 2 washcloths.
+Why: With a little water and a washcloth the crew can wash without a shower. The towels are hung up to dry and used again.
+[HYG-11]
+What: 7 small towels for hands and face.
+Why: Nothing can be washed, so towels have to last. A fresh one every other day keeps germs from being passed around.
+[WASTE-01]
+What: Trash bags for 1 crew member for 14 days.
+Why: There is no garbage truck on the Moon. Closed bags keep smells and germs away from the crew until the trash is stored or taken away.
+[WASTE-02]
+What: Containers for solid toilet waste, for 1 crew member for 7 days.
+Why: Everyone has to go, even on the Moon. Sealed containers keep germs and smells away from the crew.
+[WASTE-03]
+What: Filters with a strong acid for 1 crew member for 14 days. Don't touch the acid.
+Why: Untreated urine grows germs and leaves hard deposits that clog the pipes. The acid stops that, so the toilet keeps working.
+[WASTE-04]
+What: Simple collection bags for 1 crew member for 2 days.
+Why: Toilets break in space too. The Apollo crews used bags for the whole trip, and these are the backup until the toilet is fixed.
+
+[MED-01]
+What: Pain relievers, allergy tablets and stomach tablets.
+Why: Headaches and upset stomachs happen in space as well. The right tablet gets an astronaut back to work, with no pharmacy around.
+[MED-02]
+What: Antibiotics, nausea tablets and other medicines a doctor prescribes.
+Why: An infection can become dangerous when the nearest hospital is days away. Doctors on Earth tell the crew by radio what to take.
+[MED-03]
+What: Bandages, burn dressings, elastic wraps and a finger splint.
+Why: Tools, hot parts and stiff gloves cause small injuries. Treating them right away keeps them small.
+[MED-04]
+What: Gauze, tape, nitrile gloves, antiseptic wipes and syringes. Sharp things inside.
+Why: The other medical packs can't be used safely without clean basics. Clean hands and clean wounds prevent infections.
+[MED-05]
+What: Pressure dressings, a tourniquet, splints, shears, a burn dressing and an emergency blanket.
+Why: No ambulance can come. In a serious accident, the crew has to stop the bleeding and keep their friend alive by themselves.
+[MED-06]
+What: A thermometer, blood pressure cuff, oximeter and stethoscope.
+Why: Doctors on Earth can't examine anyone themselves. The crew measures, and the doctors use the numbers to decide what to do.
+[MED-07]
+What: Medicine that has to stay cold.
+Why: Some medicines stop working when they get warm. They travel in a cold locker, so they still help on the day they are needed.
+[EMER-01]
+What: Cleans the air for 1 crew member for 1 day if the main system fails.
+Why: The gas we breathe out becomes poisonous when it builds up in a closed room. Canisters like this one kept the Apollo 13 crew alive.
+[EMER-02]
+What: A face mask with a hose and a small oxygen bottle.
+Why: Smoke or a leaking chemical can fill a small base in moments. The mask gives clean air while the crew fights the problem or gets out.
+
+[EVA-01]
+What: One complete spacesuit with the backpack that keeps its astronaut alive.
+Why: Outside there is no air, and it can be boiling hot or freezing cold. The suit is a tiny spacecraft that brings air, cooling and protection.
+[EVA-02]
+What: The battery for one suit for one spacewalk.
+Why: Fans, pumps, radio and lights in the suit all need power. Without it, no fresh air moves through the helmet.
+[EVA-03]
+What: A bag of drinking water that sits inside the suit, with a straw near the mouth.
+Why: A spacewalk is hours of hard work, and nobody can open the helmet for a sip. Astronauts who dry out get tired and make mistakes.
+[EVA-04]
+What: Thick absorbent underwear for one spacewalk.
+Why: A spacewalk can last most of a day, and there is no bathroom in a spacesuit. Real astronauts wear these too.
+[EVA-05]
+What: Hoses and connectors that refill the suits' oxygen.
+Why: The suits are used again and again, so their tanks have to be filled between spacewalks. Clean, tight connectors make that safe.
+[EVA-06]
+What: Long underwear with thin water tubes, worn under the suit.
+Why: A sealed suit traps body heat, even in the cold. NASA's version pumps cool water through about 90 meters of tubing to carry the heat away.
+[EVA-07]
+What: A soft cap with earphones and microphones.
+Why: Sound can't travel where there is no air. The radio is how moonwalkers talk to each other, and a cap like this one keeps both hands free.
+[EVA-08]
+What: One spare pair of spacesuit gloves.
+Why: Gloves touch every rock and tool, so they wear out first. Moon dust is sharp, and a hole in a glove would end the spacewalk.
+[EVA-09]
+What: Brushes, wipes, dust tape and bags.
+Why: Moon dust is as sharp as broken glass and clings to everything. Cleaning the suits outside and in the airlock keeps it out of seals and lungs.
+[EVA-10]
+What: Covers for the boots and a layer that goes over the suit.
+Why: On Apollo, moon dust wore through layers of the boots. A cheap cover takes the damage, so the expensive suit doesn't have to.
+[EVA-11]
+What: A spare fan, pump and valve block for the suit's backpack.
+Why: These parts move the air and the cooling water. If one breaks, the crew can swap it instead of cancelling every spacewalk that is left.
+[EVA-12]
+What: A spare outer sun visor for the helmet.
+Why: Without air to soften it, sunlight on the Moon is fierce. The coated visor protects the eyes, and moon dust scratches it easily.
+[EVA-13]
+What: Lights, batteries and clips for the helmet.
+Why: Shadows on the Moon are extremely dark. Near the south pole the Sun stays low, so many good places to explore lie in shadow.
+[EVA-14]
+What: Rings, seals, grease and wipes for the suit's joints.
+Why: One grain of dust on a seal can make a suit leak. Cleaning and greasing the seals keeps the air inside.
+[EVA-15]
+What: A filter for the water that cools the suit.
+Why: The cooling water runs through very narrow channels. The filter catches dirt before it clogs them and the astronaut overheats.
+[EVA-16]
+What: Tethers, hooks and straps.
+Why: They keep tools and astronauts where they belong, on ladders, slopes and in the airlock. A dropped tool is hard to pick up in a stiff suit.
+[EVA-17]
+What: A geology hammer like the one from Apollo 14 to 17.
+Why: Fresh rock hides under a surface that space has battered for billions of years. The hammer breaks off samples and drives tubes into the ground.
+[EVA-18]
+What: A large scoop. Its angle can be changed.
+Why: Bending down in a spacesuit is hard. The scoop collects soil and small rocks for scientists while the astronaut stays standing.
+[EVA-19]
+What: Long tongs, 32 inches (81 cm).
+Why: Kneeling in a stiff spacesuit is hard, and getting up again is harder. With tongs, an astronaut picks up single rocks while standing.
+[EVA-20]
+What: A rake head with a short handle.
+Why: The rake lets fine soil fall through and keeps the small rocks. That way scientists quickly get many different kinds from one place.
+[EVA-21]
+What: A long handle that fits the scoop, the rake and the hammer.
+Why: One handle for several tools saves weight. The extra reach means less bending, and that saves strength and air.
+[EVA-22]
+What: A small stand with a color and size scale, for photos.
+Why: Nothing on the Moon tells you how big a rock is. With this in the picture, scientists can read its size, its real color and which way is up.
+[EVA-23]
+What: A holder with 20 numbered sample bags.
+Why: Every rock gets a bag and a number of its own. Without them, nobody would know later which rock came from which place.
+[EVA-24]
+What: A big bag that carries the small sample bags.
+Why: It keeps the hands free for climbing and working. All the samples of one trip stay together until they are packed for Earth.
+
+[MAINT-01]
+What: One filter for the cabin air.
+Why: Dust, hair and germs stay in the air of a closed base. This filter catches even the tiniest bits, and moon dust as well.
+[MAINT-02]
+What: A replacement bed for the main air scrubber.
+Why: It takes out the carbon dioxide that people breathe out. If the main one breaks, a swap is much safer than living on emergency canisters.
+[MAINT-03]
+What: A replacement pump for the water system.
+Why: Without a pump there is no water for drinking, for the toilet or for cooling. Pumps have moving parts, so one day they wear out.
+[MAINT-04]
+What: Hoses, check valves and clamps.
+Why: Air, water and coolant all run through pipes and hoses. A small leak can be fixed in minutes if the right part is on the shelf.
+[MAINT-05]
+What: A sensor for hydrogen, oxygen and carbon dioxide.
+Why: You can't see or smell these gases. The sensor sounds the alarm before bad air or a fire risk becomes dangerous.
+[MAINT-06]
+What: Cables for power and data.
+Why: Every light, computer and robot depends on a cable. A damaged one has to be replaced on the spot, since the next delivery is far away.
+[MAINT-07]
+What: Fuses, breakers and relays.
+Why: They cut the power when something goes wrong, before a wire gets hot enough to start a fire. A blown fuse needs a new one.
+[MAINT-08]
+What: Plugs, sockets and adapters.
+Why: Equipment comes from many companies and countries. The right adapter lets it all work together, and lets the crew improvise.
+[MAINT-09]
+What: One light for the cabin.
+Why: The crew needs good light to work safely. Bright and dim light at the right time also helps the body to know when to sleep.
+[MAINT-10]
+What: Spare cards for the computers and controls.
+Why: Radiation in space can damage electronics. Swapping a card is quicker and safer than repairing a tiny chip.
+[MAINT-11]
+What: Wrenches, screwdrivers, pliers and cutters in a roll. Sharp things inside.
+Why: The crew are their own plumbers, electricians and mechanics. Nearly every repair starts with a simple hand tool.
+[MAINT-12]
+What: A cordless driver with bits.
+Why: Some covers are held by dozens of bolts. The driver saves hours of crew time, and that is one of the most precious things on a mission.
+[MAINT-13]
+What: A meter with probes to measure electricity.
+Why: It shows where the power stops, so the crew finds the broken part instead of guessing. It also tells if a wire is safe to touch.
+[MAINT-14]
+What: Bolts, nuts, washers and clips.
+Why: Small parts get lost and wear out. A missing bolt costs a few cents on Earth, but on the Moon it can stop a whole repair.
+[MAINT-15]
+What: Seals and O-rings, sorted by size.
+Why: Rubber rings keep air in and dust out at every door, hatch and pipe. They wear down, and sharp moon dust makes it worse.
+[MAINT-16]
+What: Greases and a dry lubricant.
+Why: Normal oil boils away or freezes in space. Special grease and dry lube keep hinges, wheels and motors moving.
+[MAINT-17]
+What: Tapes, patches and leak sealant.
+Why: If air leaks out, a fast patch buys time for a real repair. Tape has saved the day in space before: Apollo 13 needed it too.
+[POWER-01]
+What: A rechargeable battery pack for tools and lights.
+Why: Tools and lights have to work away from a socket, and during a power cut as well. While one pack charges, the other works.
+[FAB-01]
+What: 1 kg of plastic wire for the 3D printer.
+Why: With a printer, the crew can make a part instead of waiting for it. The same spool can become a clip, a handle or a cover.
+[FAB-02]
+What: Plastic and metal sheets.
+Why: Not every problem has a spare part. Sheets can be cut into covers, brackets and patches for things nobody planned for.
+
+[SCI-01]
+What: A camera in a cover that protects it from heat and cold.
+Why: Pictures show scientists where each rock came from and what the land looks like. NASA is working with Nikon on a moon camera for Artemis.
+[SCI-02]
+What: 2 lenses, batteries and memory cards.
+Why: Batteries drain fast in the cold, and good photos fill cards quickly. A second lens catches wide views as well as far details.
+[SCI-03]
+What: Measures radiation, temperature and dust.
+Why: The Moon has no thick air or magnetic field to shield people from radiation. These numbers tell the crew when to take cover.
+[SCI-04]
+What: A science instrument that the crew sets up outside.
+Why: It keeps measuring after the astronauts have gone home. Apollo's instruments sent data for years and showed that the Moon has quakes.
+[SCI-05]
+What: A microscope for the workbench.
+Why: The crew can take a first close look at rocks, dust and living samples. That helps to pick the best ones to bring home.
+[SCI-06]
+What: Color cards, test weights and reference samples.
+Why: A measurement only counts if the instrument is right. Checking it against something known shows that the results can be trusted.
+[SCI-07]
+What: Testers for signals and pressure.
+Why: A rough launch can shake an instrument out of tune. The crew tests it first, so no experiment is wasted on a faulty device.
+[SCI-08]
+What: A sealed box that brings samples home, like the ones from Apollo.
+Why: Earth's air and water would change moon rocks. The seal keeps them just as they were found, so scientists see the real Moon.
+[SCI-09]
+What: 4 tubes that are pushed into the ground.
+Why: Each tube brings up a column of soil with its layers still in order. Scientists read them like the pages of the Moon's history book.
+[SCI-10]
+What: 5 padded bags for delicate rocks.
+Why: Some rocks crumble easily, and dust from other samples would mix with them. The padding brings them home in one piece.
+[SCI-11]
+What: Living samples for experiments. Keep them cold.
+Why: Scientists want to know what low gravity and radiation do to living things. That helps keep astronauts healthy on longer trips.
+[SCI-12]
+What: Vials for samples, kept frozen.
+Why: Freezing stops samples from changing or spoiling. Back on Earth, scientists can study them as if they had just been taken.
+[SCI-13]
+What: Cold packs that stay at +4 C and can be used again.
+Why: They keep food, medicine and samples cold on the way, even when the power is off for a while.
+[COLD-01]
+What: A freezer about the size of a microwave. It needs 75 watts of power.
+Why: Samples and some medicines spoil when they get warm. NASA sends cold lockers of this kind to the space station.

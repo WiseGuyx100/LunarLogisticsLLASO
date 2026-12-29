@@ -9,9 +9,11 @@ namespace LLASO.Orders
 {
     // The SUPPLY ORDERS app on the office computer. Uses the screen the team built for ShopApp: the list on the left first
     // shows the mission days and the groups, then the supplies for that day or in that group. + and - load the truck, PURCHASE sends it.
-    // What is for sale comes from the item catalog (CSV).
+    // What is for sale comes from the item catalog (CSV), the texts next to the picture from Resources/SupplyDescriptions.txt.
     public class SupplyShop : MonoBehaviour
     {
+        public const int Version = 3;       // shown in the Console, so everybody can see which one is running
+
         [Header("Desktop pieces")]
         public GameObject mainPanels;
         public GameObject shopApp;
@@ -65,6 +67,7 @@ namespace LLASO.Orders
         Supply selected;
         int day;                        // the day whose list is open, 0 in a group
         bool isAnimating;
+        ShopShowcase showcase;          // the picture and the texts of the selected supply
 
         void Awake()
         {
@@ -74,11 +77,28 @@ namespace LLASO.Orders
             HoldButton.On(plusButton, () => ChangeQuantity(1));
             BigButton(minusButton);
             BigButton(plusButton);
+            Calm(minusButton);
+            Calm(plusButton);
+            Calm(purchaseButton);
             purchaseButton.onClick.AddListener(Purchase);
 
             supplies = SupplyCatalog.Read(catalog);
+            TextAsset texts = Resources.Load<TextAsset>("SupplyDescriptions");
+            SupplyCatalog.Describe(supplies, texts != null ? texts.text : "");
+            int described = 0;
+            foreach (Supply s in supplies) if (s.why != "") described++;
+            Debug.Log("Shop: version " + Version + " is running. " + described + " of " + supplies.Count + " supplies have a description.");
+            showcase = new ShopShowcase(selectedSwatch, statusText, listTitle != null ? listTitle.font : statusText.font);
             foreach (Supply s in supplies)
                 if (!groups.Contains(s.group)) groups.Add(s.group);
+        }
+
+        // The scene's color for a pressed button is almost white, which flashes on something as wide as a row of the list.
+        static void Calm(Button b)
+        {
+            ColorBlock colors = b.colors;
+            colors.pressedColor = new Color(0.16f, 0.42f, 0.28f);
+            b.colors = colors;
         }
 
         // In the scene these two have no height of their own, which leaves them a few pixels tall.
@@ -103,6 +123,21 @@ namespace LLASO.Orders
             mainGroup.alpha = 1f;
 
             ShowGroups();
+        }
+
+        void Update()
+        {
+            showcase.Turn();
+        }
+
+        void OnDisable()
+        {
+            showcase.Sleep();
+        }
+
+        void OnDestroy()
+        {
+            if (showcase != null) showcase.Remove();
         }
 
         // ---------- The list ----------
@@ -194,7 +229,9 @@ namespace LLASO.Orders
             row.priceText.text = right;
             LayoutElement price = row.priceText.GetComponent<LayoutElement>();
             if (price != null) price.preferredWidth = 70f;      // leaves the long names more room
-            row.GetComponent<Button>().onClick.AddListener(onClick);
+            Button button = row.GetComponent<Button>();
+            Calm(button);
+            button.onClick.AddListener(onClick);
             return row;
         }
 
@@ -258,7 +295,8 @@ namespace LLASO.Orders
         void Select(Supply s)
         {
             selected = s;
-            statusText.text = s != null ? s.contents.ToUpper() : "SELECT AN ITEM FROM THE CATALOG";
+            statusText.text = s != null ? "" : "SELECT AN ITEM FROM THE CATALOG";
+            showcase.Show(s);
             RefreshOrder();
         }
 
@@ -279,7 +317,7 @@ namespace LLASO.Orders
             int n = Mathf.Max(0, InCart(selected) + amount);
             if (n > 0) cart[selected] = n;
             else cart.Remove(selected);
-            statusText.text = selected.contents.ToUpper();
+            statusText.text = "";
             if (day > 0 && amount > 0)
             {
                 int[] after = Ordered(selected, true);
@@ -377,6 +415,7 @@ namespace LLASO.Orders
             isAnimating = true;
             yield return Animate(shopGroup, shopApp.transform, 1f, 0f, 1f, startScale, fadeOutTime);
             shopApp.SetActive(false);
+            showcase.Sleep();
             shopApp.transform.localScale = Vector3.one;
 
             mainGroup.alpha = 0f;

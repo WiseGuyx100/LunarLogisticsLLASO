@@ -8,6 +8,7 @@ namespace LLASO.Orders
     public class Supply
     {
         public string id, group, itemName, contents;
+        public string what = "", why = "";     // for the shop: what it is, and why NASA needs it
         public string category, storage, temperature, zone, access, missionDay, fragility, hazard, container, handler;
         public float volume, powerW;
         public float mass;
@@ -113,6 +114,21 @@ namespace LLASO.Orders
         public static List<Supply> Read(TextAsset csv)
         {
             return csv != null ? Parse(csv.text) : new List<Supply>();
+        }
+
+        // Fills in "what" and "why" from Resources/SupplyDescriptions.txt. A supply that isn't in there shows its contents.
+        public static void Describe(List<Supply> supplies, string text)
+        {
+            var byId = new Dictionary<string, Supply>();
+            foreach (Supply s in supplies) { byId[s.id] = s; s.what = s.contents; }
+            Supply on = null;
+            foreach (string row in text.Replace("\r", "").Trim('\uFEFF').Split('\n'))
+            {
+                string l = row.Trim();
+                if (l.StartsWith("[") && l.EndsWith("]")) byId.TryGetValue(l.Substring(1, l.Length - 2).Trim(), out on);
+                else if (on != null && l.StartsWith("What:")) on.what = l.Substring(5).Trim();
+                else if (on != null && l.StartsWith("Why:")) on.why = l.Substring(4).Trim();
+            }
         }
 
         public static List<Supply> Parse(string csv)
