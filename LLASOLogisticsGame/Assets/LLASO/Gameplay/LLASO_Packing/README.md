@@ -15,7 +15,7 @@ Everything is the E key (or the right button on a controller, except on the CTB 
 
 | Where | What E does |
 |---|---|
-| CTB screen between the benches | Pick a day (up, down), what goes in (left, right) and a size (1 to 5). Enter puts the open CTB on the closest free bench |
+| CTB screen between the benches | Pick a day (up, down), what goes in (left, right) and a size (1 to 6). Enter puts the open CTB on the closest free bench |
 | At the open CTB, with a supply | It goes in |
 | On a supply in the CTB, with empty hands | Take it out again |
 | On the lid | Close the CTB. From then on it is a box to carry. An empty one is put away instead |
@@ -40,10 +40,31 @@ Everything is the E key (or the right button on a controller, except on the CTB 
 | 2U | 50.2 x 42.5 x 50.2 cm | 53.6 kg |
 | 3U | 74.9 x 42.5 x 50.2 cm | 80.4 kg |
 | 4U | 89.7 x 50.8 x 53.3 cm | 90.8 kg |
+| 5U | 89.7 x 66.4 x 53.3 cm | 113.4 kg |
 | 6U | 89.7 x 81.9 x 53.3 cm | 136.1 kg |
 
 Sizes are from the team's `RackBuilder`, limits from the Bags sheet of `LLASO_Item_Manifest.xlsx`. All of it can be changed in
 `CtbKinds.cs`, except the colors.
+
+## Bravo checks every CTB
+The packing belt stops a filled CTB under Bravo, and Bravo asks for help until it knows that size. E at Bravo opens the check:
+
+1. **What is wrong with it?** The screen shows the CTB's six sides (1 to 6 or a click). One to three of them have a fault: a torn strap, a
+   hole, a label with the wrong day or the wrong name, or one that is crooked or upside down. Picking it mends it. After picking a side
+   that is fine, this CTB doesn't count for Bravo. The faults are only on the screen, the real CTB never changes.
+2. **Lock it.** Space, Enter or a click while the light is in the green field locks a latch. 1U to 3U have two latches, 4U to 6U have
+   four. A miss costs nothing.
+
+- Three CTBs of a size in total and Bravo does that size alone. Every size counts for itself: two 1U and one 4U still need one more 1U.
+- A CTB with a part that Mainframe scanned teaches its size at once, like with the other robots.
+- The CTB waits under Bravo until it is checked, so Hotel waits too when the belt is full. The player can also take it off the belt.
+- What Bravo knows is saved with the robots. "New mission" keeps it, "Start all over" forgets it.
+
+```csharp
+BravoStation.Instance.knowsAll = true;      // for upgrades: Bravo needs no lessons
+BravoStation.Instance.faster = 1.5f;        // its scan is 50% faster
+BravoStation.Instance.Knows(CtbKinds.All[0])
+```
 
 ## For later steps
 ```csharp

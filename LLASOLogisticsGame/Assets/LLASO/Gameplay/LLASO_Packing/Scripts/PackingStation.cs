@@ -17,13 +17,13 @@ namespace LLASO.Packing
     //   on a supply in the bag       take it out again
     //   on the bag's lid             close it. From then on it is a box to carry.
     //   with a CTB, at a free bench  open it again
-    //   with a CTB, at the belt      it rides through the inspection to the green rollers (PackingBelt)
+    //   with a CTB, at the belt      it rides through the inspection (PackingBelt, BravoStation) to the green rollers
     [DefaultExecutionOrder(-200)]       // looks at the E before FirstPersonPickup does
     public class PackingStation : MonoBehaviour, IPlayModeLook
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 12;
+        public const int Version = 13;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
@@ -118,6 +118,7 @@ namespace LLASO.Packing
             SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
             supplies = SupplyCatalog.Read(tablet != null && tablet.catalog != null ? tablet.catalog : shop != null ? shop.catalog : null);
             belt = PackingBelt.StartUp(gameObject, warehouse.transform);
+            if (belt != null) BravoStation.StartUp(gameObject, belt, font);
             ready = true;
             Debug.Log("Packing: station version " + Version + " is running, with " + benches.Count + " benches.");
         }
@@ -133,7 +134,7 @@ namespace LLASO.Packing
             if (area != null)
                 foreach (Transform t in area)
                     if (t.name.StartsWith("PackingBench")) look.Mark("Open CTB", t.TransformPoint(onBench + Vector3.up * size.y * 0.5f), t.rotation, size);
-            PackingBelt.ShowInScene(look, warehouse.transform, size);
+            PackingBelt.ShowInScene(look, warehouse.transform, size, font);
         }
 
         void Update()

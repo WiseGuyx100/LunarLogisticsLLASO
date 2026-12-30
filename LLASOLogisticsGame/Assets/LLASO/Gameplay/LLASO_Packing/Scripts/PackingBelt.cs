@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace LLASO.Packing
 {
-    // The belt behind the packing benches. A closed CTB rides through the inspection machine, which looks at it from all sides and
-    // always likes it, and waits on the green rollers at the end. "Waiting" has the CTBs that stand there, for whatever comes next.
+    // The belt behind the packing benches. A closed CTB rides through the inspection machine, Bravo, which looks at it from all sides.
+    // A size that Bravo doesn't know yet stays there until the player has checked it (BravoStation). Then it waits on the green rollers. "Waiting" has the CTBs that stand there, for whatever comes next.
     // PackingStation adds this when the game starts. The belt's line comes from the warehouse's own Path_Packing_To_Pickup.
     [DefaultExecutionOrder(50)]
     public class PackingBelt : MonoBehaviour
@@ -36,7 +36,7 @@ namespace LLASO.Packing
 
         readonly List<Ride> rides = new List<Ride>();           // the front one first
         Vector3 start, along, side;
-        float scanAt, end, machineHalf = 0.8f, speed, nextLook, approvedUntil;
+        float scanAt, end, machineHalf = 0.8f, speed, nextLook, approvedUntil, wrongUntil;
         bool ready;
 
         // Called when a CTB has passed the inspection.
@@ -44,6 +44,14 @@ namespace LLASO.Packing
 
         public bool Ready { get { return ready; } }
         public Vector3 Along { get { return along; } }          // the way it runs
+
+        public Transform Machine { get; private set; }          // Bravo. Null when it isn't in the scene
+        public Vector3 Scanner { get { return start + along * scanAt; } }
+        public bool Scanning { get; private set; }              // a CTB stands under it
+        public bool MoreToCheck { get { return rides.Exists(r => r.bag != null && !r.bag.Scanned); } }
+
+        // The player made a mistake at the check: the red lamp.
+        public void Wrong() { wrongUntil = Time.time + 1f; }
 
         // Approved CTBs on the green rollers, the front one first.
         public List<CtbBag> Waiting
@@ -63,7 +71,7 @@ namespace LLASO.Packing
         }
 
         // LLASO > Transform to Play Mode: the machine is dark until something lies under it.
-        public static void ShowInScene(PlayLook look, Transform warehouse, Vector3 biggest)
+        public static void ShowInScene(PlayLook look, Transform warehouse, Vector3 biggest, TMPro.TMP_FontAsset font)
         {
             Transform path = PathIn(warehouse);
             if (path == null) return;
@@ -71,6 +79,7 @@ namespace LLASO.Packing
             look.Mark("Approved CTBs", path.GetChild(path.childCount - 1).position + Vector3.up * biggest.y * 0.5f, Quaternion.LookRotation(way), new Vector3(biggest.z, biggest.y, 2f * Rollers));
             Transform machine = MachineAt(path.GetChild(1).position);
             if (machine == null) return;
+            BravoStation.ShowInScene(look, machine, font);
             foreach (Renderer r in machine.GetComponentsInChildren<Renderer>())
             {
                 if (r.name.StartsWith("ScanBeam")) look.Hide(r.gameObject);
@@ -229,7 +238,7 @@ namespace LLASO.Packing
         public void Clear()
         {
             rides.Clear();
-            approvedUntil = 0f;
+            approvedUntil = wrongUntil = 0f;
         }
 
         // ---------------------------------------------------------------- riding
@@ -240,6 +249,7 @@ namespace LLASO.Packing
             if (Time.time >= nextLook) FindLoose();
             float limit = end;
             Ride under = null;
+            BravoStation bravo = BravoStation.Instance;
             foreach (Ride r in rides)
             {
                 if (r.bag == null) continue;
@@ -250,7 +260,7 @@ namespace LLASO.Packing
                 else if (!past && r.s >= scanAt - UnderIt)       // right under it, or nearly when the ones in front of it wait
                 {
                     under = r;
-                    r.scan += Time.deltaTime;
+                    r.scan += Time.deltaTime * (bravo != null ? bravo.Speed : 1f);
                 }
                 limit = r.s - r.half - Gap;
 
@@ -260,7 +270,8 @@ namespace LLASO.Packing
                 r.bag.Body.position = r.bag.transform.position = p;
                 r.bag.Body.rotation = r.bag.transform.rotation = Quaternion.Slerp(r.fromTurn, r.turn, k);
             }
-            if (under != null && under.scan >= ScanTime)
+            Scanning = under != null;
+            if (under != null && under.scan >= ScanTime && (bravo == null || bravo.Passes(under.bag)))
             {
                 CtbBag b = under.bag;
                 under = null;
@@ -314,6 +325,7 @@ namespace LLASO.Packing
         {
             Transform found = MachineAt(scanner);
             if (found == null) { Debug.LogWarning("Packing belt: the inspection machine wasn't found, so CTBs are inspected without its lights."); return; }
+            Machine = found;
             scanAt = At(found.position);                        // where it really stands
             foreach (Renderer r in found.GetComponentsInChildren<Renderer>())
             {
@@ -358,12 +370,12 @@ namespace LLASO.Packing
         // "scan" is how long it has been looking, below zero when nothing is there.
         void Light(float scan)
         {
-            bool looks = scan >= 0f, good = Time.time < approvedUntil;
+            bool waits = scan >= ScanTime, looks = scan >= 0f && !waits, good = Time.time < approvedUntil;      // it waits for the player
             foreach (GameObject g in beams) if (g != null && g.activeSelf != looks) g.SetActive(looks);
-            Set(amber, looks && Mathf.Repeat(scan, 0.5f) < 0.3f);
+            Set(amber, waits || (looks && Mathf.Repeat(scan, 0.5f) < 0.3f));
             Set(green, good);
             Set(screen, good);
-            Set(red, false);
+            Set(red, Time.time < wrongUntil);
         }
     }
 }

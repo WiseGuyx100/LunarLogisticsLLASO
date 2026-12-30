@@ -64,6 +64,17 @@ namespace LLASO.Sorting
             Put(Object.Instantiate(item.transform.GetChild(0).gameObject, table), item.size);       // only the looks, no physics
         }
 
+        // Anything else, a CTB for example. "model" has its middle in the middle. Returns the copy that turns.
+        public GameObject ShowCopy(GameObject model, Vector3 size)
+        {
+            Drop();
+            GameObject g = Object.Instantiate(model, table);
+            g.transform.localPosition = Vector3.up * (size.y / 2f);
+            g.transform.localRotation = Quaternion.identity;
+            Put(g, size);
+            return g;
+        }
+
         // For a supply that isn't in the world yet. It gets the same model as an ordered one.
         public void ShowNew(Supply supply)
         {
@@ -95,8 +106,9 @@ namespace LLASO.Sorting
             var made = new Dictionary<Material, Material>();
             MaterialPropertyBlock block = new MaterialPropertyBlock();
             block.SetFloat("_PictureOnly", 1f);
-            foreach (Renderer r in model.GetComponentsInChildren<Renderer>())
+            foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true))
             {
+                if (r.GetComponent<TMPro.TMP_Text>() != null) continue;         // words look after their own material
                 Material[] all = r.sharedMaterials;
                 for (int i = 0; i < all.Length; i++)
                 {

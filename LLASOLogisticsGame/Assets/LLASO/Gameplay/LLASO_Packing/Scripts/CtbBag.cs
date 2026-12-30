@@ -27,7 +27,16 @@ namespace LLASO.Packing
         public float Filled { get; private set; }               // 0 to 1, by volume
         public int Count { get { return contents.Count; } }
         public bool ByRobot { get; set; }                       // a robot packs it, or has packed it
-        public bool Scanned { get; set; }                       // it passed the inspection, and wasn't opened since
+        public GameObject ClosedLook { get { return closedLook; } }
+
+        // It passed the inspection, and wasn't opened since. Then all of its latches are locked.
+        public bool Scanned
+        {
+            get { return scanned; }
+            set { scanned = value; ShowLatches(value ? BravoStation.Latches(Kind) : 0); }
+        }
+        bool scanned;
+        CtbLook look;
         public bool Grown { get { return grown >= 1f; } }
 
         readonly List<Content> contents = new List<Content>();
@@ -50,6 +59,7 @@ namespace LLASO.Packing
             bag.Kind = kind;
             bag.Cargo = cargo;
             bag.Day = day;
+            bag.look = look;
             bag.box = g.AddComponent<BoxCollider>();
             bag.box.size = kind.size;
             bag.Body = g.AddComponent<Rigidbody>();
@@ -192,6 +202,19 @@ namespace LLASO.Packing
             lidGoal = 1f;
             PoseLid();
         }
+
+        // The first ones are locked, the others can't be seen. They are only made when there is something to see.
+        public void ShowLatches(int locked)
+        {
+            if (!hasLatches)
+            {
+                if (locked == 0) return;
+                look.AddLatches(closedLook.transform, Kind);
+                hasLatches = true;
+            }
+            CtbLook.ShowLatches(closedLook.transform, locked);
+        }
+        bool hasLatches;
 
         void BeOpen(bool open)
         {

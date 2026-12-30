@@ -17,6 +17,7 @@ namespace LLASO.Packing
         readonly Material body, liner;
         readonly Dictionary<CargoKind, Material> rims = new Dictionary<CargoKind, Material>(), plates = new Dictionary<CargoKind, Material>();
         readonly Material rimSource;
+        Material clip, clipBack;                    // the latches
         readonly List<Material> own = new List<Material>();
 
         public CtbLook(GameObject[] models, TMP_FontAsset font)
@@ -115,6 +116,40 @@ namespace LLASO.Packing
                 part.AddComponent<MeshRenderer>().sharedMaterial = IsRim(r) ? Rim(cargo) : r.sharedMaterial;
             }
             return g;
+        }
+
+        const string Latch = "Latch ";
+
+        // Two on the front, above the label, and on the big ones two on the back as well. All of them are open, so they can't be seen.
+        public void AddLatches(Transform parent, CtbKind kind)
+        {
+            if (clip == null)
+            {
+                clip = Copy(rimSource, new Color32(10, 214, 0, 255), 0.6f);
+                clipBack = Copy(rimSource, new Color32(14, 12, 24, 255), 0f);
+            }
+            Vector3 h = kind.size * 0.5f;
+            float high = Mathf.Min(0.075f, h.y * 0.36f);                        // the label leaves the upper quarter free
+            for (int i = 0; i < BravoStation.Latches(kind); i++)
+            {
+                Transform t = new GameObject(Latch + (i + 1)).transform;
+                t.SetParent(parent, false);
+                float face = i < 2 ? 1f : -1f;
+                t.localPosition = new Vector3((i % 2 == 0 ? -1f : 1f) * h.x * 0.45f, h.y * 0.75f, face * h.z);
+                Box(t, "Back", Vector3.zero, new Vector3(high * 1.5f, high, 0.008f), clipBack);
+                Box(t, "Clip", new Vector3(0f, 0f, face * 0.002f), new Vector3(high * 1.05f, high * 0.55f, 0.008f), clip);
+                t.gameObject.SetActive(false);
+            }
+        }
+
+        // Also for a copy of a closed CTB.
+        public static void ShowLatches(Transform closed, int locked)
+        {
+            foreach (Transform t in closed)
+            {
+                int n;
+                if (t.name.StartsWith(Latch) && int.TryParse(t.name.Substring(Latch.Length), out n)) t.gameObject.SetActive(n <= locked);
+            }
         }
 
         // A plate in the CTB's color on the top and on all four sides, so it can be read however the CTBs are stacked:

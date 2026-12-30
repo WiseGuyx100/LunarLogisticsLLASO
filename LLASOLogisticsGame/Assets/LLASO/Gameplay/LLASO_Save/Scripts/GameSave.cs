@@ -19,7 +19,7 @@ using UnityEngine.UI;
 namespace LLASO.Saving
 {
     // Saved games. Saves by itself every few seconds and when the game stops, and loads by itself when it starts.
-    //   training   what Alpha, Delta, Hotel and Bob have learned
+    //   training   what the robots have learned
     //   mission    the time played, money, orders, trucks, belts, carts, the red racks, CTBs, rolling racks, and every supply that lies around
     // There is always more than one complete file, because any of them can be cut off, locked or damaged:
     //   LLASO_Save.json   .new (not in place yet)   .older (the one before)   .last-play (as it was when the last Play started)
@@ -545,10 +545,11 @@ namespace LLASO.Saving
             foreach (ComputerScreen c in computers) if (c != null) c.inputLocked = false;
         }
 
-        // The seven lines on the screen.
+        // The eight lines on the screen.
         public string[] Summary()
         {
             AlphaStation alpha = AlphaStation.Instance;
+            BravoStation bravo = BravoStation.Instance;
             CartRobot delta = CartRobot.Instance;
             PackRobot hotel = PackRobot.Instance;
             RackRobot echo = RackRobot.Instance;
@@ -559,6 +560,7 @@ namespace LLASO.Saving
             {
                 loading != null && loading.Ready ? loading.Loaded + " of " + loading.Needed + " items loaded" : "-",
                 alpha != null && alpha.Ready ? "Knows " + alpha.Lessons.Known + " of " + alpha.Lessons.lessons.Count : "-",
+                bravo != null ? "Checks " + bravo.Known + " of " + bravo.Lessons.Count + " CTB sizes alone" : "-",
                 delta == null ? "-" : delta.Lesson.known ? "Moves the carts alone" : "Watched " + delta.Lesson.inARow + " of " + delta.Lesson.need,
                 hotel == null ? "-" : hotel.Lesson.known ? "Packs CTBs alone" : "Watched " + hotel.Lesson.inARow + " of " + hotel.Lesson.need,
                 echo == null ? "-" : echo.Lesson.known ? "Carries the racks alone" : "Watched " + echo.Lesson.inARow + " of " + echo.Lesson.need,
