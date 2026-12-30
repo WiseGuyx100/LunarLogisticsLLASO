@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 6;
+        public const int Version = 7;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 
@@ -317,7 +317,7 @@ namespace LLASO.RobotHangar
             PutBack();
             battery.Charge = 0f;
             Sparkle(r.Top, "glow_green");
-            Tell(r.Name + " is full of power again. The empty battery charges in the rack.", 4f);
+            Tell(r.Name + " is full of power again.", 3f);
         }
 
         public void Dress(HangarRobot r, HangarItem i)
@@ -369,7 +369,13 @@ namespace LLASO.RobotHangar
 
         void OnGUI()
         {
-            if (parts == null || Event.current.type != EventType.Repaint || PanelOpen || (focus != null && focus.InUse)) return;
+            if (parts == null || Event.current.type != EventType.Repaint) return;
+            if (CartStation.AtScreen)
+            {
+                if (message != null && Time.unscaledTime < messageUntil) CartStation.Small(message);
+                return;
+            }
+            if (PanelOpen || (focus != null && focus.InUse)) return;
             Tags();
             float size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * 0.038f)), h = size * 2.1f, y = Screen.height * 0.72f;
             if (message != null && Time.unscaledTime < messageUntil) CartStation.Line(message, null, Screen.height * 0.16f, size, h);

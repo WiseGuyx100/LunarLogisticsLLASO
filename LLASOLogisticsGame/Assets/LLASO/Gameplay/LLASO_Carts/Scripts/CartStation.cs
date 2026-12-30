@@ -20,7 +20,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 7;
+        public const int Version = 8;
 
         public static CartStation Instance { get; private set; }
 
@@ -308,8 +308,8 @@ namespace LLASO.Carts
         {
             if (b.told) return;
             b.told = true;
-            if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + " will get it.", 4f);
-            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it " + (b.kind == SupplyCart.Gear ? (StorageStation.Instance != null && StorageStation.Instance.HasBay ? "to Bob's bay." : "to the cargo container.") : "to the packing area."), 6f);
+            if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + "'s on it.", 3f);
+            else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it to " + (b.kind == SupplyCart.Gear ? (StorageStation.Instance != null && StorageStation.Instance.HasBay ? "Bob's bay." : "the container.") : "packing."), 5f);
         }
 
         // A supply stands at its cart. True when it dropped in.
@@ -347,6 +347,7 @@ namespace LLASO.Carts
 
         void Update()
         {
+            LookForScreens();
             if (!ready) return;
             foreach (Bay b in bays)
             {
@@ -892,12 +893,40 @@ namespace LLASO.Carts
             messageUntil = Time.unscaledTime + seconds;
         }
 
+        // The player looks at a screen: the office computer, Alpha's or the packing screen, the hangar's, the tablet, the chat, or
+        // through a robot's camera. Then messages are small and at the very bottom, so they cover nothing.
+        public static bool AtScreen { get { return Instance != null && Instance.screenFor > 0.1f; } }
+        float screenFor;                                        // a moment, because some scripts switch the chat on for one frame
+
+        void LookForScreens()
+        {
+            bool now = (focus != null && focus.InUse) || AIHelper.IsChatOpen || RobotControlHub.Controlled != null || TabletToggle.IsOut;
+            screenFor = now ? screenFor + Time.unscaledDeltaTime : 0f;
+        }
+
+        static int smallFrame = -1, smallRow;
+
+        // The first one of a frame is the lowest, the next ones come above it.
+        public static void Small(string words)
+        {
+            smallRow = smallFrame == Time.frameCount ? smallRow + 1 : 0;
+            smallFrame = Time.frameCount;
+            float size = Mathf.Max(12f, Screen.height * 0.0185f), h = size * 1.4f;
+            float under = RobotControlHub.Controlled != null ? Screen.height * 0.13f : 3f;      // a steered robot has its battery there
+            Line(words, null, Screen.height - under - (h + 6f) * (smallRow + 1), size, h);
+        }
+
         void OnGUI()
         {
-            if (!ready || Event.current.type != EventType.Repaint || (focus != null && focus.InUse)) return;
+            if (!ready || Event.current.type != EventType.Repaint) return;
+            if (AtScreen)
+            {
+                if (message != null && Time.unscaledTime < messageUntil) Small(message);
+                if (focus != null && focus.InUse) return;
+            }
             float size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * 0.038f)), y = Screen.height * 0.72f, h = size * 2.1f;
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            if (message != null && Time.unscaledTime < messageUntil) Line(message, false, Screen.height * 0.16f, size, h);        // high up: E has its line below
+            if (!AtScreen && message != null && Time.unscaledTime < messageUntil) Line(message, false, Screen.height * 0.16f, size, h);        // high up: E has its line below
             SupplyCart shown = pushing != null ? pushing : action != Do.Nothing ? cart : null;
             if (shown == null && action != Do.Nothing && prompt != "") Line(prompt, action != Do.Explain, y, size, h);
             if (shown == null) return;

@@ -89,6 +89,14 @@ namespace LLASO.Loading
             return r == null || (r.Count == 0 && r.At <= 0f && r != pushed && r != rolling && !(waiting != Do.Nothing && rack == r) && !byThemselves.Contains(r));
         }
 
+        // The rack there that the player has filled, when it could go in and nobody has it in hand. Else null.
+        public CargoRack MayRollIn(int i)
+        {
+            CargoRack r = AtSpot(i);
+            if (!ready || r == null || r.Count == 0 || r.Carried || r.At > 0f || r == pushed || r == rolling || r == gliding || r == leavingFrom || byThemselves.Contains(r)) return null;
+            return (waiting != Do.Nothing && rack == r) || TooMuch(r) || RoomInside <= 0 ? null : r;
+        }
+
         // The empty rack folds away, and no new one comes before Echo has put down what it brings.
         public bool Keep(int i)
         {

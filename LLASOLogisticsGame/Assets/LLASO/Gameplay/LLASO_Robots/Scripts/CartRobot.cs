@@ -19,7 +19,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public partial class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 12;
+        public const int Version = 13;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -308,13 +308,13 @@ namespace LLASO.Robots
             return new Vector2(Mathf.Max(0f, Mathf.Abs(p.x) - half.x), Mathf.Max(0f, Mathf.Abs(p.z) - half.z)).magnitude;
         }
 
-        string Where(SupplyCart c) { return IsGear(c) ? (toBob ? "in Bob's bay" : "by the cargo container") : "in the packing area"; }
+        string Where(SupplyCart c) { return IsGear(c) ? (toBob ? "in Bob's bay" : "by the container") : "at packing"; }
 
         // Why this one doesn't go to packing like all the others.
         string Why(SupplyCart c)
         {
             if (!IsGear(c)) return "";
-            return " Water tanks and gear never go in a CTB, so they skip packing. " + (toBob ? "Bob lifts them right onto a rack." : "They go straight onto the racks.");
+            return " Tanks and gear skip packing.";
         }
 
         static float Flat(Vector3 v) { return new Vector2(v.x, v.z).magnitude; }
@@ -336,7 +336,7 @@ namespace LLASO.Robots
                 if (!lesson.known && !w.fromPlace) return;
                 if (!lesson.known) lesson.Mistake();
                 oopsUntil = Time.time + 5f;
-                station.Tell(Name + " is confused. The " + c.Name + " belongs " + Where(c) + "." + Why(c) + (lesson.known ? "" : " It starts counting again."), IsGear(c) ? 11f : 7f);
+                station.Tell(Name + " is confused. The " + c.Name + " belongs " + Where(c) + "." + Why(c), IsGear(c) ? 7f : 5f);
                 return;
             }
             Pose2 p = Pose2.Of(c.transform);
@@ -346,13 +346,13 @@ namespace LLASO.Robots
             if (firstTime && Seen(c) != null && (lesson.known || IsGear(c)))
             {
                 gladUntil = Time.time + 5f;
-                station.Tell("That counts! " + Name + " knows now where the " + c.Name + " goes.", 6f);
+                station.Tell("That counts! " + Name + " knows the " + c.Name + "'s place.", 4f);
             }
             if (!w.fromPlace || lesson.known) return;
             bool wise = SupplyItem.AnyWise(c);
             if (lesson.Good(wise))
             {
-                station.Tell(RobotLesson.By(wise) + Name + " has learned to move carts! Like you, it takes " + habits.Order() + ".", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " can move carts now! First " + habits.Order() + ".", 6f);
                 AIHelper.Report("Taught the robot " + Name + " to move the sorted carts. It takes " + habits.Order() + ".");
             }
             else AIHelper.Report("The robot " + Name + " watched a good cart trip (" + lesson.inARow + " of " + lesson.need + ")");
@@ -695,7 +695,7 @@ namespace LLASO.Robots
             Vector3 at = IsGear(c) ? goalAt : byBench;           // it takes the first free place around it
             habits.Parked(KindOf(c), at.x, at.z, IsGear(c) ? goalTurn.eulerAngles.y : 0f);
             gladUntil = Time.time + 5f;
-            station.Tell(RobotLesson.By(true) + Name + " knows now where the " + c.Name + " goes.", 6f);
+            station.Tell(RobotLesson.By(true) + Name + " knows the " + c.Name + "'s place.", 4f);
             return true;
         }
 
@@ -727,7 +727,7 @@ namespace LLASO.Robots
                 if (Seen(c) == null && !(SupplyItem.AnyWise(c) && WorkOut(c)))
                 {
                     unknown = KindOf(c);
-                    if (!asked) station.Tell(Name + " doesn't know yet where the " + c.Name + " goes. It belongs " + Where(c) + "." + Why(c), IsGear(c) ? 11f : 8f);
+                    if (!asked) station.Tell("Show " + Name + " the " + c.Name + "'s place: " + Where(c) + "." + Why(c), IsGear(c) ? 7f : 5f);
                     asked = true;
                     continue;
                 }

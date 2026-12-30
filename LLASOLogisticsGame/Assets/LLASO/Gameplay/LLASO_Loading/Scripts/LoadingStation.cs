@@ -28,7 +28,7 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 8;
+        public const int Version = 9;
 
         [Header("LOADING VERSION 8 (December 30, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
@@ -793,7 +793,7 @@ namespace LLASO.Loading
             counts.Refresh();
             if (feed != null) TellScreens(counts, parked);
             bool all379 = counts.Needed > 0 && counts.Loaded >= counts.Needed;
-            if (all379 && !done) Tell("Everything is loaded! " + (tilt > balanced ? "Now balance both sides." : Unlocked > 0 ? "It is balanced. Now lock the racks with a red light." : "And it is balanced."), 10f);
+            if (all379 && !done) Tell("Everything is loaded! " + (tilt > balanced ? "Now balance it." : Unlocked > 0 ? "Now lock the red racks." : "And balanced."), 8f);
             done = all379;
         }
 
@@ -894,6 +894,11 @@ namespace LLASO.Loading
         {
             if (Event.current.type != EventType.Repaint) return;
             bool telling = message != null && Time.unscaledTime < messageUntil;
+            if (Carts.CartStation.AtScreen)
+            {
+                if (telling) Carts.CartStation.Small(message);
+                return;
+            }
             CargoRack shown = pushed != null ? pushed : rolling != null ? rolling : action != Do.Nothing ? rack : null;
             if (!telling && shown == null) return;
 

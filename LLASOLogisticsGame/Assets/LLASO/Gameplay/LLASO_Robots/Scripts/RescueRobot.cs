@@ -487,7 +487,7 @@ namespace LLASO.Robots
         {
             notBefore = Time.time + 8f;
             if (++failed < Tries) return;
-            station.Tell(Name + " can't get through, so " + b.name + " is repaired in the warehouse.", 9f);
+            station.Tell(b.name + " is repaired right here.", 5f);
             load = null;
             loadDrop = 0f;
             failed = 0;

@@ -326,7 +326,7 @@ namespace LLASO.Robots
             if (b.Steered)
             {
                 b.KeepOff();
-                if (Time.time > told) station.Tell(b.name + " is broken down. " + Help(b), 6f);
+                if (Time.time > told) station.Tell(b.name + " is broken. " + Help(b), 4f);
                 told = Time.time + 3f;
             }
             smoke.Show(b, Time.deltaTime);
@@ -336,13 +336,13 @@ namespace LLASO.Robots
             RobotPower battery = RobotPower.Of(b.name);
             if (battery != null) battery.Refill();
             Later();
-            station.Tell(b.name + " is repaired and goes back to work.", 7f);
+            station.Tell(b.name + " is fixed!", 4f);
             AIHelper.Report("The robot " + b.name + " was repaired and works again");
         }
 
         static string Help(Breakable b)
         {
-            return b.Where == Stands.OnTheFloor ? "Lift it onto the rescue pad with " + BobCrane.Name + "." : b.Where == Stands.OnThePad ? RescueRobot.Name + " fetches it." : "It is being taken care of.";
+            return b.Where == Stands.OnTheFloor ? "Lift it with " + BobCrane.Name + "." : b.Where == Stands.OnThePad ? RescueRobot.Name + " fetches it." : "Help is coming.";
         }
 
         // The robots wear out while they work, and one of them breaks down at a place where Bob can reach it.
@@ -406,7 +406,7 @@ namespace LLASO.Robots
             Breakable other = all.Find(x => x != b);
             turnOf = other != null ? other.name : "";
             bool knows = BobCrane.Instance != null && BobCrane.Instance.KnowsRescue;
-            station.Tell(b.name + " broke down! " + (knows ? BobCrane.Name + " lifts it out." : "Lift it onto the rescue pad with " + BobCrane.Name + "."), 10f);
+            station.Tell(b.name + " broke down! " + (knows ? BobCrane.Name + "'s on it." : "Lift it with " + BobCrane.Name + "."), 6f);
             AIHelper.Report("The robot " + b.name + " broke down in the warehouse");
         }
 

@@ -24,7 +24,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(218)]
     public class SupportRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 2;
+        public const int Version = 3;
         public const string Name = "Charlie";
         public static SupportRobot Instance { get; private set; }
 
@@ -191,7 +191,7 @@ namespace LLASO.Robots
             bool bob = BobCrane.Instance != null && BobCrane.Instance.KnowsRescue;
             bool foxtrot = RescueRobot.Instance != null && RescueRobot.Instance.Here;
             string who = bob && foxtrot ? BobCrane.Name + " and " + RescueRobot.Name : bob ? BobCrane.Name : foxtrot ? RescueRobot.Name : "";
-            if (b.Where == Stands.OnTheFloor) station.Tell(b.name + " broke down! " + (who != "" ? Name + " called " + who + "." : "") + (bob ? "" : " Lift it onto the rescue pad with " + BobCrane.Name + "."), 9f);
+            if (b.Where == Stands.OnTheFloor) station.Tell(b.name + " broke down! " + (bob || who != "" ? "Help is coming." : "") + (bob ? "" : " Lift it with " + BobCrane.Name + "."), 6f);
             AIHelper.Report("The robot " + Name + " called for help, because " + b.name + " broke down");
         }
 
@@ -205,7 +205,7 @@ namespace LLASO.Robots
             if (looked < LookFor) return;
             LooksAt = null;
             b.FoundOut();
-            station.Tell(Name + " found the problem: " + b.name + " has " + b.Fault + "." + (GameObject.Find("Point_Repair") != null ? " A " + b.Part + " at the repair dock fixes it at once." : ""), 9f);
+            station.Tell(b.name + " has " + b.Fault + "." + (GameObject.Find("Point_Repair") != null ? " Bring a " + b.Part + " to the dock." : ""), 6f);
             AIHelper.Report("The robot " + Name + " found out that " + b.name + " has " + b.Fault + ". A " + b.Part + " fixes it");
         }
 
@@ -246,7 +246,7 @@ namespace LLASO.Robots
                 s.now = now;
                 if (!now || Time.time - s.since < StuckFor || Time.time - s.told < 60f) continue;
                 s.told = Time.time;
-                station.Tell(Name + " sees that " + p.Name + " can't get through. Something is in its way.", 6f);
+                station.Tell(p.Name + " can't get through.", 4f);
             }
         }
 

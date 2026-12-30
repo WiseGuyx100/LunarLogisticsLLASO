@@ -24,7 +24,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(217)]
     public class RackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 3;
+        public const int Version = 4;
         public const string Name = "Echo";
         public static RackRobot Instance { get; private set; }
 
@@ -53,6 +53,8 @@ namespace LLASO.Robots
         Bounds size;                                            // in metres, seen from the robot
         Pose2 home, wait;
         bool hasWait;
+        readonly List<Pose2> noWait = new List<Pose2>();        // it couldn't get there
+        float waitFrom, wideness, tallness;
 
         [Serializable]
         class Memory { public RobotLesson lesson; public List<float> goesAt = new List<float>(); }
@@ -121,6 +123,8 @@ namespace LLASO.Robots
             body = bot.GetComponent<CharacterController>();
             NotItself();
             size = ParkedRobot.Measure(bot.transform);
+            wideness = body.radius;
+            tallness = body.height;
             Power = RobotPower.Add(bot, Name, gameObject, () => loads.Count > 0);
             Power.placed = NotItself;                           // Unity forgets it when a collider was off
             Power.keep = s => s.onBreak = onBreak;
@@ -148,7 +152,7 @@ namespace LLASO.Robots
         void Start()
         {
             GameSave.Also(Name, () => JsonUtility.ToJson(memory), Remember);
-            StartCoroutine(Life());
+            StartCoroutine(Alive());
             Debug.Log("Echo: rack lessons version " + Version + " are running. It learns after " + Lesson.need + " good racks in a row.");
         }
 
@@ -185,8 +189,14 @@ namespace LLASO.Robots
             doing = waitsFor = "";
             body.stepOffset = 0.05f;
             if (low != null && low.Map.Ready && high.Map.Ready) { low.Reset(); high.Reset(); Use(low); }
-            else low = high = null;                             // it was still measuring
-            if (isActiveAndEnabled) StartCoroutine(Life());
+            else                                                // it was still measuring
+            {
+                low = high = null;
+                RobotDriver.Forget(bot.transform);
+            }
+            hasWait = false;
+            noWait.Clear();
+            if (isActiveAndEnabled) StartCoroutine(Alive());
         }
 
         // From a saved game: the rack was on its back. Echo goes back to where it stood with it.
@@ -239,14 +249,14 @@ namespace LLASO.Robots
             {
                 Lesson.Mistake();
                 oopsUntil = Time.time + 5f;
-                station.Tell(Name + " is confused. A rack with an earlier day is stuck behind this one now. It starts counting again.", 7f);
+                station.Tell(Name + " is confused: an earlier day is stuck behind it.", 5f);
                 return;
             }
             bool wise = SupplyItem.AnyWise(r);
             if (Lesson.Good(wise))
             {
                 gladUntil = Time.time + 5f;
-                station.Tell(RobotLesson.By(wise) + Name + " has learned to carry the racks! It takes up to two at once.", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " can carry racks now!", 5f);
                 AIHelper.Report("Taught the robot " + Name + " to carry the rolling racks to the container.");
             }
             else AIHelper.Report("The robot " + Name + " watched a rack roll into the container (" + Lesson.inARow + " of " + Lesson.need + ")");
@@ -257,9 +267,42 @@ namespace LLASO.Robots
         void Update()
         {
             loads.RemoveAll(l => l.rack == null);
+            Slim(!Off);
+            if (Time.time > nextRoll) { nextRoll = Time.time + 1f; MakeSpots(); }
             if (low == null) return;
             low.pace = Power.Pace(false);
             high.pace = Power.Pace(true);
+        }
+
+        // The team's round body for Echo is wider than Echo itself, and almost twice as high. It got caught on things that Echo fits past or
+        // under, and Echo stood there for ever. While it drives by itself it looks with its real shape, so the round one can be small.
+        void Slim(bool slim)
+        {
+            if (wideness <= 0f) return;
+            float r = slim ? wideness * 0.5f : wideness, h = Mathf.Max(slim ? tallness * 0.5f : tallness, 2f * r);
+            if (Mathf.Abs(body.radius - r) < 0.001f && Mathf.Abs(body.height - h) < 0.001f) return;
+            body.radius = r;
+            body.height = h;
+            body.center = new Vector3(0f, h * 0.5f, 0f);
+        }
+
+        float nextRoll;
+
+        // Both loading spots have a rack that the player filled, so Echo can't bring its own one. When nobody works on them any more, the
+        // fuller one rolls in.
+        void MakeSpots()
+        {
+            if (!Works || (loads.Count == 0 && waitsFor != SpotsInUse) || racks.SpotFree(0) || racks.SpotFree(1) || racks.RackAtDoor || standing.Count > 0) return;
+            CargoRack best = null;
+            for (int i = 0; i < 2; i++)
+            {
+                CargoRack r = racks.MayRollIn(i);
+                if (r == null || Time.time - r.ChangedAt < 45f || PlayerAway(r.transform.position) < 3.5f) continue;
+                if (best == null || r.Load > best.Load) best = r;
+            }
+            if (best == null) return;
+            best.Strap(true);
+            racks.RollIn(best);
         }
 
         void LateUpdate()
@@ -386,22 +429,29 @@ namespace LLASO.Robots
             if (!hasWait) yield return FindWaitPlace();
         }
 
-        // In the hall, where it sees the container's door and isn't in anybody's way.
+        // In the hall, where it sees the container's door and isn't in anybody's way. When things stand on all of the good places, it takes
+        // any other one near there.
         IEnumerator FindWaitPlace()
         {
             yield return low.Look();
+            waitFrom = Time.time;
             Transform c = racks.Container;                      // its +X goes out of the door
-            foreach (Vector2 p in new[] { new Vector2(7.6f, 4.2f), new Vector2(7.6f, -4.2f), new Vector2(8.6f, 5.2f), new Vector2(8.6f, -5.2f), new Vector2(6.6f, 6f), new Vector2(6.6f, -6f), new Vector2(10f, 3f), new Vector2(10f, -3f), new Vector2(5f, 7f), new Vector2(5f, -7f) })
+            var places = new List<Vector2> { new Vector2(7.6f, 4.2f), new Vector2(7.6f, -4.2f), new Vector2(8.6f, 5.2f), new Vector2(8.6f, -5.2f), new Vector2(6.6f, 6f), new Vector2(6.6f, -6f), new Vector2(10f, 3f), new Vector2(10f, -3f), new Vector2(5f, 7f), new Vector2(5f, -7f) };
+            for (float far = 6f; far < 20f; far += 1f) for (float side = 0f; side < 17f; side += 1f) { places.Add(new Vector2(far, side)); places.Add(new Vector2(far, -side)); }
+            Pose2 me = low.At;
+            low.Map.Spread(me.x, me.z, low.Alone.Slim * 0.9f);  // where it can get to from here
+            foreach (Vector2 p in places)
             {
                 Vector3 at = c.TransformPoint(new Vector3(p.x, 0f, p.y));
-                if (low.Map.Room(at.x, at.z) < low.Alone.Reach + 0.2f) continue;
+                if (low.Map.Room(at.x, at.z) < low.Alone.Reach + 0.2f || noWait.Exists(w => w.Distance(new Pose2(at.x, at.z, 0f)) < 2f) || !low.Map.Reached(at.x, at.z)) continue;
                 wait = new Pose2(at.x, at.z, 0f);
                 wait.turn = Toward(wait, c.TransformPoint(new Vector3(2f, 0f, 0f)));
                 hasWait = true;
                 yield break;
             }
-            wait = home;
+            wait = home;                                        // it looks again in a moment
             hasWait = true;
+            noWait.Clear();
         }
 
         static float Toward(Pose2 p, Vector3 to) { return Mathf.Atan2(to.x - p.x, to.z - p.z) * Mathf.Rad2Deg; }
@@ -410,6 +460,42 @@ namespace LLASO.Robots
         static IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null; }
 
         // ---------------------------------------------------------------- its day
+
+        // An error in the middle of a job would leave it standing there for the rest of the game. So it is written in the Console, and Echo
+        // starts its day again.
+        IEnumerator Alive()
+        {
+            while (true)
+            {
+                var steps = new Stack<IEnumerator>();
+                steps.Push(Life());
+                while (steps.Count > 0)
+                {
+                    object next = null;
+                    bool more;
+                    try
+                    {
+                        more = steps.Peek().MoveNext();
+                        if (more) next = steps.Peek().Current;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogException(e, this);
+                        break;
+                    }
+                    if (!more) { steps.Pop(); continue; }
+                    IEnumerator inner = next as IEnumerator;
+                    if (inner != null) steps.Push(inner);
+                    else yield return next;
+                }
+                without = null;
+                clearing[0] = clearing[1] = asked = false;
+                for (int i = 0; i < 2; i++) if (!standing.Exists(s => s.spot == i)) racks.KeepNot(i);
+                foreach (CargoRack r in racks.Racks)            // the one it was about to lift
+                    if (r != null && r.Carried && r.OnEcho == 0 && !standing.Exists(s => s.rack == r)) SetDown(r, -1);
+                yield return Pause(2f);
+            }
+        }
 
         IEnumerator Life()
         {
@@ -487,6 +573,9 @@ namespace LLASO.Robots
         {
             bool stay = !onBreak;
             Pose2 now = Pose2.Of(bot.transform);
+            if (stay && Time.time - waitFrom > 15f && wait.Distance(home) < 0.1f) hasWait = false;        // there was no place
+            if (!hasWait) yield return Prepare();
+            if (now.Distance(stay ? wait : home) < 0.6f) low.Settled();
             if (Time.time < restAgain || low.Aside || now.Distance(stay ? wait : home) < 0.6f)
             {
                 low.polite = true;
@@ -505,10 +594,18 @@ namespace LLASO.Robots
             if (stay) yield return low.GoTo(wait);
             else yield return Power.Park(low);
             body.stepOffset = 0.05f;
-            if (low.Result == Trip.NoWay) restAgain = Time.time + 8f;
+            if (low.Result == Trip.Arrived) noWait.Clear();
+            if (low.Result != Trip.NoWay) yield break;
+            restAgain = Time.time + 4f;
+            if (!stay) yield break;
+            if (noWait.Count > 9) noWait.Clear();
+            noWait.Add(wait);                                   // something stands there now. It waits somewhere else
+            hasWait = false;
         }
 
         // ---------------------------------------------------------------- which rack
+
+        const string SpotsInUse = "Both spots are in use";
 
         // The later the day, the farther in it goes, so that one comes first.
         CargoRack Choose()
@@ -523,7 +620,7 @@ namespace LLASO.Robots
                 if (room <= 0) { waitsFor = "The container is full"; return null; }
                 if (!IsReady(r)) { if (waitsFor == "") waitsFor = "Waiting for a full rack"; continue; }
                 if (later.ContainsKey(r)) { waitsFor = "I can't get under a rack"; continue; }
-                if (!racks.SpotFree(0) && !racks.SpotFree(1)) { waitsFor = "Both loading spots are in use"; continue; }
+                if (!racks.SpotFree(0) && !racks.SpotFree(1)) { waitsFor = SpotsInUse; continue; }
                 if (best == null || r.FirstDay > best.FirstDay || (r.FirstDay == best.FirstDay && r.Load > best.Load)) best = r;
             }
             return best;
@@ -592,6 +689,7 @@ namespace LLASO.Robots
             {
                 without = r;
                 yield return low.Look();
+                if (r == null) { without = null; yield break; }
                 bool fits = Stands(r) && low.Alone.Fits(low.Map, w.before.Moved(0f, w.metres)) && low.Alone.Fits(low.Map, w.before.Moved(0f, w.metres * 0.5f)) && low.Alone.Fits(low.Map, w.before);
                 if (fits)
                 {
@@ -799,7 +897,7 @@ namespace LLASO.Robots
                     yield break;
                 }
             }
-            doing = !racks.SpotFree(0) && !racks.SpotFree(1) ? "Both loading spots are in use" : "I can't get through";
+            doing = !racks.SpotFree(0) && !racks.SpotFree(1) ? SpotsInUse : "I can't get through";
             yield return Pause(2f);
         }
 

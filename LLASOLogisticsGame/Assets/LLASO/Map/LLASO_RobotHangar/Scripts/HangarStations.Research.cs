@@ -40,12 +40,7 @@ namespace LLASO.RobotHangar
             }
         }
 
-        public bool Open(Upgrade u)
-        {
-            if (ShutBy(u) != null) return false;
-            foreach (string n in u.needs) if (!Knows(n)) return false;
-            return u.needsOne.Length == 0 || Array.Exists(u.needsOne, Knows);
-        }
+        public bool Open(Upgrade u) { return ResearchTree.Open(u, Knows); }
 
         // What was bought instead of it, or null.
         public Upgrade ShutBy(Upgrade u) { return ResearchTree.ShutBy(u, Knows); }

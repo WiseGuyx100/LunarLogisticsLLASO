@@ -26,7 +26,7 @@ namespace LLASO.Storage
     [DefaultExecutionOrder(210)]            // after Delta and Hotel
     public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot, IComputerLinkRobot
     {
-        public const int Version = 6;
+        public const int Version = 7;
         public const string Name = "Bob";
         public static BobCrane Instance { get; private set; }
 
@@ -582,7 +582,7 @@ namespace LLASO.Storage
             bool wise = SupplyItem.AnyWise(t.body);
             if (lesson.Good(wise))
             {
-                station.Tell(RobotLesson.By(wise) + Name + " has learned to lift the heavy cargo! He fills the rack, and you roll it to the container.", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " can lift heavy cargo now!", 5f);
                 AIHelper.Report("Taught the crane " + Name + " to lift the heavy cargo onto a rolling rack.");
             }
             else AIHelper.Report("The crane " + Name + " learned from a good lift (" + lesson.inARow + " of " + lesson.need + ")");
@@ -590,16 +590,16 @@ namespace LLASO.Storage
 
         void Rescued(HeavyThing t)
         {
-            if (!byPlayer || rescue.known) { if (byPlayer) station.Tell(RescueRobot.Name + " brings " + t.Name + " to the hangar.", 6f); return; }
+            if (!byPlayer || rescue.known) { if (byPlayer) station.Tell(RescueRobot.Name + " takes " + t.Name + " to the hangar.", 4f); return; }
             gladUntil = Time.time + 4f;
             if (rescue.Good())
             {
-                station.Tell(Name + " has learned to rescue robots! Next time he does it by himself.", 9f);
+                station.Tell(Name + " can rescue robots now!", 5f);
                 AIHelper.Report("Taught the crane " + Name + " to rescue broken robots.");
             }
             else
             {
-                station.Tell("Good rescue! " + RescueRobot.Name + " brings " + t.Name + " to the hangar.", 7f);
+                station.Tell("Good rescue! " + RescueRobot.Name + " takes it from here.", 5f);
                 AIHelper.Report("The crane " + Name + " learned from a rescue (" + rescue.inARow + " of " + rescue.need + ")");
             }
         }
@@ -844,7 +844,7 @@ namespace LLASO.Storage
                 break;
             }
             rackFull = left && job == null;
-            if (rackFull && !toldFull) station.Tell(Name + "'s rack is full. Roll it to the container.", 7f);
+            if (rackFull && !toldFull) station.Tell(Name + "'s rack is full. Roll it out.", 5f);
             toldFull = rackFull;
             return job != null;
         }

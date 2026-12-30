@@ -22,7 +22,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(-185)]           // after LoadingStation
     public class GolfRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 2;
+        public const int Version = 3;
         public const string Name = "Golf";
         public static GolfRobot Instance { get; private set; }
 
@@ -171,7 +171,7 @@ namespace LLASO.Robots
             wrong.Add(r);
             Lesson.Mistake();
             oopsUntil = Time.time + 5f;
-            if (RackRobot.Instance == null || RackRobot.Instance.Lesson.known) Tell(Name + " is confused. A rack with an earlier day is stuck behind this one now. It starts counting again.", 7f);
+            if (RackRobot.Instance == null || RackRobot.Instance.Lesson.known) Tell(Name + " is confused: an earlier day is stuck behind it.", 5f);
         }
 
         void PlayerLocked(CargoRack r)
@@ -181,7 +181,7 @@ namespace LLASO.Robots
             if (Lesson.Good(wise))
             {
                 gladUntil = Time.time + 5f;
-                Tell(RobotLesson.By(wise) + Name + " has learned to install the racks! Roll one to the door, and let go.", 9f);
+                Tell(RobotLesson.By(wise) + Name + " can install racks now! Let go at the door.", 6f);
                 AIHelper.Report("Taught the robot " + Name + " to install the racks in the container.");
             }
             else AIHelper.Report("The robot " + Name + " watched a rack being installed (" + Lesson.inARow + " of " + Lesson.need + ")");

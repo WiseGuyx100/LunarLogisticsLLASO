@@ -156,7 +156,7 @@ namespace LLASO.RobotHangar
         void DrawBranch(Transform f, Branch b, float top)
         {
             List<Upgrade> mine = ResearchTree.All.FindAll(u => u.robot == b.robot);
-            int done = mine.FindAll(u => hangar.Knows(u.id)).Count;
+            int done = mine.FindAll(u => hangar.Knows(u.id)).Count, most = ResearchTree.Most(b.robot, hangar.Knows);
             Look.Box("Strip", f, 0f, top, ViewWide, RowHigh, Fade(Color.Lerp(Dark, b.color, 0.16f), 0.82f));
             Look.Box("Color", f, 0f, top, 8f, RowHigh, b.color);
 
@@ -170,7 +170,7 @@ namespace LLASO.RobotHangar
             Look.Box("Name Back", f, 12f, top + 192f, Card - 12f, 124f, Color.Lerp(Dark, b.color, 0.16f));
             Look.Text("Name", f, font, 12f, top + 192f, Card - 12f, 58f, b.robot, 64f, Color.white, TextAlignmentOptions.Center);
             Look.Text("Job", f, font, 12f, top + 246f, Card - 12f, 34f, b.job, 31f, Look.Soft, TextAlignmentOptions.Center);
-            Look.Text("Done", f, font, 12f, top + 278f, Card - 12f, 36f, done + " / " + mine.Count, 36f, done > 0 ? (Color)b.color : Look.Soft, TextAlignmentOptions.Center);
+            Look.Text("Done", f, font, 12f, top + 278f, Card - 12f, 36f, done >= most ? "MAX" : done + " / " + most, 36f, done >= most ? Gold : done > 0 ? (Color)b.color : Look.Soft, TextAlignmentOptions.Center);
 
             // How big everything can be. With many columns, or many upgrades above each other, it gets smaller by itself.
             var columns = new List<List<Upgrade>>();
@@ -180,9 +180,9 @@ namespace LLASO.RobotHangar
                 while (columns.Count <= c) columns.Add(new List<Upgrade>());
                 columns[c].Add(u);
             }
-            int most = 1;
-            foreach (List<Upgrade> c in columns) most = Mathf.Max(most, c.Count);
-            float step = Mathf.Min(MostStep, (ViewWide - TreeX - 8f) / Mathf.Max(1, columns.Count)), high = RowHigh / most;
+            int stack = 1;
+            foreach (List<Upgrade> c in columns) stack = Mathf.Max(stack, c.Count);
+            float step = Mathf.Min(MostStep, (ViewWide - TreeX - 8f) / Mathf.Max(1, columns.Count)), high = RowHigh / stack;
             float tile = Mathf.Floor(Mathf.Min(MostTile, Mathf.Min(step * 0.6f, high - NameHigh - 18f))), max = Mathf.Min(MaxTile, tile + 20f, high - NameHigh - 16f);
             for (int c = 0; c < columns.Count; c++)
                 for (int k = 0; k < columns[c].Count; k++)
@@ -332,11 +332,11 @@ namespace LLASO.RobotHangar
             Picture("Edge", t, 36f, tileY, tile, tile, chosen != null && chosen.max ? "ui_gold" : "ui_edge", chosen != null && chosen.max ? Color.white : color);
             if (chosen == null)
             {
-                List<Upgrade> mine = ResearchTree.All.FindAll(u => u.robot == b.robot);
+                int done = ResearchTree.All.FindAll(u => u.robot == b.robot && hangar.Knows(u.id)).Count, most = ResearchTree.Most(b.robot, hangar.Knows);
                 Picture("Picture", t, 52f, tileY + 16f, 144f, 144f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
                 Look.Text("Title", t, font, textX, 38f, textWide, 64f, b.robot, 68f, Color.white);
                 Look.Text("Words", t, font, textX, 106f, textWide, 50f, b.job + ".", 44f, Look.Soft);
-                Look.Text("More", t, font, textX, 156f, textWide, 46f, mine.FindAll(u => hangar.Knows(u.id)).Count + " of " + mine.Count + " upgrades researched", 40f, color);
+                Look.Text("More", t, font, textX, 156f, textWide, 46f, done >= most ? "MAX. Nothing left to research" : done + " of " + most + " upgrades researched", 40f, color);
                 return;
             }
             Upgrade one = chosen;

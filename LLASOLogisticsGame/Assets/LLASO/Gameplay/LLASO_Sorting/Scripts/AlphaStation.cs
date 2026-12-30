@@ -19,7 +19,7 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 11;
+        public const int Version = 12;
 
         [Header("VERSION 10 (December 30, 2026). These fill in by themselves.")]
         public TextAsset catalog;
@@ -504,6 +504,11 @@ namespace LLASO.Sorting
             if (open || Event.current.type != EventType.Repaint) return;
             bool telling = message != null && Time.unscaledTime < messageUntil;
             if (!prompt && !telling) return;
+            if (CartStation.AtScreen)
+            {
+                if (telling) CartStation.Small(message);
+                return;
+            }
             int size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * 0.038f));
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             style.fontSize = size;

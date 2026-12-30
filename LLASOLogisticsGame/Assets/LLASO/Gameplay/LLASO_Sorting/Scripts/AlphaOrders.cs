@@ -97,7 +97,7 @@ namespace LLASO.Sorting
             int n = Order(list);
             if (n == 0 || told == day.day) return;
             told = day.day;
-            Say("Alpha ordered day " + day.day + " for you: " + n + (n == 1 ? " part." : " parts."), 6f);
+            Say("Alpha ordered day " + day.day + ": " + n + (n == 1 ? " part." : " parts."), 5f);
         }
 
         static void Say(string text, float seconds) { if (CartStation.Instance != null) CartStation.Instance.Tell(text, seconds); }
@@ -112,7 +112,7 @@ namespace LLASO.Sorting
             if (paid.Count < list.Count && Time.time >= nextPoor)
             {
                 nextPoor = Time.time + 60f;
-                Say("Alpha can't order everything. There isn't enough money.", 6f);
+                Say("Alpha needs more money to order.", 5f);
             }
             return paid.Count;
         }

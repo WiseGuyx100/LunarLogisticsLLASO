@@ -191,7 +191,7 @@ namespace LLASO.RobotHangar
 
         void SendForCheck(HangarRobot r)
         {
-            Send(r, Where.Dock, "CHECK", 5f, "glow_amber", () => { r.CheckedUntil = Time.time + CheckLasts; r.Refill(); r.Tune(); }, () => Tell(r.Name + " is checked and full of power.", 4f));
+            Send(r, Where.Dock, "CHECK", 5f, "glow_amber", () => { r.CheckedUntil = Time.time + CheckLasts; r.Refill(); r.Tune(); }, () => Tell(r.Name + " is checked and charged.", 3f));
         }
 
         void SendToCharge(HangarRobot r)
@@ -207,12 +207,12 @@ namespace LLASO.RobotHangar
             if (m.point == null) return false;
             if (m.job != null || (where == Where.Dock && DockTaken))
             {
-                Tell("The " + m.name + " is in use. Wait a moment.", 4f);
+                Tell("The " + m.name + " is in use.", 3f);
                 return false;
             }
             m.job = new Job { where = where, robot = r, doing = doing, seconds = seconds, glow = glow, change = change, done = done };
             Call(m);
-            Tell(r.Near(m.point.position, 0.7f) ? r.Name + " is at the " + m.name + "." : r.Visiting ? r.Name + " comes to the " + m.name + " as soon as it can." : "Steer " + r.Name + " to the " + m.name + ".", 5f);
+            Tell(r.Near(m.point.position, 0.7f) ? r.Name + " is at the " + m.name + "." : r.Visiting ? r.Name + " is coming to the " + m.name + "." : "Steer " + r.Name + " to the " + m.name + ".", 5f);
             return true;
         }
 
@@ -289,11 +289,11 @@ namespace LLASO.RobotHangar
 
         void Repair(HangarRobot r)
         {
-            if (RobotLink.RepairProgress <= 0f) { Tell("One moment, " + r.Name + " isn't in place yet.", 4f); return; }    // still on the forks
+            if (RobotLink.RepairProgress <= 0f) { Tell(r.Name + " isn't in place yet.", 3f); return; }    // still on the forks
             RobotLink.FinishRepair();
             PutBack();
             Sparkle(r.Top, "glow_amber");
-            Tell(r.Name + " is repaired. Thanks to you.", 4f);
+            Tell(r.Name + " is fixed, thanks to you!", 4f);
         }
 
         // With the toolbox, wherever the robot stands. At the dock its battery is filled too.
@@ -302,7 +302,7 @@ namespace LLASO.RobotHangar
             r.CheckedUntil = Time.time + CheckLasts;
             r.Tune();
             Sparkle(r.Top, "glow_amber");
-            Tell(r.Name + " is checked. It breaks down half as often for " + Mathf.RoundToInt(CheckLasts / 60f) + " minutes.", 4f);
+            Tell(r.Name + " is checked. Fewer breakdowns for " + Mathf.RoundToInt(CheckLasts / 60f) + " minutes.", 4f);
         }
 
         // ---------------------------------------------------------------- everything that moves

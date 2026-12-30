@@ -157,6 +157,34 @@ namespace LLASO.RobotHangar
             foreach (string n in u.needsOne) yield return n;
         }
 
+        // How many of a robot's upgrades somebody can have in the end, with what was bought already. Some of them lock others out.
+        public static int Most(string robot, Func<string, bool> knows)
+        {
+            List<Upgrade> mine = All.FindAll(u => u.robot == robot);
+            long have = 0;
+            for (int i = 0; i < mine.Count; i++) if (knows(mine[i].id)) have |= 1L << i;
+            return Most(mine, have, knows, new HashSet<long>());
+        }
+
+        static int Most(List<Upgrade> mine, long have, Func<string, bool> knows, HashSet<long> seen)
+        {
+            int most = 0;
+            for (int i = 0; i < mine.Count; i++) if ((have & 1L << i) != 0) most++;
+            if (!seen.Add(have)) return most;
+            Func<string, bool> then = id => { int k = mine.FindIndex(u => u.id == id); return k < 0 ? knows(id) : (have & 1L << k) != 0; };
+            for (int i = 0; i < mine.Count; i++)
+                if ((have & 1L << i) == 0 && Open(mine[i], then)) most = Mathf.Max(most, Most(mine, have | 1L << i, knows, seen));
+            return most;
+        }
+
+        // Everything it needs is there, and nothing locks it out.
+        public static bool Open(Upgrade u, Func<string, bool> knows)
+        {
+            if (ShutBy(u, knows) != null) return false;
+            foreach (string n in u.needs) if (!knows(n)) return false;
+            return u.needsOne.Length == 0 || Array.Exists(u.needsOne, n => knows(n));
+        }
+
         // The researched upgrade that locks this one out for good, or null. Whatever needs a locked one is locked with it.
         public static Upgrade ShutBy(Upgrade u, Func<string, bool> knows) { return ShutBy(u, knows, 0); }
 

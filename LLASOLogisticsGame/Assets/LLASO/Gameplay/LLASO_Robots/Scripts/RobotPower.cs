@@ -208,7 +208,7 @@ namespace LLASO.Robots
             if (driver.Result == Trip.NoWay)                    // it works on with what is left
             {
                 notBefore = Time.time + 20f;
-                if (++noWay == 2 && CartStation.Instance != null) CartStation.Instance.Tell(Name + " can't get to its charging station.", 7f);
+                if (++noWay == 2 && CartStation.Instance != null) CartStation.Instance.Tell(Name + " can't reach its charger.", 4f);
                 yield break;
             }
             if (driver.Result != Trip.Arrived) yield break;
@@ -268,7 +268,7 @@ namespace LLASO.Robots
             driver.Reset();
             PutNear(Station, Ground);
             offFor = 0f;
-            if (CartStation.Instance != null) CartStation.Instance.Tell(Name + " was lost, so it starts again at its station.", 7f);
+            if (CartStation.Instance != null) CartStation.Instance.Tell(Name + " was lost. It's back in the hangar.", 4f);
             yield return Pause(1f, off);
         }
 
@@ -345,7 +345,7 @@ namespace LLASO.Robots
             Box(new Rect(x - 10f * u, y - 10f * u, wide + 20f * u, 46f * u), Dark);
             int lit = BlocksOf(Level);
             for (int i = 0; i < Blocks; i++) Box(new Rect(x + i * (w + gap), y, w, 26f * u), i >= lit ? Off : Low ? Red : Green);
-            string words = Charging ? "Charging" : Low ? "Battery low. Its charging station is in the hangar." : "";
+            string words = Charging ? "Charging" : Low ? "Battery low. Charge it in the hangar." : "";
             if (words != "") CartStation.Line(words, null, y - 70f * u, 26f * u, 50f * u);
         }
 

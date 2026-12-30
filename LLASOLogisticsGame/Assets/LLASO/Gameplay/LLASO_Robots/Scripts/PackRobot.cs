@@ -18,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(210)]
     public class PackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 6;
+        public const int Version = 7;
         public const string Name = "Hotel";
         public static PackRobot Instance { get; private set; }
 
@@ -342,13 +342,13 @@ namespace LLASO.Robots
             bool wise = SupplyItem.AnyWise(b);
             if (lesson.Good(wise))
             {
-                station.Tell(RobotLesson.By(wise) + Name + " has learned to pack CTBs! It takes the supplies from the carts by the benches.", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " can pack CTBs now!", 5f);
                 AIHelper.Report("Taught the robot " + Name + " to pack CTBs.");
             }
             else
             {
                 gladUntil = Time.time + 3f;
-                station.Tell("Approved! " + Name + " watched " + lesson.inARow + " of " + lesson.need + " CTBs.", 5f);
+                station.Tell("Approved! " + Name + ": " + lesson.inARow + " of " + lesson.need + ".", 4f);
                 AIHelper.Report("The robot " + Name + " watched a CTB being packed (" + lesson.inARow + " of " + lesson.need + ")");
             }
         }
@@ -927,7 +927,7 @@ namespace LLASO.Robots
             }
             if (!there)
             {
-                station.Tell(Name + " can't get to the bench, so this CTB is yours to finish.", 7f);
+                station.Tell(Name + " can't reach the bench. Finish this CTB.", 5f);
                 HandOver();
                 yield break;
             }

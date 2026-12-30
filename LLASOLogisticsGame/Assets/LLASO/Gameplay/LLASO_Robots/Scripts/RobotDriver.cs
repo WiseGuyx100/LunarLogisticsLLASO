@@ -57,6 +57,7 @@ namespace LLASO.Robots
         // Seconds since its last trip that worked, when no way at all was found since then.
         public float LostFor { get { return lostSince < 0f ? 0f : Time.time - lostSince; } }
         float lostSince = -1f;
+        public void Settled() { lostSince = -1f; }          // it is where it wants to be
         public RobotDriver GivesWayTo { get; private set; } // it waits until that one is past
         public float NoWayAt { get; private set; } = -100f;  // the last time it found no way at all
         public void Blocked() { NoWayAt = Time.time; }      // its robot found out by itself that there is no way
@@ -85,6 +86,9 @@ namespace LLASO.Robots
             planner = new RoutePlanner(map);
             doors = UnityEngine.Object.FindObjectsByType<OpenAreaDoor>(FindObjectsSortMode.None);
         }
+
+        // Its robot makes new ones. An old one that stays in the list counts as another robot that stands right in its way, for ever.
+        public static void Forget(Transform robot) { all.RemoveAll(d => d.robot == null || d.robot == robot); }
 
         // It was put somewhere else, or everything starts again. Call it when none of its trips is running.
         public void Reset()
@@ -131,6 +135,8 @@ namespace LLASO.Robots
                 if (d.LeavesSoon && stands.Distance(At) > 4f) { stands = d.route[d.route.Count - 1]; more = 0f; }       // it won't be there any more. But it will be where it goes
                 foreach (Block b in d.shape.boxes) { Block round = b.For(stands); round.halfWide += more; round.halfLong += more; all.Add(round); }
             }
+            surprises.RemoveAll(s => Time.time > s.until);
+            foreach (Surprise s in surprises) all.Add(s.at);
             var seen = new HashSet<Transform>();
             foreach (Rigidbody r in UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
             {
@@ -161,7 +167,7 @@ namespace LLASO.Robots
 
         IEnumerable<RobotDriver> Others()
         {
-            foreach (RobotDriver d in RobotDriver.all) if (d != this && d != without && !d.away && d.robot != null) yield return d;
+            foreach (RobotDriver d in RobotDriver.all) if (d != this && d != without && !d.away && d.robot != null && d.robot != robot) yield return d;
         }
 
         bool LeavesSoon { get { return follows && Going > 0.2f && lengths[lengths.Count - 1] - covered > 2.5f; } }
@@ -556,6 +562,7 @@ namespace LLASO.Robots
                 WaitsForPerson = person;
                 WaitsForDoor = door;
                 SomethingInTheWay = blockedFor > 0f;
+                if (blockedFor > 1.5f && careful) Learn(i, Mathf.Min(end, along + braking + 0.45f + Going * 0.25f));
                 personFor = person && !Halted ? personFor + real : 0f;
                 float want = Halted || person || door || blockedFor > 0f ? 0f : Allowed(ref i, along);
                 if (gap < Careful) want = Mathf.Min(want, Creep);
@@ -719,6 +726,32 @@ namespace LLASO.Robots
         }
 
         static bool Inside(Bounds b, Pose2 p) { return p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z; }
+
+        // Something stands there that isn't on its floor plan, because it came later. Without this it would plan the same way again and again.
+        class Surprise { public Block at; public float until; }
+        readonly List<Surprise> surprises = new List<Surprise>();
+
+        void Learn(int i, float along)
+        {
+            const float cell = 0.2f;
+            float tall = (map.high - 0.55f) * 0.5f, y = map.floor + 0.17f + tall;
+            Pose2 now = At, p = PlaceAt(ref i, along);
+            foreach (Block b in shape.boxes)
+                for (float x = -b.halfWide + cell * 0.5f; x < b.halfWide; x += cell)
+                    for (float z = -b.halfLong + cell * 0.5f; z < b.halfLong; z += cell)
+                    {
+                        Pose2 m = p.Moved(b.at.x + x, b.at.z + z);
+                        if (shape.Away(now, m.x, m.z) < 0.16f || surprises.Exists(s => s.at.Away(m.x, m.z) < 0.02f)) continue;
+                        int n = Physics.OverlapBoxNonAlloc(new Vector3(m.x, y, m.z), new Vector3(cell * 0.5f, tall, cell * 0.5f), hits, p.Rotation);
+                        for (int h = 0; h < n; h++)
+                            if (InTheWay(hits[h])) { surprises.Add(new Surprise { at = new Block(m, cell, cell), until = Time.time + 40f }); break; }
+                    }
+        }
+
+        bool InTheWay(Collider c)
+        {
+            return !(c.isTrigger || c.transform.IsChildOf(robot) || (c is CharacterController && !IsRobot(c)) || (ignore != null && ignore(c)) || RobotDriver.all.Exists(d => d.body == c || (d.robot != null && c.transform.IsChildOf(d.robot))));
+        }
 
         readonly Collider[] hits = new Collider[32];
 

@@ -42,6 +42,9 @@ namespace LLASO.Sorting
             t.overflowMode = TextOverflowModes.Ellipsis;
             t.raycastTarget = false;
             t.richText = false;
+            // TextMesh Pro shows nothing at all when a line is higher than its box, so the box gets a bit more room above and below.
+            float room = Mathf.Max(0f, size * 1.12f - h) * 0.5f;
+            if (room > 0f) t.margin = new Vector4(0f, -room, 0f, -room);
             t.text = text;
             return t;
         }

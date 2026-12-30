@@ -23,7 +23,7 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 11;
+        public const int Version = 12;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
@@ -703,6 +703,11 @@ namespace LLASO.Packing
             if (open || Event.current.type != EventType.Repaint) return;
             bool telling = message != null && Time.unscaledTime < messageUntil;
             if (!telling && action == Do.Nothing) return;
+            if (CartStation.AtScreen)
+            {
+                if (telling) CartStation.Small(message);
+                return;
+            }
 
             float size = Mathf.Max(20, Mathf.RoundToInt(Screen.height * 0.038f));
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };

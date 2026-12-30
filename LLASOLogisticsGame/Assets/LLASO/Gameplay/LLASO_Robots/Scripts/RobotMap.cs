@@ -230,6 +230,7 @@ namespace LLASO.Robots
         {
             if (reached == null) reached = new bool[walls.Length];
             System.Array.Clear(reached, 0, reached.Length);
+            if (!Knows(x, z)) return;                           // it stands outside of the floor plan
             ushort need = (ushort)((half + Cell * 0.5f) * 3.17f / Cell);
             var next = new Queue<int>();
             int first = Z(z) * wide + X(x);
@@ -249,7 +250,7 @@ namespace LLASO.Robots
             }
         }
 
-        public bool Reached(float x, float z) { return reached != null && reached[Z(z) * wide + X(x)]; }
+        public bool Reached(float x, float z) { return reached != null && Knows(x, z) && reached[Z(z) * wide + X(x)]; }
     }
 
     // The shape of a robot, with or without what it pushes. Made of a few boxes, seen from the robot's middle.
