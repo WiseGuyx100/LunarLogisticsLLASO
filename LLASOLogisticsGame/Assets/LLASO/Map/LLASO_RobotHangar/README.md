@@ -41,6 +41,7 @@ Q puts back what you carry. Foxtrot is too long for the booth, so it is painted 
 - Pictures: `Resources/Research/<picture>.png`, 16 x 16 pixels.
 - An upgrade can already change speed, work, battery, power use, breakdowns, repairs, view, a headlight and an antenna for the five robots that drive. Any other script asks `RobotUpgrades.Has("id")` (LLASO_Robots).
 - One point for each item, from the most items that were ever in the container together. Taking one out and loading it again gives nothing. A part that Alpha fixed gives one more.
+- Also on the tablet: its last button, with 4, or the arrow keys and Enter (`HangarStations.Tablet.cs`).
 - Unlimited points for this saved game: click the coin at the top and type `llaso`. The same again turns it off.
 - To try it in Play: **LLASO > Give 50 Research Points (test)** and **LLASO > Reset Research (test)**.
 

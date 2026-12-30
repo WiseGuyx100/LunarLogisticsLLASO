@@ -15,12 +15,16 @@ namespace LLASO.Robots
         public bool known;
 
         // True at the moment it has learned the job.
-        public bool Good()
+        // "wise": there was a part in it that Alpha scanned with "Mainframe". Then this one was enough.
+        public bool Good(bool wise = false)
         {
             if (known) return false;
-            inARow++;
+            inARow = wise ? Mathf.Max(need, inARow + 1) : inARow + 1;
             return known = inARow >= need;
         }
+
+        // The start of the message when a robot has learned something.
+        public static string By(bool wise) { return wise ? "Alpha's wisdom! " : ""; }
 
         public void Mistake() { if (!known) inARow = 0; }
     }

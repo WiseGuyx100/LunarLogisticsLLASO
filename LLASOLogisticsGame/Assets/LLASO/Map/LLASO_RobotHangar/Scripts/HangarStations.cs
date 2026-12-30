@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 5;
+        public const int Version = 6;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 
@@ -84,6 +84,7 @@ namespace LLASO.RobotHangar
             Shelves();
             Machines();
             Screens();
+            TabletButton();
             foreach (HangarRobot r in Robots) r.Tune();
             gameObject.AddComponent<HangarHats>().follow = Follow;
             if (!RobotLink.Keep("hangar", Write, ReadSaved)) Debug.LogWarning("Robot hangar: hats, paint and research aren't kept in the saved game with this version of LLASO_Save.");
@@ -178,6 +179,8 @@ namespace LLASO.RobotHangar
                 return;
             }
             if (Carried != null && (CartStation.IsPushing || (inspector != null && inspector.heldItem != null))) PutBack();        // both hands are needed
+            TabletKeys();
+            if (PanelOpen) return;
             LookAround();
             Keyboard k = Keyboard.current;
             if (UsePressed() && Prompt != "")

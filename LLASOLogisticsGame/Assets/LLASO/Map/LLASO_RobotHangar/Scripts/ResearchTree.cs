@@ -71,7 +71,7 @@ namespace LLASO.RobotHangar
                     words = "Alpha will now re-order broken parts for you." },
                 new Upgrade { id = "alpha-mainframe", robot = "Alpha", name = "Mainframe", picture = "brain", cost = 10,
                     needs = new[] { "alpha-wolf-1" }, shuts = new[] { "alpha-instinct" },
-                    words = "Hacking into the mainframe, Alpha now recognizes any item, ridding itself of any additional training." },
+                    words = "Hacking into the mainframe, Alpha now recognizes any item, ridding itself of any additional training. Additionally, scanned items now grant wisdom to the robots who handle them, ridding them of any needed further training." },
                 new Upgrade { id = "alpha-wolf-2", robot = "Alpha", name = "Alpha Wolf II", picture = "bolt_blue", cost = 27,
                     needsOne = new[] { "alpha-instinct", "alpha-mainframe" },
                     words = "Finding its place among robots, Alpha will now scan items 150% faster." },

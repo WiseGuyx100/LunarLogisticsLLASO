@@ -19,7 +19,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public partial class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 11;
+        public const int Version = 12;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -39,6 +39,7 @@ namespace LLASO.Robots
         Transform warehouse;
         GridContainer container;
         readonly List<Vector3> benches = new List<Vector3>();
+        Vector3 byBench;                        // where people would leave a cart, in front of a bench
         float front = 0.83f, wide = 1.572f, length = 1.626f, high = 0.58f;
         Pose2 home, watch;
         bool hasWatch;
@@ -149,7 +150,7 @@ namespace LLASO.Robots
             body = bot != null ? bot.GetComponent<CharacterController>() : null;
             GameObject w = DeliveryManager.Instance != null ? GameObject.Find(DeliveryManager.Instance.warehouseName) : null;
             Transform area = w != null ? w.transform.Find("PackingArea") : null;
-            if (area != null) foreach (Transform t in area) if (t.name.StartsWith("PackingBench")) benches.Add(t.position);
+            if (area != null) foreach (Transform t in area) if (t.name.StartsWith("PackingBench")) { benches.Add(t.position); byBench = t.position + t.forward * 3f; }
             if (body == null || benches.Count == 0)
             {
                 Debug.LogWarning(body == null ? "Delta: no robot with DeltaBotRemoteControl was found, so nobody learns to move the carts." :
@@ -348,9 +349,10 @@ namespace LLASO.Robots
                 station.Tell("That counts! " + Name + " knows now where the " + c.Name + " goes.", 6f);
             }
             if (!w.fromPlace || lesson.known) return;
-            if (lesson.Good())
+            bool wise = SupplyItem.AnyWise(c);
+            if (lesson.Good(wise))
             {
-                station.Tell(Name + " has learned to move carts! Like you, it takes " + habits.Order() + ".", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " has learned to move carts! Like you, it takes " + habits.Order() + ".", 9f);
                 AIHelper.Report("Taught the robot " + Name + " to move the sorted carts. It takes " + habits.Order() + ".");
             }
             else AIHelper.Report("The robot " + Name + " watched a good cart trip (" + lesson.inARow + " of " + lesson.need + ")");
@@ -686,6 +688,17 @@ namespace LLASO.Robots
             return habits.spots.FindLast(x => x.cart != gear);
         }
 
+        // With parts from Alpha's "Mainframe" in it, nobody has to show it where a cart goes.
+        bool WorkOut(SupplyCart c)
+        {
+            if (IsGear(c) ? !(toBob || goalMoved) : benches.Count == 0) return false;
+            Vector3 at = IsGear(c) ? goalAt : byBench;           // it takes the first free place around it
+            habits.Parked(KindOf(c), at.x, at.z, IsGear(c) ? goalTurn.eulerAngles.y : 0f);
+            gladUntil = Time.time + 5f;
+            station.Tell(RobotLesson.By(true) + Name + " knows now where the " + c.Name + " goes.", 6f);
+            return true;
+        }
+
         // The cart that the player would take now, or null when they would still wait.
         SupplyCart Choose()
         {
@@ -711,7 +724,7 @@ namespace LLASO.Robots
                     if (RightPlace(c, c.transform.position) || PlayerAway(c.transform.position) < 5f) continue;
                     score += 1f;                                                    // somebody left it on the way
                 }
-                if (Seen(c) == null)
+                if (Seen(c) == null && !(SupplyItem.AnyWise(c) && WorkOut(c)))
                 {
                     unknown = KindOf(c);
                     if (!asked) station.Tell(Name + " doesn't know yet where the " + c.Name + " goes. It belongs " + Where(c) + "." + Why(c), IsGear(c) ? 11f : 8f);

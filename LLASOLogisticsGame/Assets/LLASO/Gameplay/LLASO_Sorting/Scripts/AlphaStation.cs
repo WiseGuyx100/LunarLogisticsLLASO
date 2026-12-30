@@ -19,7 +19,7 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 10;
+        public const int Version = 11;
 
         [Header("VERSION 10 (December 30, 2026). These fill in by themselves.")]
         public TextAsset catalog;
@@ -173,6 +173,7 @@ namespace LLASO.Sorting
         void Finish(SupplyItem done)
         {
             if (done.damaged) { deliveries.SendBack(done); return; }
+            if (AlphaUpgrades.KnowsAll) done.wise = true;                       // the robots learn from it at once
             deliveries.Pass(done);
             if (carts != null) carts.Expect(done);
         }

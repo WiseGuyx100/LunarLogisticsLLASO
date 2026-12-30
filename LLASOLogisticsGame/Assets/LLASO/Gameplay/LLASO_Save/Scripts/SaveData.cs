@@ -64,7 +64,7 @@ namespace LLASO.Saving
         public int filled;                                          // the racks at the ramp that it was filling: 1 for the first spot, 2 for the second
     }
 
-    [Serializable] public class ItemState { public string id; public bool damaged, inspected, bonus; public Vector3 at; public Quaternion turn; }
+    [Serializable] public class ItemState { public string id; public bool damaged, inspected, bonus, wise; public Vector3 at; public Quaternion turn; }
     [Serializable] public class OrderCount { public string id; public int count; }
     [Serializable] public class RideState { public int item, track, from; public float s; }
 

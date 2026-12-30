@@ -18,6 +18,7 @@ namespace LLASO.Orders
         public bool damaged;            // arrived broken, and looks like it
         public bool inspected;          // Alpha let it through
         public bool bonus;              // Alpha fixed it: one more research point in the container, and it glimmers
+        public bool wise;               // Alpha scanned it with "Mainframe": a robot that sees one good job with it knows that job at once
         public bool Gone { get; set; }  // on its way out of the game: sent back, or cleared for a new mission
 
         public Supply Supply { get; private set; }
@@ -93,6 +94,13 @@ namespace LLASO.Orders
         {
             bonus = true;
             Glimmers.Add(this);
+        }
+
+        // Is there one in this CTB or cart, or on this rack? Also in closed ones.
+        public static bool AnyWise(Component inside)
+        {
+            foreach (SupplyItem i in inside.GetComponentsInChildren<SupplyItem>(true)) if (i.wise && !i.Gone) return true;
+            return false;
         }
 
         public void GoIntoBag(Transform bag, int day)

@@ -26,7 +26,7 @@ namespace LLASO.Storage
     [DefaultExecutionOrder(210)]            // after Delta and Hotel
     public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot, IComputerLinkRobot
     {
-        public const int Version = 5;
+        public const int Version = 6;
         public const string Name = "Bob";
         public static BobCrane Instance { get; private set; }
 
@@ -579,9 +579,10 @@ namespace LLASO.Storage
         {
             if (!byPlayer || fromRack || lesson.known || !counted.Add(t.body)) return;
             gladUntil = Time.time + 4f;
-            if (lesson.Good())
+            bool wise = SupplyItem.AnyWise(t.body);
+            if (lesson.Good(wise))
             {
-                station.Tell(Name + " has learned to lift the heavy cargo! He fills the rack, and you roll it to the container.", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " has learned to lift the heavy cargo! He fills the rack, and you roll it to the container.", 9f);
                 AIHelper.Report("Taught the crane " + Name + " to lift the heavy cargo onto a rolling rack.");
             }
             else AIHelper.Report("The crane " + Name + " learned from a good lift (" + lesson.inARow + " of " + lesson.need + ")");

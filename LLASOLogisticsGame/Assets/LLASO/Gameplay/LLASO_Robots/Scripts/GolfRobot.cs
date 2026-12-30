@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Loading;
+using LLASO.Orders;
 using LLASO.PlayMode;
 using LLASO.Saving;
 using TMPro;
@@ -21,7 +22,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(-185)]           // after LoadingStation
     public class GolfRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const string Name = "Golf";
         public static GolfRobot Instance { get; private set; }
 
@@ -176,10 +177,11 @@ namespace LLASO.Robots
         void PlayerLocked(CargoRack r)
         {
             if (Lesson.known || wrong.Contains(r) || !counted.Add(r)) return;
-            if (Lesson.Good())
+            bool wise = SupplyItem.AnyWise(r);
+            if (Lesson.Good(wise))
             {
                 gladUntil = Time.time + 5f;
-                Tell(Name + " has learned to install the racks! Roll one to the door, and let go.", 9f);
+                Tell(RobotLesson.By(wise) + Name + " has learned to install the racks! Roll one to the door, and let go.", 9f);
                 AIHelper.Report("Taught the robot " + Name + " to install the racks in the container.");
             }
             else AIHelper.Report("The robot " + Name + " watched a rack being installed (" + Lesson.inARow + " of " + Lesson.need + ")");

@@ -29,7 +29,7 @@ namespace LLASO.Saving
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 8;           // of these scripts
+        public const int Version = 9;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
         const float Again = 3f;                 // seconds until the next try, when it didn't work
@@ -221,7 +221,7 @@ namespace LLASO.Saving
             {
                 if (i.Gone || inTrucks.Contains(i)) continue;
                 numbers[i] = m.items.Count;
-                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, bonus = i.bonus, at = Real(BobCrane.PlaceToSave(i.transform)), turn = Real(i.transform.rotation) });
+                m.items.Add(new ItemState { id = i.id, damaged = i.damaged, inspected = i.inspected, bonus = i.bonus, wise = i.wise, at = Real(BobCrane.PlaceToSave(i.transform)), turn = Real(i.transform.rotation) });
             }
             Func<SupplyItem, int> number = i =>
             {
@@ -416,6 +416,7 @@ namespace LLASO.Saving
                 SupplyItem item = SupplyItem.Create(s, transform, state.damaged);
                 item.inspected = state.inspected;
                 if (state.bonus) item.MakeBonus();
+                item.wise = state.wise;
                 item.transform.SetPositionAndRotation(InTheBuilding(state.at, s.size), state.turn);
                 item.LeaveBelt();
                 items.Add(item);

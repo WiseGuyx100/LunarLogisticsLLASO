@@ -346,7 +346,7 @@ namespace LLASO.RobotHangar
             Look.Text("Title", t, font, textX, 8f, textWide, 58f, one.name, 64f, one.max ? Gold : Color.white);
             bool quoted = one.quote != "";
             if (quoted) Look.Text("Quote", t, font, textX, 66f, textWide, 36f, one.quote, 36f, Red);
-            Look.Text("Words", t, font, textX, quoted ? 102f : 68f, textWide, quoted ? 106f : 132f, one.words, quoted ? 34f : 42f, Look.Soft, quoted ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft, true);
+            Look.Text("Words", t, font, textX, quoted ? 102f : 68f, textWide, quoted ? 106f : 132f, one.words, quoted || one.words.Length > 170 ? 34f : 42f, Look.Soft, quoted ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft, true);
             string more = one.robot + (one.max ? "   Max Upgrade" : "");
             if (by != null) more += "   Locked out by " + by.name;
             else if (!open && !has) more += "   Needs: " + string.Join(", ", Array.ConvertAll(one.needs, NameOf)) + string.Join(" or ", Array.ConvertAll(one.needsOne, NameOf));

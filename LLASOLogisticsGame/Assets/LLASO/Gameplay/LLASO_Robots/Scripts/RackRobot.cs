@@ -24,7 +24,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(217)]
     public class RackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 2;
+        public const int Version = 3;
         public const string Name = "Echo";
         public static RackRobot Instance { get; private set; }
 
@@ -242,10 +242,11 @@ namespace LLASO.Robots
                 station.Tell(Name + " is confused. A rack with an earlier day is stuck behind this one now. It starts counting again.", 7f);
                 return;
             }
-            if (Lesson.Good())
+            bool wise = SupplyItem.AnyWise(r);
+            if (Lesson.Good(wise))
             {
                 gladUntil = Time.time + 5f;
-                station.Tell(Name + " has learned to carry the racks! It takes up to two at once.", 9f);
+                station.Tell(RobotLesson.By(wise) + Name + " has learned to carry the racks! It takes up to two at once.", 9f);
                 AIHelper.Report("Taught the robot " + Name + " to carry the rolling racks to the container.");
             }
             else AIHelper.Report("The robot " + Name + " watched a rack roll into the container (" + Lesson.inARow + " of " + Lesson.need + ")");
