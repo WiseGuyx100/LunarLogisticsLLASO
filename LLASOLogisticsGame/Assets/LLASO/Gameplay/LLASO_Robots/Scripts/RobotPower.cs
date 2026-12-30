@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LLASO.Carts;
+using LLASO.Saving;
 using UnityEngine;
 
 namespace LLASO.Robots
@@ -76,6 +77,7 @@ namespace LLASO.Robots
             p.Level = 1f;
             p.was = robot.transform.position;
             p.Station = Pose2.Of(robot.transform);
+            p.Ground = robot.transform.position.y;
             GameObject spot = GameObject.Find("Spot_" + name);
             if (spot != null && Pose2.Of(spot.transform).Distance(p.Station) > 1.2f) p.Station = Pose2.Of(spot.transform);
             All.RemoveAll(o => o.Name == name);
@@ -105,8 +107,10 @@ namespace LLASO.Robots
         void Update()
         {
             if (Robot == null) return;
+            Steering();
             float dt = Time.deltaTime;
             Vector3 at = Robot.position;
+            offFor = !Steered && !Broken && OffTheMap(at) ? offFor + dt : 0f;
             if (dt > 0f) moving = (at - was).magnitude / dt > 0.1f ? 0.5f : moving - dt;
             was = at;
             if (Broken) { Charging = false; return; }
@@ -132,18 +136,28 @@ namespace LLASO.Robots
 
         public bool Visiting { get { return stay != null; } }
         public Pose2 Place { get { return visit; } }            // of the visit
-        public bool AtVisit { get; private set; }
+        // It came by itself, or the player steered it there.
+        public bool AtVisit { get { return Visiting && (arrived || brought); } }
+        bool arrived, brought;
+
+        // The player can take over at any time, also on the way to a visit. Then it counts as soon as the robot stands there, and until it is driven away.
+        void Steering()
+        {
+            if (!Visiting) { brought = false; return; }
+            brought = Pose2.Of(Robot).Distance(visit) < (AtVisit ? 1.4f : Steered ? OnStation : 0f);
+        }
 
         public bool Visit(Pose2 place, Func<bool> stay)
         {
             if (Robot == null || stay == null || Broken || Steered || !Robot.gameObject.activeInHierarchy) return false;
+            if (!stay() && place.Distance(Station) < 0.6f) { EndVisit(); return true; }         // it only has to make room there. Its work is the way out
             visit = place;
             this.stay = stay;
-            AtVisit = false;
+            arrived = brought = false;
             return true;
         }
 
-        public void EndVisit() { stay = null; AtVisit = false; }
+        public void EndVisit() { stay = null; arrived = brought = false; }
 
         // ---------------------------------------------------------------- for the robots: the ways that are no work
 
@@ -165,21 +179,25 @@ namespace LLASO.Robots
             {
                 Func<bool> mine = stay;                         // another visit can come in between
                 Pose2 place = visit;
-                say("On my way");
-                driver.stop = () => off() || stay != mine;
-                yield return driver.GoTo(place);
-                if (stay != mine || driver.Result == Trip.Stopped) yield break;
-                if (driver.Result == Trip.NoWay)
+                string where = NameOf(place);
+                driver.stop = () => off() || stay != mine || !mine();
+                for (int tries = 0; ; tries++)
                 {
-                    EndVisit();
-                    say("I can't get there");
-                    yield return Pause(2f, off);
-                    yield break;
+                    say("Going to " + where);
+                    yield return driver.GoTo(place);
+                    if (stay == mine && !off() && !mine()) EndVisit();          // it isn't needed any more
+                    if (stay != mine || driver.Result == Trip.Stopped) yield break;
+                    if (driver.Result == Trip.Arrived) break;
+                    if (tries == 4) { EndVisit(); yield break; }                // it waits where it is, and doesn't go back to work in between
+                    say("I can't get to " + where);
+                    yield return Pause(3f, driver.stop);
+                    if (stay != mine || off()) yield break;
                 }
-                AtVisit = true;
-                say("Here I am!");
+                arrived = true;
+                say("At " + where);
                 while (stay == mine && !off() && mine()) yield return null;
-                AtVisit = false;
+                if (stay == mine && off()) brought = Steered;                   // the player has it now, and it still stands there
+                arrived = false;
                 if (stay == mine && !off()) EndVisit();
                 yield break;
             }
@@ -198,6 +216,107 @@ namespace LLASO.Robots
             say("Charging");
             for (float t = 0f; t < ChargeSeconds * 2f && Level < 1f && !off(); t += Time.deltaTime) yield return null;
         }
+
+        // For its sign, while it lets another robot through.
+        public static string AfterYou(RobotDriver d)
+        {
+            foreach (RobotPower p in All) if (d.GivesWayTo != null && p.Robot == d.GivesWayTo.Robot) return "After you, " + p.Name + "!";
+            return "After you!";
+        }
+
+        static string NameOf(Pose2 place)
+        {
+            foreach (string[] n in new[] { new[] { "Point_Upgrade", "the turntable" }, new[] { "Point_Paint", "the paint booth" }, new[] { "Point_Repair", "the repair dock" } })
+            {
+                GameObject g = GameObject.Find(n[0]);
+                if (g != null && Pose2.Of(g.transform).Distance(place) < 1.5f) return n[1];
+            }
+            return "my station";
+        }
+
+        // ---------------------------------------------------------------- when it is lost
+
+        public RobotDriver Driver;                              // its robot sets this
+        public Action placed;                                   // called when it was put somewhere
+        public float Ground { get; private set; }               // the height of its station
+        const float LostAfter = 40f;                            // seconds without any way
+        float offFor;
+
+        // It fell off something, stands upstairs, or outside of everything it knows. Nobody finds a way back from there.
+        bool OffTheMap(Vector3 at)
+        {
+            if (Mathf.Abs(at.y - Ground) > 1.2f) return true;
+            return Driver != null && Driver.Map.Ready && !Driver.Map.Knows(at.x, at.z);
+        }
+
+        // Ask this before every job. If it is true: yield return FindBack(...).
+        public bool Lost { get { return !Steered && !Broken && (offFor > 4f || (Driver != null && Driver.LostFor > LostAfter)); } }
+
+        // It tries to drive home first. When there is really no way, it is put there.
+        public IEnumerator FindBack(RobotDriver driver, float speed, Func<bool> off, Action<string> say)
+        {
+            driver.shape = driver.Alone;
+            driver.speed = speed;
+            driver.stop = off;
+            if (offFor <= 4f)
+            {
+                say("Looking for a way back");
+                yield return Park(driver);
+                if (driver.Result != Trip.NoWay) yield break;
+            }
+            if (off()) yield break;
+            driver.Reset();
+            PutNear(Station, Ground);
+            offFor = 0f;
+            if (CartStation.Instance != null) CartStation.Instance.Tell(Name + " was lost, so it starts again at its station.", 7f);
+            yield return Pause(1f, off);
+        }
+
+        // As close to that place as there is room for it, or else at its station.
+        public void PutNear(Pose2 p, float y)
+        {
+            if (Mathf.Abs(y - Ground) > 1.2f) { p = Station; y = Ground; }
+            Pose2 free = p;
+            bool found = Free(p, y, true);
+            for (float far = 0.4f; far < 4.1f && !found; far += 0.4f)
+                for (int k = 0; k < 12 && !found; k++)
+                {
+                    free = new Pose2(p.x + Mathf.Sin(k * Mathf.PI / 6f) * far, p.z + Mathf.Cos(k * Mathf.PI / 6f) * far, p.turn);
+                    found = Free(free, y, false);
+                }
+            if (!found) { free = Station; y = Ground; }
+            Put(free, y);
+        }
+
+        void Put(Pose2 p, float y)
+        {
+            CharacterController body = Robot.GetComponent<CharacterController>();
+            bool was = body != null && body.enabled;
+            if (was) body.enabled = false;                      // or it would put it back
+            Robot.SetPositionAndRotation(p.At(y), p.Rotation);
+            if (was) body.enabled = true;
+            this.was = Robot.position;
+            Physics.SyncTransforms();
+            if (placed != null) placed();
+        }
+
+        readonly Collider[] near = new Collider[32];
+
+        // "back": it was there before, so only somebody who stands there now is in the way.
+        bool Free(Pose2 p, float y, bool back)
+        {
+            Bounds size = ParkedRobot.Measure(Robot);
+            Pose2 m = p.Moved(size.center.x, size.center.z);
+            float low = y + 0.2f, high = y + Mathf.Max(0.5f, size.max.y - 0.05f);
+            int n = Physics.OverlapBoxNonAlloc(new Vector3(m.x, (low + high) * 0.5f, m.z), new Vector3(size.extents.x - 0.03f, (high - low) * 0.5f, size.extents.z - 0.03f), near, p.Rotation);
+            for (int i = 0; i < n; i++) if (!near[i].isTrigger && !near[i].transform.IsChildOf(Robot) && (!back || near[i] is CharacterController)) return false;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- saved games (RobotStates)
+
+        public Action<RobotState> keep, back;
+        public void Has(float level) { Level = Mathf.Clamp01(level); }
 
         // To its station. When that is a narrow place: first to where it is free, and then straight back into it.
         public IEnumerator Park(RobotDriver driver)

@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.PlayMode;
+using LLASO.Saving;
 using TMPro;
 using UnityEngine;
 
@@ -70,11 +71,18 @@ namespace LLASO.Robots
             body = bot != null ? bot.GetComponent<CharacterController>() : null;
             if (body == null) { Debug.LogWarning("Foxtrot: no robot with FoxtrotBotRemoteControl was found, so broken robots are repaired in the warehouse."); return; }
             Center();
-            foreach (Collider c in bot.GetComponentsInChildren<Collider>()) if (c != body && c.enabled) Physics.IgnoreCollision(body, c, true);        // it doesn't bump into its own model
+            NotItself();
             scale = bot.transform.lossyScale.x;
             Power = RobotPower.Add(bot, Name, gameObject, () => load != null);
+            Power.placed = NotItself;                           // Unity forgets it when a collider was off
             home = Power.Station;
             sign = new RobotSign(bot.transform, Name, SignHeight(bot.transform), 0, plain, font, transform, true);
+        }
+
+        // It doesn't bump into its own model.
+        void NotItself()
+        {
+            foreach (Collider c in bot.GetComponentsInChildren<Collider>()) if (c != body && c.enabled && body.enabled) Physics.IgnoreCollision(body, c, true);
         }
 
         // In the scene its model stands 3 m in front of its own zero, where the CharacterController is. Now it turns on the spot, and
@@ -199,6 +207,7 @@ namespace LLASO.Robots
             {
                 if (driver.WaitsForPerson) return "After you!";
                 if (driver.WaitsForDoor) return "Opening the door";
+                if (driver.GivesWayTo != null) return RobotPower.AfterYou(driver);
                 if (driver.SomethingInTheWay) return "Something is in the way";
             }
             return doing == "" ? "Ready" : doing;
@@ -208,10 +217,13 @@ namespace LLASO.Robots
 
         IEnumerator Life()
         {
-            float idle = 0f;
+            float idle = 2f;
+            yield return null;
+            yield return Prepare();
             while (true)
             {
                 doing = "";
+                driver.polite = false;
                 Breakable b = Breakdowns.Broken;
                 if (bot.IsControlled) { yield return null; continue; }
                 if (load != null && Time.time >= notBefore) { yield return Deliver(load); idle = 0f; continue; }
@@ -220,6 +232,13 @@ namespace LLASO.Robots
                     yield return Prepare();
                     if (Breakdowns.Broken == b && b.Where == Stands.OnThePad) yield return Fetch(b);
                     idle = 0f;
+                    continue;
+                }
+                if (load == null && Power.Lost)
+                {
+                    body.stepOffset = 0.2f;
+                    yield return Power.FindBack(driver, Speed, () => bot.IsControlled, s => doing = s);
+                    body.stepOffset = 0.05f;
                     continue;
                 }
                 if (load == null && Power.HasErrand)
@@ -253,19 +272,77 @@ namespace LLASO.Robots
                 }
                 idle += 0.25f;
                 if (load == null && (forks != 0f || clamp != 0f)) yield return Forks_(0f, 0f);
-                if (load == null && idle > 2f && driver != null && driver.At.Distance(home) > 0.4f && Time.time >= notBefore)
+                if (load == null && idle > 2f && Time.time >= notBefore && !driver.Aside)
                 {
-                    doing = "On my way back";
-                    yield return Drive(home);
-                    if (driver.Result != Trip.Arrived) notBefore = Time.time + 10f;
-                    idle = 0f;
+                    if (!hasPost && !noPost) yield return FindPost();
+                    Pose2 to = hasPost ? post : home;
+                    if (driver.At.Distance(to) > 0.6f)
+                    {
+                        doing = hasPost ? "Going to the rescue pad" : "On my way back";
+                        yield return Drive(to);
+                        if (driver.Result == Trip.NoWay)
+                        {
+                            notBefore = Time.time + 4f;
+                            if (hasPost) { hasPost = false; bad.Add(post); noPost = bad.Count > 6; }
+                        }
+                        idle = 0f;
+                        continue;
+                    }
+                }
+                driver.polite = load == null && !bot.IsControlled;
+                if (driver.polite && driver.Asked)
+                {
+                    doing = "Making room";
+                    body.stepOffset = 0.2f;
+                    yield return driver.MakeRoom();
+                    body.stepOffset = 0.05f;
                     continue;
                 }
                 for (float t = 0f; t < 0.25f; t += Time.deltaTime) yield return null;
             }
         }
 
-        // Its floor plan is measured the first time it is needed. It is taller than the others, so it can't use theirs.
+        // Where it stands by: close to the rescue pad, at the edge of the hall and not in Bob's bay or in front of the pad.
+        Pose2 post;
+        bool hasPost, noPost;
+        readonly List<Pose2> bad = new List<Pose2>();           // it couldn't get there
+
+        IEnumerator FindPost()
+        {
+            yield return driver.Look();
+            driver.Map.Spread(driver.At.x, driver.At.z, driver.Alone.Slim);
+            Vector3 pad = Breakdowns.Instance.PadMiddle;
+            Pose2 front = Breakdowns.Instance.PadEdge.Moved(0f, Tip * scale + 0.35f);
+            float best = float.PositiveInfinity;
+            var busy = new List<Vector3>();                     // the carts, the racks and the cart under Bob, and the racks at the ramp
+            foreach (SupplyCart c in station.Carts) busy.Add(c.transform.position);
+            if (LLASO.Storage.StorageStation.Instance != null && LLASO.Storage.StorageStation.Instance.HasBay) busy.Add(LLASO.Storage.StorageStation.Instance.GearPlace);
+            LLASO.Loading.LoadingStation racks = LLASO.Loading.LoadingStation.Instance;
+            if (racks != null && racks.Ready) for (int i = 0; i <= LLASO.Loading.LoadingStation.BaySpot; i++) busy.Add(racks.SpotAt(i));
+            for (float x = -18f; x <= 18f; x += 0.5f)
+                for (float z = -18f; z <= 18f; z += 0.5f)
+                {
+                    Pose2 p = new Pose2(pad.x + x, pad.z + z, 0f);
+                    float far = new Vector2(x, z).magnitude, room = driver.Map.Room(p.x, p.z);
+                    if (far < 4.2f || p.Distance(front) < 4.2f || room < driver.Alone.Slim + 0.1f || !driver.Map.Reached(p.x, p.z) || bad.Exists(b => b.Distance(p) < 3f)) continue;
+                    if (PackRobot.Instance != null && PackRobot.Instance.NeedsFree(p, new Vector3(4f, 1f, 4f))) continue;
+                    if (busy.Exists(b => new Vector2(b.x - p.x, b.z - p.z).magnitude < 5f)) continue;
+                    float score = far + room * 3f;              // the middle of the hall is for the others
+                    if (score >= best) continue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        p.turn = warehouse.eulerAngles.y + k * 90f;
+                        if (!driver.Alone.Fits(driver.Map, p)) continue;
+                        best = score;
+                        post = p;
+                        hasPost = true;
+                        break;
+                    }
+                }
+            noPost = !hasPost;
+        }
+
+        // Its floor plan is measured when the game starts. It is taller than the others, so it can't use theirs.
         IEnumerator Prepare()
         {
             doing = "On my way";
@@ -290,6 +367,7 @@ namespace LLASO.Robots
                 RobotPower.AddPlaces(ref around);
                 driver = new RobotDriver(bot.transform, body, new RobotMap(around, warehouse.position.y, Tall * scale + 0.05f), Alone) { others = () => ParkedRobot.CartBlocks(station), stop = () => bot.IsControlled };
             }
+            Power.Driver = driver;
             if (!driver.Map.Ready) yield return driver.Map.Measure();
         }
 
@@ -423,6 +501,7 @@ namespace LLASO.Robots
             notBefore = 0f;
             if (bot == null || !isActiveAndEnabled) return;
             StopAllCoroutines();
+            if (driver != null) driver.Reset();
             StartCoroutine(Life());
         }
 

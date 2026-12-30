@@ -10,6 +10,14 @@ Delta watches the player push sorted carts. After three good ones in a row it do
 One room script is updated as well: `OpenAreaDoor`, so that a robot can open the two warehouse doors. For the player they work
 as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steered from the computer.
 
+## Working together (comes with LLASO_BetterRobots_v1)
+- **Posts:** every robot leaves the hangar when the game starts and waits where its work is. It only goes back to charge, for a visit or for a break.
+- **Ways:** a robot plans around the ways the others are driving. When two ways cross, the one without a load waits or steps aside.
+- **Packed CTBs:** `CartRobot.Ctbs.cs`. Bob puts CTBs from the green rollers on Delta's back, up to two, and Delta slides them into a rack at the
+  cargo container. When Delta is busy or on a break, Bob puts them on the rack in his bay, and Echo brings that.
+- **Lost:** a robot that finds no way at all for 40 seconds, or that is outside of the building, starts again at its station.
+- **Saved games:** `RobotStates.cs`. A robot adds what only it knows with `RobotPower.keep` and `RobotPower.back`.
+
 ## Echo and the rolling racks (comes with LLASO_EchoRacks_v1)
 `RackRobot.cs`. Echo watches the player bring racks into the container. After three good ones in a row it does the job alone: the rack
 stands up on long legs, Echo drives under it and takes it on its back, two at most. At the container the rails pull the racks in.
@@ -53,7 +61,7 @@ Delta and Hotel can break down, and Foxtrot brings them home. How it works is in
   "Filling up the carts", "Packing is full".
 
 ## Teaching
-- As soon as there is something in the carts, Delta drives over from the hangar to watch. The sign above it counts: 1 of 3.
+- Delta drives over from the hangar when the game starts, to watch. The sign above it counts: 1 of 3.
 - **Good:** a cart that isn't empty is pushed to the packing area. Water and Gear belongs by the cargo container.
 - **Mistake:** a cart is left anywhere else and the player walks off. Delta starts counting again.
 - Water and Gear goes to a different place, so Delta asks to be shown that one once.
@@ -74,7 +82,7 @@ It keeps learning: when the player parks a cart somewhere new, Delta uses that p
 | E on the cart that Delta pushes | Take over from Delta. It lets go and makes room at the handle |
 | E on Delta | Take a break, or back to work |
 
-- Delta also fetches a cart that was left halfway, and drives home to charge after 2 minutes without work.
+- Delta also fetches a cart that was left halfway.
 - When a cart can't be parked, its sign says why ("Packing is full", "No room at the container").
 
 ## Numbers to play with

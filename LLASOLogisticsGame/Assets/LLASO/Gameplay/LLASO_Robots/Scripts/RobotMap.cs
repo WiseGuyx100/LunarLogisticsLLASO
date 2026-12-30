@@ -105,17 +105,24 @@ namespace LLASO.Robots
         public IEnumerator Measure()
         {
             foreach (OpenAreaDoor d in Object.FindObjectsByType<OpenAreaDoor>(FindObjectsSortMode.None)) if (d.part != null) curtains.Add(d.part);
+            while (turn != null && turn != this && Time.frameCount - lastTurn < 4 && Time.frameCount >= lastTurn) yield return null;       // one robot after the other, for the frame rate
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int z = 0; z < deep; z += Tile)
                 for (int x = 0; x < wide; x += Tile)
                 {
+                    turn = this;
+                    lastTurn = Time.frameCount;
                     Look(x, z, Tile);
                     if (clock.ElapsedMilliseconds < 4) continue;
                     yield return null;
                     clock.Restart();
                 }
             Ready = true;
+            turn = null;
         }
+
+        static RobotMap turn;                               // the one that is measured now
+        static int lastTurn;
 
         // A whole tile at once if it is empty, or in four parts, down to one square.
         void Look(int x, int z, int size)
@@ -144,6 +151,8 @@ namespace LLASO.Robots
             for (Transform t = c.transform; yes && t != null; t = t.parent) if (curtains.Contains(t)) yes = false;
             return stays[c] = yes;
         }
+
+        public bool Knows(float x, float z) { return x > left + 0.5f && z > bottom + 0.5f && x < left + wide * Cell - 0.5f && z < bottom + deep * Cell - 0.5f; }
 
         public bool Wall(float x, float z)
         {
@@ -177,6 +186,24 @@ namespace LLASO.Robots
                     near[i] = Least(near[i], near[i + 1] + 3, near[i + wide] + 3, near[i + wide + 1] + 4, near[i + wide - 1] + 4);
             yield return null;
         }
+
+        // ---- where other robots are driving: free, but better to stay away from, in squares of 0.4 m
+
+        const float Wide = 0.4f;
+        readonly Dictionary<int, bool> busy = new Dictionary<int, bool>();
+
+        public void Clear() { busy.Clear(); }
+        public bool AnyBusy { get { return busy.Count > 0; } }
+
+        public void Busy(Pose2 p, float round)
+        {
+            int n = Mathf.CeilToInt(round / Wide), x = Mathf.FloorToInt((p.x - left) / Wide), z = Mathf.FloorToInt((p.z - bottom) / Wide);
+            for (int i = -n; i <= n; i++)
+                for (int k = -n; k <= n; k++)
+                    if ((i * i + k * k) * Wide * Wide <= round * round) busy[(z + k) * 4096 + x + i] = true;
+        }
+
+        public bool IsBusy(float x, float z) { return busy.Count > 0 && busy.ContainsKey(Mathf.FloorToInt((z - bottom) / Wide) * 4096 + Mathf.FloorToInt((x - left) / Wide)); }
 
         static ushort Least(int a, int b, int c, int d, int e)
         {

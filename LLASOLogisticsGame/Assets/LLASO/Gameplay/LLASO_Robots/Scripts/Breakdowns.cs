@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.PlayMode;
+using LLASO.Saving;
 using LLASO.Storage;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace LLASO.Robots
         readonly float ground;
         readonly MonoBehaviour control;                         // the team's remote control
         readonly Func<bool> works;
+        public float waited;                                    // seconds since it had something to do
         readonly List<Collider> off = new List<Collider>();
 
         public bool Broken { get; private set; }
@@ -131,6 +133,25 @@ namespace LLASO.Robots
         // On the floor of the building at that place.
         public void StandAt(Pose2 p) { Stand(new Vector3(p.x, ground, p.z), p.Rotation); }
 
+        // For saved games. What hangs from Bob is saved on the floor below him, and what rides on Foxtrot at the repair dock.
+        public void Write(RobotState s)
+        {
+            s.broken = true;
+            s.fault = Fault;
+            s.known = Known;
+            s.alerted = Alerted;
+            s.stands = (int)Where;
+            if (Where == Stands.OnTheHook) { s.stands = (int)Stands.OnTheFloor; s.at.y = ground; }
+        }
+
+        public void Read(RobotState s)
+        {
+            Break();
+            if (!string.IsNullOrEmpty(s.fault)) Fault = s.fault;
+            Known = s.known;
+            Alerted = s.alerted;
+        }
+
         public void Repair()
         {
             if (!Broken) return;
@@ -210,6 +231,20 @@ namespace LLASO.Robots
         // The player brought the right part to the repair dock.
         public static void FinishRepair() { if (Instance != null && AtDock(Broken)) Instance.finish = true; }
         bool finish;
+
+        public static Breakable Find(string name) { return all.Find(b => b.robot != null && b.name == name); }
+
+        // From a saved game: it is still broken, and goes on where it was.
+        public void Again(Breakable b, RobotState s)
+        {
+            if (Broken != null) return;
+            b.Read(s);
+            Stands where = (Stands)Mathf.Clamp(s.stands, 0, (int)Stands.AtHome);
+            Pose2 at = new Pose2(s.at.x, s.at.z, s.turn);
+            if (where == Stands.OnTheForks || where == Stands.AtHome) { Pose2 dock; b.StandAt(DockFor(b, out dock) ? dock : b.home); b.Is(Stands.AtHome); }
+            else if (where == Stands.OnThePad) { b.Stand(PadPlace(b).At(s.at.y), PadPlace(b).Rotation); b.Is(where); }
+            else b.StandAt(at);
+        }
 
         // The one that is broken now, or null. Never more than one.
         public static Breakable Broken { get { return all.Find(b => b.robot != null && b.Broken); } }
@@ -317,8 +352,9 @@ namespace LLASO.Robots
             int busy = 0;
             foreach (Breakable x in all)
             {
-                if (!x.Works || !Reachable(x)) continue;
                 RobotPower p = RobotPower.Of(x.name);
+                x.waited = p == null || p.Working ? 0f : x.waited + Time.deltaTime;
+                if (!x.Works || !Reachable(x) || x.waited > 60f) continue;                  // only standing at its post isn't work
                 wear += 1f / Mathf.Max(0.1f, p != null ? p.Sturdy : 1f);
                 busy++;
             }

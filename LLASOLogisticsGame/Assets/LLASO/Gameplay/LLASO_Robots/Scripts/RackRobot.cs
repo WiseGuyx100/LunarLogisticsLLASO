@@ -24,7 +24,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(217)]
     public class RackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const string Name = "Echo";
         public static RackRobot Instance { get; private set; }
 
@@ -33,7 +33,6 @@ namespace LLASO.Robots
         const float SpeedAlone = 3.2f, SpeedLoaded = 2.5f, SpeedUnder = 0.9f;       // Delta: 2.8 alone, 2.1 to 1.4 with a cart
         const float LeftOvers = 60f;                            // seconds without anything new on a rack: then a half empty one goes too
         const float StraightAway = 6f;                          // seconds for one that is full
-        const float GoHomeAfter = 120f;                         // seconds without work
         const float LegTime = 0.4f, RiseTime = 1.3f;            // the legs slide out, and push the rack up
         const float PlateSpeed = 0.18f;
         const float Clear = 0.06f, Lift = 0.09f;                // from its back to the rack above it, and how far the plate goes up
@@ -71,7 +70,7 @@ namespace LLASO.Robots
         readonly List<Renderer> whole = new List<Renderer>();
         bool onBreak, asked;                                    // asked: it has looked for a second rack on this trip
         string doing = "", waitsFor = "";
-        float idle, oopsUntil, gladUntil, restAgain, thinks;
+        float oopsUntil, gladUntil, restAgain, thinks;
         int trips, carried;
 
         static Memory Fresh() { return new Memory { lesson = new RobotLesson { robot = Name, job = "Carry the racks to the container", need = GoodOnesInARow } }; }
@@ -123,6 +122,9 @@ namespace LLASO.Robots
             NotItself();
             size = ParkedRobot.Measure(bot.transform);
             Power = RobotPower.Add(bot, Name, gameObject, () => loads.Count > 0);
+            Power.placed = NotItself;                           // Unity forgets it when a collider was off
+            Power.keep = s => s.onBreak = onBreak;
+            Power.back = s => onBreak = s.onBreak;
             home = Power.Station;
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sign = new RobotSign(bot.transform, Name, SignHeight(size), GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform, true);
@@ -179,10 +181,10 @@ namespace LLASO.Robots
             later.Clear();
             standing.Clear();
             asked = false;
-            plate = idle = restAgain = oopsUntil = gladUntil = 0f;
+            plate = restAgain = oopsUntil = gladUntil = 0f;
             doing = waitsFor = "";
             body.stepOffset = 0.05f;
-            if (low != null && low.Map.Ready && high.Map.Ready) Use(low);
+            if (low != null && low.Map.Ready && high.Map.Ready) { low.Reset(); high.Reset(); Use(low); }
             else low = high = null;                             // it was still measuring
             if (isActiveAndEnabled) StartCoroutine(Life());
         }
@@ -211,7 +213,7 @@ namespace LLASO.Robots
             body.enabled = false;
             bot.transform.SetPositionAndRotation(p.At(y), p.Rotation);
             body.enabled = true;
-            NotItself();                                        // Unity forgets it when a collider was off
+            NotItself();
             foreach (Load l in loads) if (l.rack != null) l.rack.LetThrough(body);
         }
 
@@ -310,6 +312,7 @@ namespace LLASO.Robots
             {
                 if (d.WaitsForPerson) return "After you!";
                 if (d.WaitsForDoor) return "Opening the door";
+                if (d.GivesWayTo != null) return RobotPower.AfterYou(d);
                 if (d.SomethingInTheWay) return "Something is in the way";
                 thinks = d.Planning ? thinks + Time.deltaTime : 0f;
                 if (thinks > 0.4f) return "Looking for a way";
@@ -373,6 +376,7 @@ namespace LLASO.Robots
                 Func<List<Block>> carts = () => ParkedRobot.CartBlocks(station);
                 RobotDriver a = new RobotDriver(bot.transform, body, new RobotMap(far, warehouse.position.y, Deck + 0.05f), Itself) { others = carts, ignore = Mine };
                 RobotDriver b = new RobotDriver(bot.transform, body, new RobotMap(around, warehouse.position.y, Deck + CargoRack.Height + Clear + 0.08f), Itself) { others = carts, ignore = Mine, away = true };
+                Power.Driver = a;
                 low = a;
                 high = b;
             }
@@ -409,10 +413,12 @@ namespace LLASO.Robots
         IEnumerator Life()
         {
             yield return null;                                  // the racks and the saved game first
+            yield return Prepare();
             while (true)
             {
                 doing = "";
-                if (Off) { idle = 0f; yield return null; continue; }
+                low.polite = false;
+                if (Off) { yield return null; continue; }
                 Standing over = standing.Find(Under);
                 if (over != null) { yield return GetOut(over.rack); continue; }
                 if (loads.Count > 0)
@@ -425,6 +431,13 @@ namespace LLASO.Robots
                     yield return Deliver();
                     continue;
                 }
+                if (Power.Lost)
+                {
+                    Alone();
+                    yield return Power.FindBack(low, SpeedAlone, () => Off, s => doing = s);
+                    body.stepOffset = 0.05f;
+                    continue;
+                }
                 if (Power.HasErrand)
                 {
                     doing = "On my way";
@@ -432,7 +445,6 @@ namespace LLASO.Robots
                     Alone();
                     yield return Power.Errand(low, SpeedAlone, () => Off, s => doing = s);
                     body.stepOffset = 0.05f;
-                    idle = 0f;
                     continue;
                 }
                 if (Works)
@@ -440,7 +452,6 @@ namespace LLASO.Robots
                     CargoRack next = Choose();
                     if (next != null)
                     {
-                        idle = 0f;
                         yield return Prepare();
                         asked = false;
                         yield return Fetch(next);
@@ -463,33 +474,37 @@ namespace LLASO.Robots
         void Loaded()
         {
             Use(high);
+            high.heavy = true;                                  // the others let it through
             high.shape = high.Alone;
             high.speed = SpeedLoaded;
             high.stop = () => Off;
             body.stepOffset = 0.2f;
         }
 
-        // Before it knows the job it comes over when there is something to see. Afterwards it waits by the container too, and goes to its station after a while.
+        // It waits where it sees the container's door, from the start of the game. It only goes to its station for a break.
         IEnumerator Rest()
         {
-            idle += 0.5f;
-            bool something = false;
-            foreach (CargoRack r in racks.Racks) if (r.Count > 0 && r.Spot >= 0) something = true;
-            if (something && !Lesson.known) idle = 0f;
-            bool stay = Lesson.known ? idle < GoHomeAfter && !onBreak : something || Lesson.inARow > 0;
-            if (Time.time < restAgain) { yield return Pause(0.5f); yield break; }
+            bool stay = !onBreak;
             Pose2 now = Pose2.Of(bot.transform);
-            if (!stay && now.Distance(home) < 0.6f) { yield return Pause(0.5f); yield break; }
-            if (stay && hasWait && now.Distance(wait) < 0.6f) { yield return Pause(0.5f); yield break; }
-            if (!stay && low == null) { yield return Pause(0.5f); yield break; }                // the player left it there
-            yield return Prepare();
+            if (Time.time < restAgain || low.Aside || now.Distance(stay ? wait : home) < 0.6f)
+            {
+                low.polite = true;
+                if (!low.Asked) { yield return Pause(0.5f); yield break; }
+                Alone();
+                low.stop = () => Off || Power.HasErrand;
+                doing = "Making room";
+                yield return low.MakeRoom();
+                low.polite = false;
+                body.stepOffset = 0.05f;
+                yield break;
+            }
             Alone();
-            doing = !stay ? "Going to my station" : Lesson.known ? "On my way back" : "Coming to watch";
-            low.stop = () => Off || Power.HasErrand || (Works && Choose() != null);
+            doing = !stay ? "Going to my station" : Lesson.known ? "Going to the container" : "Coming to watch";
+            low.stop = () => Off || Power.HasErrand || stay == onBreak || (Works && Choose() != null);
             if (stay) yield return low.GoTo(wait);
             else yield return Power.Park(low);
             body.stepOffset = 0.05f;
-            if (low.Result == Trip.NoWay) restAgain = Time.time + 20f;
+            if (low.Result == Trip.NoWay) restAgain = Time.time + 8f;
         }
 
         // ---------------------------------------------------------------- which rack

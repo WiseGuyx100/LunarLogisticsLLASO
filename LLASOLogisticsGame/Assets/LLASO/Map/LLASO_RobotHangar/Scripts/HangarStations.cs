@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 3;
+        public const int Version = 4;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 

@@ -137,7 +137,9 @@ namespace LLASO.Robots
             around.Expand(new Vector3(20f, 0f, 20f));
             RobotPower.AddPlaces(ref around);
             Shape itself = new Shape(margin, new Block(new Pose2(size.center.x, size.center.z, 0f), size.size.x, size.size.z));
-            return new RobotDriver(robot, body, new RobotMap(around, warehouse.position.y, size.max.y + 0.05f), itself) { others = () => CartBlocks(station) };
+            RobotDriver d = new RobotDriver(robot, body, new RobotMap(around, warehouse.position.y, size.max.y + 0.05f), itself) { others = () => CartBlocks(station) };
+            power.Driver = d;
+            return d;
         }
 
         // All carts, with their handles.

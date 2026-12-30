@@ -5,6 +5,7 @@ using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
 using LLASO.PlayMode;
+using LLASO.Saving;
 using LLASO.Robots;
 using TMPro;
 using UnityEngine;
@@ -18,12 +19,14 @@ namespace LLASO.Storage
     // rollers behind the packing benches, and picks up what is too heavy for a person from the floor. The player rolls the rack to the
     // container (LoadingStation), and an empty one comes.
     //
+    // The other CTBs on the green rollers go on Delta's back when it stands under him (CartRobot.Ctbs), or else on his own rack, which Echo brings away.
+    //
     // He is also the rescue crane: when a robot breaks down under him (Breakdowns), he lifts it onto the rescue pad, and Foxtrot
     // brings it to the repair dock. The player shows him that too, twice.
     [DefaultExecutionOrder(210)]            // after Delta and Hotel
     public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot, IComputerLinkRobot
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Bob";
         public static BobCrane Instance { get; private set; }
 
@@ -33,6 +36,7 @@ namespace LLASO.Storage
         const float FlyTip = 6.26f;                             // how high his fingertips are while he goes somewhere
         const float Rope = 0.35f, LowestTip = 1.2f;             // from the top of a thing to his fingertips, and how low they go
         const float LongArm = 3.3f, ShortArm = 2.75f;           // how far he reaches out, high up and near the floor
+        const float ForDelta = 14f;                             // seconds that a CTB waits on the rollers for Delta or the player, before it goes on his own rack
         const float LeaveAlone = 5f;                            // seconds that something lies on the floor before he takes it
         const float GoHomeAfter = 25f;
 
@@ -115,8 +119,24 @@ namespace LLASO.Storage
             rackFull = false;
             doing = "";
             speed = Vector3.zero;
-            busy = waitsForPerson = byPlayer = false;
+            busy = waitsForPerson = byPlayer = forDelta = false;
             if (rig != null && isActiveAndEnabled) StartCoroutine(Life());
+        }
+
+        // Where he is, for the saved game. What hangs from him is on the floor then, and he picks it up again.
+        public RobotState Where() { return new RobotState { name = Name, at = tip, turn = hand }; }
+
+        public void StandAt(RobotState s)
+        {
+            if (driven || hoisted != null || homing && Flat(s.at - rig.RestAt) < 0.5f) return;
+            tip = InReach(new Vector3(s.at.x, 0f, s.at.z));
+            tip.y = FlyHeight;
+            hand = handGoal = 0f;
+            arm = LongArm;
+            homing = false;
+            sideGoal = 0f;
+            PointFor(tip);
+            side = sideGoal;
         }
 
         // Where a thing is saved. What hangs from him is saved on the floor.
@@ -310,6 +330,7 @@ namespace LLASO.Storage
             {
                 waitsForPerson = true;
                 waited += Time.deltaTime;
+                if (!byPlayer) RobotDriver.MakeRoomAt(at);
                 if (!stillGood() || waited > (byPlayer ? 8f : 25f)) { waitsForPerson = false; yield break; }
                 yield return null;
             }
@@ -324,9 +345,12 @@ namespace LLASO.Storage
         bool SomebodyAt(Vector3 at)
         {
             foreach (CharacterController p in people)
-                if (p != null && p.enabled && p.gameObject.activeInHierarchy && !IsBroken(p) && Flat(p.transform.position - at) < 0.85f + p.radius * p.transform.lossyScale.x && Mathf.Abs(p.transform.position.y - floor) < 2.5f) return true;
+                if (p != null && p.enabled && p.gameObject.activeInHierarchy && !IsBroken(p) && !Gets(p) && Flat(p.transform.position - at) < 0.85f + p.radius * p.transform.lossyScale.x && Mathf.Abs(p.transform.position.y - floor) < 2.5f) return true;
             return false;
         }
+
+        // Delta stands there because he puts something on its back.
+        bool Gets(CharacterController p) { return forDelta && CartRobot.Instance != null && CartRobot.Instance.Body == p; }
 
         // The one he is lifting isn't in its own way.
         static bool IsBroken(CharacterController p) { Breakable b = Breakdowns.Broken; return b != null && b.body == p; }
@@ -428,6 +452,37 @@ namespace LLASO.Storage
                     AIHelper.Report((byPlayer ? "Lifted" : Name + " lifted") + " the " + t.Name + " onto a rolling rack");
                     Loaded(t);
                 }
+            }
+            yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
+            busy = false;
+        }
+
+        // ---- the CTBs for Delta
+
+        bool forDelta;                          // what he gets, or has, is for Delta
+        public bool BringsToDelta { get { return forDelta && !driven && (busy || hoisted != null); } }
+        public bool CanLift(CtbBag b) { return b != null && !later.ContainsKey(b.Body) && CanReach(warehouse, b.transform.position); }
+
+        // On Delta's back, the long side across.
+        IEnumerator PutOnDelta()
+        {
+            HeavyThing t = hoisted;
+            CartRobot delta = CartRobot.Instance;
+            Vector3 at;
+            float turn;
+            if (t == null || t.ctb == null || delta == null || !delta.Takes(t.ctb, out at, out turn)) yield break;
+            busy = true;
+            handGoal = hand + Mathf.Repeat(turn - (Quaternion.Euler(0f, hand, 0f) * hoistedTurn).eulerAngles.y + 90f, 180f) - 90f;
+            Vector3 half = t.Extents(Quaternion.Euler(0f, turn, 0f)), stood = at;
+            yield return Over(at);
+            yield return Down(at + Vector3.up * hang, hang + half.y, () => t.body != null && delta != null && delta.Takes(t.ctb, out at, out turn) && (at - stood).magnitude < 0.05f);
+            if (went && hoisted == t)
+            {
+                hoisted = null;
+                delta.Gets(t.ctb);                              // it stays in somebody's hands
+                closedGoal = 0f;
+                yield return Wait(0.45f);
+                AIHelper.Report(Name + " put the " + t.Name + " on " + CartRobot.Name + "'s back");
             }
             yield return Go(new Vector3(tip.x, FlyHeight, tip.z), Lifting);
             busy = false;
@@ -624,6 +679,7 @@ namespace LLASO.Storage
                     continue;
                 }
                 if (hoisted != null) { yield return Finish(); continue; }
+                forDelta = false;
                 if (FindJob())
                 {
                     HeavyThing t = job;
@@ -632,6 +688,13 @@ namespace LLASO.Storage
                     yield return Grab(t);
                     if (hoisted != t) { if (t.body != null) later[t.body] = Time.time + 8f; continue; }
                     if (driven) continue;
+                    if (forDelta)
+                    {
+                        doing = "Here you are, " + CartRobot.Name;
+                        yield return PutOnDelta();
+                        forDelta = false;
+                        continue;                                               // when that didn't work, it goes on his own rack
+                    }
                     doing = "Loading " + t.Name;
                     yield return PutOn(LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null);
                 }
@@ -743,18 +806,33 @@ namespace LLASO.Storage
         bool FindJob()
         {
             job = null;
+            foreach (Rigidbody b in new List<Rigidbody>(later.Keys)) if (b == null || later[b] < Time.time) later.Remove(b);
+            CartRobot delta = CartRobot.Instance;
+            PackingBelt belt = PackingBelt.Instance;
+            if (belt != null && delta != null)
+                foreach (CtbBag b in belt.Waiting)
+                {
+                    Vector3 at;
+                    float turn;
+                    if (!belt.StandsStill(b) || !CanLift(b) || !delta.Takes(b, out at, out turn)) continue;
+                    job = new HeavyThing(b.Body) { belt = belt };
+                    forDelta = true;
+                    return true;
+                }
             CargoRack rack = LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null;
             if (rack == null) { rackFull = false; toldFull = false; return false; }
-            foreach (Rigidbody b in new List<Rigidbody>(later.Keys)) if (b == null || later[b] < Time.time) later.Remove(b);
             bool left = false;
             var things = Things();
+            WaitOnTheRollers(belt);
             things.Sort((a, b) => b.body.mass.CompareTo(a.body.mass));
             var tried = new HashSet<string>();
             foreach (HeavyThing t in things)
             {
                 if (t.robot != null || t.rack != null || later.ContainsKey(t.body) || !t.Free) continue;
                 if (t.cart != null && station.InPlace(t.cart)) continue;        // Alpha still fills it. He empties it in his own bay
-                if (t.cart == null && !TooHeavy.Is(t.body)) continue;            // people carry those
+                float waited;
+                if (t.belt != null && ((delta != null && delta.ComesForCtbs) || !waits.TryGetValue(t.body, out waited) || Time.time - waited < (TooHeavy.Is(t.body) ? 3f : ForDelta) || PlayerAway(t.Middle) < 2.2f)) continue;
+                if (t.cart == null && t.belt == null && !TooHeavy.Is(t.body)) continue;            // people carry those
                 float since;
                 if (t.cart == null && t.belt == null && (!looseSince.TryGetValue(t.body, out since) || Time.time - since < LeaveAlone || PlayerAway(t.Middle) < 1.6f)) continue;
                 left = true;
@@ -768,6 +846,16 @@ namespace LLASO.Storage
             if (rackFull && !toldFull) station.Tell(Name + "'s rack is full. Roll it to the container.", 7f);
             toldFull = rackFull;
             return job != null;
+        }
+
+        // Since when does each of them stand on the green rollers?
+        readonly Dictionary<Rigidbody, float> waits = new Dictionary<Rigidbody, float>();
+
+        void WaitOnTheRollers(PackingBelt belt)
+        {
+            List<CtbBag> all = belt != null ? belt.Waiting : new List<CtbBag>();
+            foreach (Rigidbody b in new List<Rigidbody>(waits.Keys)) if (b == null || !all.Exists(x => x.Body == b)) waits.Remove(b);
+            foreach (CtbBag b in all) if (!waits.ContainsKey(b.Body)) waits[b.Body] = Time.time;
         }
 
         static float PlayerAway(Vector3 at)

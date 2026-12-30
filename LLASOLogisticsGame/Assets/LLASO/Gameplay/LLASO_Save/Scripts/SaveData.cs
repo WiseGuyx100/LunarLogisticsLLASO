@@ -44,6 +44,23 @@ namespace LLASO.Saving
         public List<CtbState> ctbs = new List<CtbState>();
         public List<RackState> racks = new List<RackState>();
         public List<ShelfState> shelves = new List<ShelfState>();
+        public List<RobotState> robots = new List<RobotState>();    // empty in older files: then they start at their stations
+    }
+
+    // Where a robot is and what it is doing (RobotStates). "stands" is one of Stands, for a broken one.
+    [Serializable]
+    public class RobotState
+    {
+        public string name, fault = "";
+        public Vector3 at;
+        public float turn, level = 1f;
+        public bool onBreak, broken, known, alerted;
+        public int stands;
+        public bool hasCart;                                        // it pushes the cart that stands there, that far off its middle
+        public Vector3 cartAt;
+        public float side;
+        public List<Vector3> ctbs = new List<Vector3>();            // the CTBs on its back are at these places
+        public int filled;                                          // the racks at the ramp that it was filling: 1 for the first spot, 2 for the second
     }
 
     [Serializable] public class ItemState { public string id; public bool damaged, inspected; public Vector3 at; public Quaternion turn; }

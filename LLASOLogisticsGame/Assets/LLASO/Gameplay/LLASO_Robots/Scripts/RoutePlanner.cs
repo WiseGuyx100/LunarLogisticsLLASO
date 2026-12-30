@@ -12,6 +12,7 @@ namespace LLASO.Robots
         const float Angle = 360f / Turns, Side = 0.2f, Stride = 0.3f;
         const float Speed = 2f, TurnSpeed = 110f;           // only to compare routes
         const float Backwards = 1.7f, StopCost = 0.35f;
+        const float Shared = 0.9f;                          // this much longer it may be to stay off the ways of other robots
         const int MostSteps = 60000;
 
         class Node { public Pose2 at; public Node from; public float cost, guess; public int move; }        // move: 1 ahead, -1 back, 0 turned
@@ -28,7 +29,18 @@ namespace LLASO.Robots
 
         // It thinks for a few milliseconds in every frame. The clock starts again AFTER the frame: the rest of the game's frame
         // doesn't count, or it would get only one step done per frame.
-        bool Late() { return clock.ElapsedMilliseconds >= 6; }
+        // All robots together get about as much as one alone: whoever comes later in the same frame gets less.
+        bool Late()
+        {
+            if (Time.frameCount != frame) { frame = Time.frameCount; spent = 0f; }
+            float ms = (float)clock.Elapsed.TotalMilliseconds;
+            if (ms < Mathf.Max(2f, 7f - spent)) return false;
+            spent += ms;
+            return true;
+        }
+
+        static int frame = -1;
+        static float spent;
 
         // With some room around it, or if that doesn't work, closer along the walls: standing close to something is no reason to stay.
         public IEnumerator Find(Shape shape, Pose2 start, Pose2 goal)
@@ -36,6 +48,7 @@ namespace LLASO.Robots
             Searched = 0;
             clock.Restart();
             yield return Search(shape, start, goal);
+            if (Route == null && map.AnyBusy) { map.Clear(); Searched = 0; yield return Search(shape, start, goal); }        // then on the ways of the others too
             if (Route == null && Searched < MostSteps) yield return Search(shape.Tight(), start, goal);
         }
 
@@ -68,7 +81,7 @@ namespace LLASO.Robots
                     int nx = x + Dx[k], nz = z + Dz[k];
                     if (nx < 0 || nz < 0 || nx >= w || nz >= d) continue;
                     int n = nz * w + nx;
-                    float next = c + (k < 4 ? Side : Side * 1.4142f);
+                    float next = c + (k < 4 ? Side : Side * 1.4142f) * (map.IsBusy(map.left + (nx + 0.5f) * Side, map.bottom + (nz + 0.5f) * Side) ? 1f + Shared : 1f);
                     if (next >= far[n] || map.Room(map.left + (nx + 0.5f) * Side, map.bottom + (nz + 0.5f) * Side) < shape.Slim * 0.9f) continue;
                     far[n] = next;
                     open.Add(n, next);
@@ -98,7 +111,7 @@ namespace LLASO.Robots
                     Pose2 p = n.at;
                     float cost;
                     int move = m == 0 ? 1 : m == 1 ? -1 : 0;
-                    if (move != 0) { p = p.Moved(0f, Stride * move); cost = Stride / Speed * (move < 0 != flipped ? Backwards : 1f); }
+                    if (move != 0) { p = p.Moved(0f, Stride * move); cost = Stride / Speed * (move < 0 != flipped ? Backwards : 1f) * (map.IsBusy(p.x, p.z) ? 1f + Shared : 1f); }
                     else
                     {
                         float to = m == 2 ? Mathf.Floor(p.turn / Angle + 1.001f) * Angle : Mathf.Ceil(p.turn / Angle - 1.001f) * Angle;
@@ -194,13 +207,15 @@ namespace LLASO.Robots
             return false;
         }
 
-        static float Cost(Pose2 a, Pose2 b, float h, float length, bool back)
+        float Cost(Pose2 a, Pose2 b, float h, float length, bool back)
         {
             float t1 = Mathf.Abs(To(a.turn, h)), t2 = Mathf.Abs(To(h, b.turn));
-            return (t1 + t2) / TurnSpeed + (t1 > 1f ? StopCost : 0f) + (t2 > 1f ? StopCost : 0f) + length / Speed * (back ? Backwards : 1f);
+            int n = Mathf.Max(1, Mathf.CeilToInt(length / 0.4f)), with = 0;
+            for (int i = 0; i < n; i++) if (map.IsBusy(Mathf.Lerp(a.x, b.x, (i + 0.5f) / n), Mathf.Lerp(a.z, b.z, (i + 0.5f) / n))) with++;
+            return (t1 + t2) / TurnSpeed + (t1 > 1f ? StopCost : 0f) + (t2 > 1f ? StopCost : 0f) + length / Speed * (back ? Backwards : 1f) * (1f + Shared * with / n);
         }
 
-        static bool Backs(Pose2 a, Pose2 b)
+        bool Backs(Pose2 a, Pose2 b)
         {
             float h = Heading(a, b), length = a.Distance(b);
             return Cost(a, b, h + 180f, length, true) < Cost(a, b, h, length, false);
@@ -235,7 +250,7 @@ namespace LLASO.Robots
         }
 
         // Stops in the middle of every long piece give the second round something to cut corners with.
-        static List<Node> Halves(List<Node> stops)
+        List<Node> Halves(List<Node> stops)
         {
             var more = new List<Node> { stops[0] };
             for (int i = 1; i < stops.Count; i++)

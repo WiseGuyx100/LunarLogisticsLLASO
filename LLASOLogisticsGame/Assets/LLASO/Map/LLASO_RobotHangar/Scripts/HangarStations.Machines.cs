@@ -137,9 +137,9 @@ namespace LLASO.RobotHangar
                 {
                     HangarRobot one = r;
                     HangarPanel.Row row = RowOf(r, () => "Battery " + Percent(one.Level) + ". " + State(one) + (Time.time < one.CheckedUntil ? ". Checked." : "."));
-                    if (!r.Broken && JobOf(r) == null)
+                    if (!r.Broken)                          // on its way to a station or at one, it can still be steered
                     {
-                        if (RobotLink.Batteries) row.Add("Charge", LLASO.Sorting.Look.Blue, () => { SendToCharge(one); shown(); }).Add("Check it", LLASO.Sorting.Look.Blue, () => { SendForCheck(one); shown(); });
+                        if (RobotLink.Batteries && JobOf(r) == null) row.Add("Charge", LLASO.Sorting.Look.Blue, () => { SendToCharge(one); shown(); }).Add("Check it", LLASO.Sorting.Look.Blue, () => { SendForCheck(one); shown(); });
                         row.Add("Steer", LLASO.Sorting.Look.Purple, () => { ClosePanel(); steer = one; });
                     }
                     rows.Add(row);

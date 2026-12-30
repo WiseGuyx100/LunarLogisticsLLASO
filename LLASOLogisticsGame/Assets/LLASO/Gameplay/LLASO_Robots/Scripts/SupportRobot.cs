@@ -24,7 +24,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(218)]
     public class SupportRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const string Name = "Charlie";
         public static SupportRobot Instance { get; private set; }
 
@@ -40,7 +40,7 @@ namespace LLASO.Robots
         const float Patience = 40f;                             // seconds that a robot waits for its power, then it goes to charge as usual
         const float StuckFor = 15f;                             // seconds until it says that a robot can't get through
         const float Speed = 2.8f, Margin = 0.05f;
-        const float GoHomeAfter = 60f;                          // seconds without anything to look after
+        const float WaitFirst = 4f;                             // seconds without anything to look after: then it waits where the next work will be
         const int Memory = 90;                                  // seconds that it remembers where the others worked
 
         CartStation station;
@@ -88,7 +88,7 @@ namespace LLASO.Robots
             r.body = body;
             r.SetUp(bot, font);
             Instance = r;
-            Debug.Log("Charlie: support version 1 is running. Robots within " + Near + " m of it work " + Faster + " times as fast.");
+            Debug.Log("Charlie: support version " + Version + " is running. Robots within " + Near + " m of it work " + Faster + " times as fast.");
             return true;
         }
 
@@ -97,6 +97,8 @@ namespace LLASO.Robots
             size = ParkedRobot.Measure(robot);
             Power = RobotPower.Add(bot, Name, gameObject, null);
             Power.extra = Battery;
+            Power.keep = s => s.onBreak = onBreak;
+            Power.back = s => onBreak = s.onBreak;
             Power.lowAt = Keep;
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Material plain = cube.GetComponent<MeshRenderer>().sharedMaterial;
@@ -125,6 +127,28 @@ namespace LLASO.Robots
         {
             GameSave.Also(Name, () => onBreak ? "break" : "", text => onBreak = text == "break");
             StartCoroutine(Life());
+        }
+
+        // Everything is about to be replaced (a saved game, or a new mission).
+        public void StartFresh()
+        {
+            StopAllCoroutines();
+            LendsTo = null;
+            LooksAt = null;
+            workers = null;                                     // they are found again in the next frame
+            second = 0;
+            nextSecond = 0f;
+            lanes.Clear();
+            avoid.Clear();
+            gaveUp.Clear();
+            stuck.Clear();
+            hasPost = false;
+            idle = notBefore = nextThink = 0f;
+            cantMove = answered = movedAside = blockedAt = -100f;
+            doing = "";
+            body.stepOffset = 0.05f;
+            if (driver != null) driver.Reset();
+            if (isActiveAndEnabled) StartCoroutine(Life());
         }
 
         void OnDestroy()
@@ -288,6 +312,7 @@ namespace LLASO.Robots
         {
             const float close = Near - 0.6f;
             int n = 0;
+            if (workers == null) return 0f;
             foreach (Worker w in workers)
                 for (int i = 0; i < Memory; i++)
                 {
@@ -311,6 +336,17 @@ namespace LLASO.Robots
             {
                 doing = "";
                 if (Off || !robot.gameObject.activeInHierarchy) { idle = 0f; yield return null; continue; }
+                if (Power.Lost)
+                {
+                    yield return Prepare();
+                    body.stepOffset = 0.2f;
+                    yield return Power.FindBack(driver, Speed, () => Off, s => doing = s);
+                    Stop();
+                    hasPost = false;
+                    avoid.Clear();                              // that it couldn't get there says nothing about those places
+                    notBefore = 0f;
+                    continue;
+                }
                 if (Power.HasErrand)
                 {
                     doing = "On my way";
@@ -361,14 +397,36 @@ namespace LLASO.Robots
             driver.shape = driver.Alone;
             driver.speed = Speed;
             driver.pace = Power.Pace(false);
-            driver.stop = () => Off || onBreak != rest || Power.HasErrand || (!rest && Needed());
+            driver.stop = () => Off || onBreak != rest || Power.HasErrand;
             body.stepOffset = 0.2f;
             yield return Power.Park(driver);
             if (driver.Result == Trip.NoWay) notBefore = Time.time + 15f;
             Stop();
         }
 
-        bool Needed() { return (Breakdowns.Broken != null && !Breakdowns.Broken.Known) || Lowest() != null || Best() > 0.12f; }
+        // Nothing to look after yet: it waits near the packing benches, where most of the work is. It goes there right when the game starts.
+        Pose2 post;
+        bool hasPost, been;
+
+        IEnumerator ToPost()
+        {
+            Pose2 me = Pose2.Of(robot);
+            PackingStation packing = PackingStation.Instance;
+            if ((hasPost && me.Distance(post) < 1.5f) || (been && idle < WaitFirst) || Time.time < notBefore || packing == null || !packing.Ready) { yield return Pause(0.25f); yield break; }
+            yield return Prepare();
+            if (!hasPost)
+            {
+                Transform bench = packing.BenchAt(packing.Benches / 2);
+                yield return FindPlace(bench.position + bench.forward * 5f, false);
+                if (!found) { notBefore = Time.time + 5f; yield break; }
+                post = place;
+                hasPost = true;
+            }
+            doing = "Going to the packing area";
+            yield return Drive(post, () => (Breakdowns.Broken != null && !Breakdowns.Broken.Known) || Lowest() != null || Power.HasErrand);
+            if (driver.Result == Trip.NoWay) { Avoid(post, 1.5f, 60f); hasPost = false; notBefore = Time.time + 3f; }
+            if (driver.Result == Trip.Arrived) been = true;
+        }
 
         // To the broken robot, wherever it is on its way.
         IEnumerator GoLook(Breakable b)
@@ -460,8 +518,7 @@ namespace LLASO.Robots
             if (!inTheWay && Best() < 0.12f && now < 0.1f)
             {
                 idle += 0.25f;
-                if (idle > GoHomeAfter) yield return Home("Going to my station");
-                else yield return Pause(0.25f);
+                yield return ToPost();
                 yield break;
             }
             idle = 0f;
@@ -480,6 +537,7 @@ namespace LLASO.Robots
                     yield return Drive(place, () => (Breakdowns.Broken != null && !Breakdowns.Broken.Known) || Lowest() != null || Power.HasErrand);
                     if (driver.Result == Trip.NoWay) { Avoid(place, 1.5f, 30f); nextThink = Time.time + 3f; }
                 }
+                else if (!inTheWay && now < 0.1f) yield return ToPost();
                 else if (inTheWay && !found) { notBefore = Time.time + 5f; cantMove = Time.time + 20f; }
                 yield break;
             }

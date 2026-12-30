@@ -15,6 +15,8 @@ namespace LLASO.Robots
     //   it stops for people, and waits until they are out of the way
     //   it stops before it touches anything, looks again, and finds another way
     //   it stops at once when the red halt button in the office is pressed
+    // Robots plan around each other too: a new route keeps off the ones that others drive right now, and when two ways cross, the one
+    // without a load waits or steps aside (GivesWay). One that only waits for work makes room when somebody has no other way (MakeRoom).
     // Any robot with a CharacterController can use it. Every move is a coroutine: yield return driver.GoTo(...), then read Result.
     public class RobotDriver
     {
@@ -42,14 +44,20 @@ namespace LLASO.Robots
         public bool away;                                   // it hangs from Bob or rides on Foxtrot, so it isn't in anybody's way
         public Func<List<Block>> others;                    // more things to plan around
 
-        // A robot that only stands there to help steps aside when it is asked to: this is where the other one wants to drive.
+        // A robot that only stands there steps aside when it is asked to: this is where the other one wants to drive.
         public bool polite;
+        public bool heavy;                                  // it carries something on its back: the others give way
         public List<Pose2> askedFor { get; private set; }
         public float AskedAt { get; private set; } = -100f;
         public float askedWide { get; private set; }        // how far it has to stay away from that way
         RobotDriver without;                                // plan as if this one weren't there
 
         public Trip Result { get; private set; }
+        public Transform Robot { get { return robot; } }
+        // Seconds since its last trip that worked, when no way at all was found since then.
+        public float LostFor { get { return lostSince < 0f ? 0f : Time.time - lostSince; } }
+        float lostSince = -1f;
+        public RobotDriver GivesWayTo { get; private set; } // it waits until that one is past
         public float NoWayAt { get; private set; } = -100f;  // the last time it found no way at all
         public void Blocked() { NoWayAt = Time.time; }      // its robot found out by itself that there is no way
         public float Going { get; private set; }            // metres a second, right now
@@ -78,15 +86,51 @@ namespace LLASO.Robots
             doors = UnityEngine.Object.FindObjectsByType<OpenAreaDoor>(FindObjectsSortMode.None);
         }
 
+        // It was put somewhere else, or everything starts again. Call it when none of its trips is running.
+        public void Reset()
+        {
+            Going = personFor = rememberPeople = 0f;
+            Planning = WaitsForPerson = WaitsForDoor = SomethingInTheWay = polite = heavy = follows = false;
+            GivesWayTo = null;
+            without = null;
+            lostSince = NoWayAt = -1f;
+            AskedAt = answered = asideUntil = -100f;
+            NoWayAt = -100f;
+            route = new List<Pose2>();
+            shape = alone;
+        }
+
         // ---------------------------------------------------------------- where it is free
 
         // Looks at everything that can move, before Fits is asked. People only count when they have been in the way for a while.
-        public IEnumerator Look(bool people = false) { yield return map.Draw(Things(people)); }
+        public IEnumerator Look(bool people = false)
+        {
+            yield return map.Draw(Things(people));
+            map.Clear();
+            foreach (RobotDriver d in Others())                                         // and the ways that others are driving on
+            {
+                if (!d.follows) continue;
+                float wide = d.shape.Slim + shape.Slim + 0.5f, far = 0f;
+                for (int k = d.piece; k + 1 < d.route.Count && far < 14f; k++)
+                {
+                    float step = d.route[k].Distance(d.route[k + 1]);
+                    if (step <= 0f) continue;
+                    if (Mathf.Floor(far / 0.4f) != Mathf.Floor((far + step) / 0.4f)) map.Busy(d.route[k + 1], wide);
+                    far += step;
+                }
+            }
+        }
 
         List<Block> Things(bool people)
         {
             List<Block> all = others != null ? others() : new List<Block>();
-            foreach (RobotDriver d in Others()) foreach (Block b in d.shape.boxes) all.Add(b.For(d.At));
+            foreach (RobotDriver d in Others())
+            {
+                float near = Gap(d, At, d.At), more = Mathf.Clamp(near - 0.35f, 0f, 0.2f);         // with some room, unless it stands close to it already
+                Pose2 stands = d.At;
+                if (d.LeavesSoon && stands.Distance(At) > 4f) { stands = d.route[d.route.Count - 1]; more = 0f; }       // it won't be there any more. But it will be where it goes
+                foreach (Block b in d.shape.boxes) { Block round = b.For(stands); round.halfWide += more; round.halfLong += more; all.Add(round); }
+            }
             var seen = new HashSet<Transform>();
             foreach (Rigidbody r in UnityEngine.Object.FindObjectsByType<Rigidbody>(FindObjectsSortMode.None))
             {
@@ -118,6 +162,16 @@ namespace LLASO.Robots
         IEnumerable<RobotDriver> Others()
         {
             foreach (RobotDriver d in RobotDriver.all) if (d != this && d != without && !d.away && d.robot != null) yield return d;
+        }
+
+        bool LeavesSoon { get { return follows && Going > 0.2f && lengths[lengths.Count - 1] - covered > 2.5f; } }
+
+        // The metres between it and another one, when they stand there.
+        float Gap(RobotDriver d, Pose2 mine, Pose2 theirs)
+        {
+            float least = float.PositiveInfinity;
+            foreach (Block a in shape.boxes) foreach (Block b in d.shape.boxes) least = Mathf.Min(least, Block.Gap(a.For(mine), b.For(theirs)));
+            return least;
         }
 
         // Would it touch another robot there, or what that one pushes? When it is too close already, it may still drive away from it.
@@ -167,6 +221,7 @@ namespace LLASO.Robots
             without = null;
             int blocked = 0;
             bool people = Time.time < rememberPeople;
+            int gave = 0;
             while (blocked < 6)
             {
                 if (Stops()) yield break;
@@ -187,14 +242,26 @@ namespace LLASO.Robots
                 if (none)
                 {
                     NoWayAt = Time.time;
-                    if (people ? !patient : blocked == 0) { Result = Trip.NoWay; yield break; }
+                    bool moving = false;                    // then it may be free in a moment
+                    foreach (RobotDriver d in Others()) if (d.follows && (d.At.Distance(At) < 8f || d.At.Distance(goal) < 5f)) moving = true;
+                    if (moving && blocked < 3) { blocked++; yield return Wait(1.2f); continue; }
+                    if (people ? !patient : blocked == 0) { if (lostSince < 0f) lostSince = Time.time; Result = Trip.NoWay; yield break; }
                     blocked++;                              // it knew a way before, so what is in the way may leave again
                     people = !people;
                     yield return Wait(1.5f);
                     continue;
                 }
                 yield return Follow(planner.Route, true);
+                if (Result == Trip.Arrived) lostSince = -1f;
                 if (Result != Trip.NoWay) yield break;
+                if (stepAsideFor != null && gave++ < 4)     // somebody with the right of way comes here
+                {
+                    RobotDriver d = stepAsideFor;
+                    stepAsideFor = null;
+                    yield return StepAside(d);
+                    if (Stops()) yield break;
+                    continue;
+                }
                 blocked++;
                 people = personFor > 0f;
                 if (people) rememberPeople = Time.time + 10f;
@@ -207,7 +274,7 @@ namespace LLASO.Robots
             asked = false;
             foreach (RobotDriver d in RobotDriver.all.ToArray())
             {
-                if (d == this || d.away || !d.polite || d.robot == null) continue;
+                if (d == this || d.away || !d.polite || d.robot == null || Time.time < d.unwilling || d.At.Distance(from) + d.At.Distance(goal) > from.Distance(goal) + 25f) continue;
                 without = d;
                 yield return Look(people);
                 yield return planner.Find(load, from, goal);
@@ -222,6 +289,162 @@ namespace LLASO.Robots
         }
 
         bool asked;
+
+        // ---------------------------------------------------------------- robots among themselves
+
+        const float Ahead = 4.5f;                           // seconds that it thinks ahead
+        const float Apart = 0.3f;                           // metres they keep from each other when they pass
+        bool follows;                                       // it is on its way, and "piece" is where on the route
+        int piece;
+        float covered;                                      // metres of it
+        RobotDriver stepAsideFor;
+        readonly Dictionary<RobotDriver, float> enough = new Dictionary<RobotDriver, float>();      // it waited long enough for that one. Not again before
+
+        // Who drives first when two ways cross: one with a load, else always the same one of the two.
+        float Rank { get { return (heavy || shape != alone ? 100f : 0f) - all.IndexOf(this); } }
+
+        // Where it will be in so many seconds, more or less.
+        Pose2 In(float seconds)
+        {
+            int k = piece;
+            float pace0 = Mathf.Max(Going, speed * pace * 0.6f);
+            return PlaceAt(ref k, Mathf.Min(lengths[lengths.Count - 1], covered + pace0 * seconds));
+        }
+
+        // The other robot that it has to let through now, or null. "aside": waiting here isn't enough, because the other one comes right through here.
+        RobotDriver GivesWay(out bool aside, ref float slowly)
+        {
+            aside = false;
+            foreach (RobotDriver d in Others())
+            {
+                float until;
+                if (!d.follows || d.robot == robot || d.lengths.Count == 0) continue;
+                Pose2 me = At, it = d.At;
+                if (me.Distance(it) > 14f) continue;
+                if (enough.TryGetValue(d, out until) && Time.time < until) continue;
+                bool same = Vector3.Dot(d.In(0.6f).At(0f) - it.At(0f), In(0.6f).At(0f) - me.At(0f)) > 0f;
+                float ahead = Vector3.Dot(it.At(0f) - me.At(0f), In(1.5f).At(0f) - me.At(0f));
+                if (same && Vector3.Dot(me.Forward, it.Forward) > 0.7f)              // behind each other: only the one behind has to look out
+                {
+                    if (ahead > 0f && Gap(d, me, it) < 1.6f) slowly = Mathf.Min(slowly, Mathf.Max(0.3f, d.Going * 0.9f));
+                    continue;
+                }
+                if (Rank > d.Rank && d.GivesWayTo == null) { if (!d.Helpless) continue; }
+                else if (Rank > d.Rank || d.GivesWayTo == this) continue;
+                for (float t = 0.3f; t <= Ahead; t += 0.3f)
+                {
+                    Pose2 mine = In(t);
+                    if (Gap(d, mine, d.In(t)) >= Apart && Gap(d, mine, d.In(t + 0.8f)) >= Apart && Gap(d, mine, d.In(Mathf.Max(0f, t - 0.6f))) >= Apart) continue;
+                    aside = d.Comes(this, me);
+                    return d;
+                }
+            }
+            return null;
+        }
+
+        // It has the right of way, but can't use it: it stands there and looks for a way.
+        bool Helpless { get { return Going < 0.05f && WaitsForPerson; } }
+
+        // Will its way come right through a robot that stands there?
+        bool Comes(RobotDriver other, Pose2 at)
+        {
+            float far = 0f;
+            for (int k = piece; k < route.Count && far < 9f; k++)
+            {
+                if (k > piece) far += route[k].Distance(route[k - 1]);
+                if ((k - piece) % 3 == 0 && Gap(other, route[k], at) < 0.12f) return true;
+            }
+            return false;
+        }
+
+        // Off the way of that one, and then a moment until it is past.
+        IEnumerator StepAside(RobotDriver d)
+        {
+            enough[d] = Time.time + 8f;
+            var way = new List<Pose2>();
+            for (int k = d.piece; k < d.route.Count; k += 3) way.Add(d.route[k]);
+            yield return Clear(way, d);
+            for (float t = 0f; t < 4f && !Stops() && d.follows && d.Comes(this, At) == false && d.At.Distance(At) < 7f; t += Time.deltaTime)
+            {
+                Pose2 me = At, it = d.At;
+                if (Vector3.Dot(d.In(0.6f).At(0f) - it.At(0f), me.At(0f) - it.At(0f)) < 0f) break;           // it is past
+                GivesWayTo = d;
+                Going = 0f;
+                Stand();
+                yield return null;
+            }
+            GivesWayTo = null;
+        }
+
+        // To the nearest place that keeps clear of that way.
+        IEnumerator Clear(List<Pose2> way, RobotDriver whose)
+        {
+            cleared = false;
+            yield return Look();
+            Pose2 me = At;
+            map.Spread(me.x, me.z, shape.Slim * 0.9f);
+            var places = new List<KeyValuePair<float, Pose2>>();
+            for (float far = 0.6f; far < 7.6f; far += 0.5f)
+                for (int k = 0; k < 16; k++)
+                    for (int turned = 0; turned < 2; turned++)
+                    {
+                        float a = k * Mathf.PI / 8f;
+                        Pose2 p = new Pose2(me.x + Mathf.Sin(a) * far, me.z + Mathf.Cos(a) * far, me.turn + turned * 90f);
+                        if (map.Room(p.x, p.z) < shape.Slim * 0.9f || !shape.Fits(map, p) || !map.Reached(p.x, p.z)) continue;
+                        bool free = true;
+                        for (int i = 0; i < way.Count && free; i++)
+                            if (way[i].Distance(p) < shape.Reach + askedWide + 3f) free = whose != null ? Gap(whose, p, way[i]) > 0.2f : way[i].Distance(p) > shape.Reach + askedWide + 0.05f;
+                        // backwards or forwards is quicker than a turn
+                        if (free) places.Add(new KeyValuePair<float, Pose2>(far + turned * 1.5f + 1.2f * Mathf.Abs(Mathf.Sin(a - me.turn * Mathf.Deg2Rad)), p));
+                    }
+            places.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int i = 0; i < places.Count && i < 9; i += 4)
+            {
+                Planning = true;
+                yield return planner.Find(shape, At, places[i].Value);
+                Planning = false;
+                if (Stops()) yield break;
+                if (planner.Route == null) continue;
+                yield return Follow(planner.Route, true);
+                if (Result == Trip.Stopped) yield break;
+                if (Result == Trip.Arrived) { cleared = true; yield break; }
+                stepAsideFor = null;
+                yield return Look();
+            }
+        }
+
+        bool cleared;
+        float answered = -100f, asideUntil = -100f;
+
+        // Somebody asked it to step aside, and it hasn't yet. Look at it while the robot waits for work, with "polite" switched on.
+        public bool Asked { get { return AskedAt > answered && Time.time - AskedAt < 6f; } }
+        // It just stepped aside. Better stay here for a moment.
+        public bool Aside { get { return Time.time < asideUntil; } }
+
+        // For Bob: the ones that only stand there go away from that place.
+        public static void MakeRoomAt(Vector3 at)
+        {
+            foreach (RobotDriver d in all)
+            {
+                if (d.away || !d.polite || d.robot == null || Time.time < d.unwilling || d.Asked || d.At.Distance(Pose2.Of(at, Vector3.forward)) > 3f) continue;
+                d.askedFor = new List<Pose2> { Pose2.Of(at, Vector3.forward) };
+                d.askedWide = 1.1f;
+                d.AskedAt = Time.time;
+            }
+        }
+
+        public IEnumerator MakeRoom()
+        {
+            answered = AskedAt;
+            polite = false;
+            shape = alone;
+            yield return Clear(askedFor, null);
+            if (cleared) asideUntil = Time.time + 12f;
+            else if (Result != Trip.Stopped) unwilling = Time.time + 20f;       // there is no better place
+            polite = true;
+        }
+
+        float unwilling = -100f;
 
         // It stands right against something, a cart that it let go for example: a little back or ahead to where it can move.
         IEnumerator Free()
@@ -285,8 +508,8 @@ namespace LLASO.Robots
         {
             if (stop == null || !stop()) return false;
             Result = Trip.Stopped;
-            Going = 0f;
-            Planning = WaitsForPerson = WaitsForDoor = SomethingInTheWay = false;
+            Ended();
+            Planning = false;
             return true;
         }
 
@@ -295,15 +518,23 @@ namespace LLASO.Robots
 
         IEnumerator Follow(List<Pose2> line, bool careful, float top = 0f)
         {
+            follows = false;
             route = line;
+            stepAsideFor = null;
             Measure(top > 0f ? Mathf.Min(top, speed * pace) : speed * pace);
             float along = 0f, end = lengths[lengths.Count - 1], nextLook = 0f, blockedFor = 0f, offFor = 0f;
             int i = 0;
             Going = 0f;
             personFor = 0f;
+            float waited = 0f, nextRoom = 0f;
+            RobotDriver first = null;                       // the one that drives first
+            Pose2 began = At;
             while (along < end - 0.001f)
             {
                 if (Stops()) yield break;
+                follows = careful;
+                piece = i;
+                covered = along;
                 float haste = SupportRobot.Boost(robot.position), real = Time.deltaTime, dt = real * haste;      // next to Charlie everything goes faster, and it looks farther ahead
                 float braking = Going * Going / (2f * Brake);
                 int then = i;
@@ -328,12 +559,27 @@ namespace LLASO.Robots
                 personFor = person && !Halted ? personFor + real : 0f;
                 float want = Halted || person || door || blockedFor > 0f ? 0f : Allowed(ref i, along);
                 if (gap < Careful) want = Mathf.Min(want, Creep);
+                if (careful && !Halted && Time.time >= nextRoom)
+                {
+                    nextRoom = Time.time + 0.15f;
+                    bool aside;
+                    slowly = float.PositiveInfinity;
+                    first = GivesWay(out aside, ref slowly);
+                    if (first != null && aside && Going < 0.6f) { stepAsideFor = first; Ended(); Result = Trip.NoWay; yield break; }
+                }
+                GivesWayTo = careful ? first : null;
+                if (first != null)
+                {
+                    want = 0f;
+                    waited += real;
+                    if (waited > 7f) { enough[first] = Time.time + 5f; first = null; waited = 0f; }
+                }
+                else { waited = 0f; if (careful) want = Mathf.Min(want, slowly); }
                 Going = want < Going ? Mathf.Max(want, Going - (want > 0f ? SlowDown * 1.6f : Brake) * dt) : Mathf.Min(want, Going + SpeedUp * dt);
                 if (blockedFor > 1.5f || personFor > 7f || offFor > 1.2f)
                 {
                     Result = Trip.NoWay;                    // GoTo looks for another way
-                    WaitsForPerson = WaitsForDoor = SomethingInTheWay = false;
-                    Going = 0f;
+                    Ended();
                     yield break;
                 }
                 along = Mathf.Min(end, along + Going * dt);
@@ -346,11 +592,20 @@ namespace LLASO.Robots
                 robot.rotation = place.Rotation;
                 body.Move(step + Vector3.down * (2f * dt));
                 if (moved != null) moved(At);
+                if (lostSince >= 0f && At.Distance(began) > 3f) lostSince = -1f;
                 yield return null;
             }
-            WaitsForPerson = WaitsForDoor = SomethingInTheWay = false;
-            Going = 0f;
+            Ended();
             Result = Trip.Arrived;
+        }
+
+        float slowly;
+
+        void Ended()
+        {
+            follows = WaitsForPerson = WaitsForDoor = SomethingInTheWay = false;
+            GivesWayTo = null;
+            Going = 0f;
         }
 
         void Stand() { if (moved != null) moved(At); }

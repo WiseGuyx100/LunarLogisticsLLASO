@@ -18,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(210)]
     public class PackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Hotel";
         public static PackRobot Instance { get; private set; }
 
@@ -27,7 +27,6 @@ namespace LLASO.Robots
         const float Speed = 2.2f, SpeedLoaded = 1.5f;
         const float CartReach = 7f;                             // metres from a bench: a cart that stands there is there to be packed
         const float WaitForMore = 25f;                          // seconds without a new supply: then it packs what is there
-        const float GoHomeAfter = 120f;                         // seconds without work
         const float Margin = 0.05f, CartGap = 0.2f, BenchGap = 0.14f;
         const float WayIn = 6.5f;                               // metres of free way from the benches to the open floor
 
@@ -50,7 +49,7 @@ namespace LLASO.Robots
         CtbBag bag;                                             // the one it is packing
         bool onBreak, steered;
         string doing = "", noWay = "";
-        float idle, gladUntil, noWayUntil, restAgain, noWatchUntil;
+        float gladUntil, noWayUntil, restAgain;
 
         public RobotLesson Lesson { get { return lesson; } }
         public RobotDriver Driver { get { return driver; } }
@@ -86,10 +85,11 @@ namespace LLASO.Robots
             pushing = null;
             reaching = null;
             doing = "";
-            noWayUntil = gladUntil = idle = restAgain = 0f;
+            noWayUntil = gladUntil = restAgain = 0f;
             lastCount = -1;
             if (driver == null) return;
             StopAllCoroutines();
+            driver.Reset();
             StartCoroutine(Life());
         }
 
@@ -117,6 +117,8 @@ namespace LLASO.Robots
             MeasureRobot();
             arms = new RobotArms(bot.transform);
             Power = RobotPower.Add(bot, Name, gameObject, () => bag != null);
+            Power.keep = s => s.onBreak = onBreak;
+            Power.back = s => onBreak = s.onBreak;
             home = Power.Station;
 
             Bounds around = new Bounds(bot.transform.position, Vector3.zero);
@@ -134,6 +136,7 @@ namespace LLASO.Robots
             }
             else around.Expand(new Vector3(30f, 0f, 10f));
             driver = new RobotDriver(bot.transform, body, new RobotMap(around, warehouse.position.y, high), new Shape(Margin, Itself())) { others = CartBlocks };
+            Power.Driver = driver;
 
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sign = new RobotSign(bot.transform, Name, high + 0.4f, GoodOnes, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform, true);
@@ -377,6 +380,7 @@ namespace LLASO.Robots
             if (!lesson.known) return doing == "" ? "Watching: " + lesson.inARow + " of " + lesson.need : doing;
             if (driver.WaitsForPerson) return "After you!";
             if (driver.WaitsForDoor) return "Opening the door";
+            if (driver.GivesWayTo != null) return RobotPower.AfterYou(driver);
             if (driver.SomethingInTheWay) return "Something is in the way";
             if (onBreak && bag == null && !errand) return "On a break";
             return doing == "" ? "Ready" : doing;
@@ -504,6 +508,7 @@ namespace LLASO.Robots
         IEnumerator Life()
         {
             driver.stop = () => Off;
+            yield return null;                                  // when a game is loaded, the carts and CTBs come right after this
             while (packing == null || !packing.Ready) { packing = PackingStation.Instance; yield return null; }
             belt = PackingBelt.Instance;
             if (belt == null) { Debug.LogWarning("Hotel: there is no packing belt, so it stays where it is."); yield break; }
@@ -516,16 +521,16 @@ namespace LLASO.Robots
             while (true)
             {
                 doing = "";
-                errand = false;
+                errand = driver.polite = false;
                 driver.speed = Speed;
                 driver.stop = () => Off;
-                if (Off) { idle = 0f; yield return null; continue; }
+                if (Off) { yield return null; continue; }
+                if (Power.Lost) { yield return Power.FindBack(driver, Speed, () => Off, s => doing = s); continue; }
                 CtbBag begun = lesson.known ? Begun() : null;
                 if (begun == null && Power.HasErrand)
                 {
                     errand = true;
                     yield return Power.Errand(driver, Speed, () => Off, s => doing = s);
-                    idle = 0f;
                     continue;
                 }
                 if (!lesson.known) { yield return Watch(); continue; }
@@ -542,7 +547,7 @@ namespace LLASO.Robots
                     yield return Think();
                     plan = thought;
                 }
-                if (plan != null) { idle = 0f; yield return Work(plan); }
+                if (plan != null) yield return Work(plan);
                 else yield return Rest();
             }
         }
@@ -577,49 +582,57 @@ namespace LLASO.Robots
         IEnumerator Hold(float seconds) { for (float t = 0f; t < seconds; t += Step) yield return null; }
         static IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null; }
 
-        // Before it knows the job: it comes over as soon as there is something to pack.
+        // While it only stands there: it makes room when another robot asks for it, and stays aside for a moment.
+        IEnumerator StandBy(float seconds)
+        {
+            driver.polite = true;
+            if (driver.Asked)
+            {
+                doing = "Making room";
+                driver.stop = () => Off || Power.HasErrand;
+                yield return driver.MakeRoom();
+                driver.polite = false;
+                yield break;
+            }
+            yield return Pause(seconds);
+        }
+
+        // Before it knows the job: it comes over right away when the game starts.
         IEnumerator Watch()
         {
-            bool something = lesson.inARow > 0 || packing.Bags.Count > 0;
-            foreach (SupplyCart c in station.Carts) if (c.Count > 0 && ByTheBenches(c)) something = true;
-            if (something && hasWatch && driver.At.Distance(watch) > 0.8f && Time.time > restAgain)
+            if (hasWatch && driver.At.Distance(watch) > 0.8f && Time.time > restAgain && !driver.Aside)
             {
                 doing = "Coming to watch";
+                driver.stop = () => Off || Power.HasErrand;
                 yield return driver.GoTo(watch);
                 doing = "";
                 if (driver.Result == Trip.NoWay) restAgain = Time.time + 8f;
                 yield break;
             }
-            yield return Pause(0.25f);
+            yield return StandBy(0.25f);
         }
 
-        // Nothing to do: it waits where it can see the benches, and goes to its station after a while.
+        // Nothing to do: it waits where it can see the benches. It only goes to its station for a break.
         IEnumerator Rest()
         {
-            idle += 0.5f;
-            bool far = idle > GoHomeAfter || !hasWatch || Time.time < noWatchUntil;
+            bool far = onBreak || !hasWatch;
             Pose2 place = far ? home : watch;
-            if (driver.At.Distance(place) > 0.8f && Time.time > restAgain)
+            if (driver.At.Distance(place) > 0.8f && Time.time > restAgain && !driver.Aside)
             {
-                doing = far ? "Going to my station" : "On my way back";
+                doing = far ? "Going to my station" : "Going to the benches";
                 float look = Time.time + 1.5f;
                 bool work = false;
                 driver.stop = () =>
                 {
                     if (Time.time > look) { look = Time.time + 1.5f; work = !onBreak && SomethingNew(); }
-                    return Off || work || Power.HasErrand;
+                    return Off || work || Power.HasErrand || far != (onBreak || !hasWatch);
                 };
                 yield return driver.GoTo(place);
-                if (driver.Result == Trip.NoWay && far) restAgain = Time.time + 20f;
-                else if (driver.Result == Trip.NoWay)
-                {
-                    restAgain = Time.time + 20f;
-                    if (driver.At.Distance(home) < driver.At.Distance(watch)) { noWatchUntil = Time.time + 60f; restAgain = 0f; }        // it is in the hangar: not in somebody's way there
-                }
+                if (driver.Result == Trip.NoWay) restAgain = Time.time + 8f;
                 yield break;
             }
             doing = Time.time < noWayUntil ? noWay : waitsForMore ? "Waiting for more" : Power.Charging ? "Charging" : "Waiting for supplies";
-            yield return Pause(0.5f);
+            yield return StandBy(0.5f);
         }
 
         void NoWay(string why) { noWay = why; noWayUntil = Time.time + 14f; }
@@ -905,7 +918,10 @@ namespace LLASO.Robots
                 if (there) break;
                 doing = "Carts block the way to the benches";
                 driver.Blocked();
-                yield return Pause(4f);
+                for (float until = Time.time + 4f; Time.time < until && !Off; ) yield return StandBy(0.5f);        // Delta may want to get past it
+                driver.polite = false;
+                driver.speed = holds ? SpeedLoaded : Speed;
+                driver.stop = () => Off;
                 if (Off) { HandOver(); yield break; }
             }
             if (!there)

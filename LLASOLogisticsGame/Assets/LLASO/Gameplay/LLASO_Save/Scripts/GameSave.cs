@@ -29,7 +29,7 @@ namespace LLASO.Saving
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 6;           // of these scripts
+        public const int Version = 7;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
         const float Again = 3f;                 // seconds until the next try, when it didn't work
@@ -232,6 +232,7 @@ namespace LLASO.Saving
             CartStation.Instance.Write(m, number);
             if (StorageStation.Instance != null) StorageStation.Instance.Write(m, number);
             LoadingStation.Instance.Write(m, number, PackingStation.Instance.Write(m, number));
+            m.robots = RobotStates.Write();
             file.mission = m;
             file.hasMission = true;
         }
@@ -266,6 +267,7 @@ namespace LLASO.Saving
             if (found.Count == 0)
             {
                 foreach (Learner l in learners) l.has = l.here();
+                ForgetLogin();                               // a new game begins at the login
                 loaded = true;
                 ConnectButton();
                 Debug.Log("Saved game: version " + Version + " is running. A new game starts.");
@@ -366,9 +368,14 @@ namespace LLASO.Saving
             }
         }
 
+        List<RobotState> late;                                  // of robots that weren't there yet
+
         // A robot that wasn't there yet when the game was loaded.
         void TeachLate()
         {
+            if (late != null && late.Count > 0)
+                try { late = RobotStates.Read(late); }
+                catch (Exception e) { late = null; Debug.LogWarning("Saved game: a robot couldn't go back to where it was. " + e); }
             foreach (Learner l in learners)
             {
                 if (l.has || !l.here()) continue;
@@ -387,9 +394,11 @@ namespace LLASO.Saving
                 try { what(); }
                 catch (Exception e) { if (!anyway) throw; Debug.LogWarning("Saved game: a part is left out. " + e); }
             };
+            late = null;
             if (CartRobot.Instance != null) step(CartRobot.Instance.StartFresh);
             if (PackRobot.Instance != null) step(PackRobot.Instance.StartFresh);
             if (RackRobot.Instance != null) step(RackRobot.Instance.StartFresh);
+            if (SupportRobot.Instance != null) step(SupportRobot.Instance.StartFresh);
             if (BobCrane.Instance != null) step(BobCrane.Instance.StartFresh);
             if (Breakdowns.Instance != null) step(Breakdowns.Instance.StartFresh);
             step(LoadingStation.Instance.Clear);
@@ -418,6 +427,8 @@ namespace LLASO.Saving
             step(() => LoadingStation.Instance.Read(m, items, ctbs));
             if (shop != null) step(() => shop.StartWith(file.hasMission ? m.budget : startBudget));
             Physics.SyncTransforms();
+            // everything stands in its place now, so the robots can go on with it. In a new mission they start at their stations
+            step(() => { if (m.robots == null || m.robots.Count == 0) RobotStates.Home(); else late = RobotStates.Read(m.robots); });
         }
 
         // What fell through the floor would keep falling. It comes back on the warehouse floor.
@@ -436,6 +447,13 @@ namespace LLASO.Saving
 
         // ---------------------------------------------------------------- starting again
 
+        // The office computer asks for the login again. An older ComputerScreen doesn't know that yet, and stays as it is.
+        static void ForgetLogin()
+        {
+            System.Reflection.MethodInfo forget = typeof(ComputerScreen).GetMethod("ForgetLogin", Type.EmptyTypes);
+            if (forget != null) forget.Invoke(null, null);
+        }
+
         // The warehouse is empty and the money is back. The robots only forget what they learned when "robotsToo" is on.
         public void NewGame(bool robotsToo)
         {
@@ -451,6 +469,7 @@ namespace LLASO.Saving
             }
             if (canSaveMission && StationsReady()) ApplyMission();
             SaveNow();
+            ForgetLogin();                                   // a new game begins at the login
             Tell(robotsToo ? "A new game. The robots have to learn everything again." : "A new mission. The robots still know their jobs.", 6f);
         }
 
@@ -584,6 +603,7 @@ namespace LLASO.Saving
             f.mission = new Mission();
             if (robotsToo) f.training = new Training();
             WriteFile(JsonUtility.ToJson(f), 20);
+            ForgetLogin();
             Debug.Log("Saved game: the next Play starts " + (robotsToo ? "a new game." : "a new mission. The robots keep what they learned."));
         }
 #endif
