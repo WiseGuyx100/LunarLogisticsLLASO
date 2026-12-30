@@ -14,7 +14,7 @@ namespace LLASO.RobotHangar
 {
     // Makes the robot hangar work. Look at something and press E:
     //   battery rack        take a charged battery, and give it to any robot
-    //   wall of modules     take one, and send a robot to the turntable with it. The console shows and removes what is built in
+    //   upgrade console     the research tree: every item in the container is a point, and points buy upgrades
     //   paint and panels    take a can or a panel, and send a robot to the paint booth. The booth gives it its own colors back
     //   dress-up wall       hats and bow ties, worn by the robots
     //   spare parts         the right one repairs a broken robot at the repair dock at once
@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 1;
+        public const int Version = 3;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 
@@ -84,7 +84,8 @@ namespace LLASO.RobotHangar
             Machines();
             Screens();
             foreach (HangarRobot r in Robots) r.Tune();
-            if (!RobotLink.Keep("hangar", Write, ReadSaved)) Debug.LogWarning("Robot hangar: hats, paint and upgrades aren't kept in the saved game with this version of LLASO_Save.");
+            gameObject.AddComponent<HangarHats>().follow = Follow;
+            if (!RobotLink.Keep("hangar", Write, ReadSaved)) Debug.LogWarning("Robot hangar: hats, paint and research aren't kept in the saved game with this version of LLASO_Save.");
             if (!RobotLink.Batteries) Debug.LogWarning("Robot hangar: this version of LLASO_Robots has no robot batteries, so robots can't come to a station by themselves. Steer them there.");
             Debug.Log("Robot hangar: version " + Version + " is running, with " + Robots.Count + " robots and " + Items.Count + " things to use.");
         }
@@ -130,7 +131,6 @@ namespace LLASO.RobotHangar
         void Shelves()
         {
             Open("Power/BatteryRack", "BatteryRack", "battery_", Thing.Battery, k => "spare battery");
-            Open("Upgrades/ModuleWall", "ModuleWall", "module_", Thing.Module, k => Module.Of(k).name.ToLowerInvariant());
             Open("PaintAndDressUp/PaintShelf", "PaintShelf", "can_", Thing.Paint, k => k + " paint");
             Open("PaintAndDressUp/ShellRack", "ShellRack", "panel_", Thing.Panel, k => k + " body panels");
             Dictionary<string, Transform> wall = Open("PaintAndDressUp/DressUpWall", "DressUpWall", "hat_", Thing.Hat, HatName);
@@ -187,13 +187,18 @@ namespace LLASO.RobotHangar
             else if (Carried != null && k != null && k.qKey.wasPressedThisFrame && CanUse()) PutBack();
         }
 
+        void Follow()
+        {
+            if (parts == null) return;
+            foreach (HangarRobot r in Robots) r.Follow(home);
+        }
+
         void LateUpdate()
         {
             if (swallowed) GiveBackE();
             if (parts == null) return;
             Camera eyes = View();
             if (Carried != null && eyes != null) Carried.Hold(eyes.transform);
-            foreach (HangarRobot r in Robots) r.Follow(home, eyes != null ? eyes.transform : null);
             MoveMachines();
             bool full = Carried != null || (Prompt != "" && act != null);
             if (full != handsKept) RobotLink.HandsFull = handsKept = full;
@@ -281,11 +286,6 @@ namespace LLASO.RobotHangar
                 case Thing.Bow:
                     HangarItem old = i.Kind == Thing.Hat ? r.Hat : r.Bow;
                     Say((old != null ? "Swap it for " + r.Name + "'s " + old.Name : "Put the " + i.Name + " on " + r.Name), () => Dress(r, i));
-                    break;
-                case Thing.Module:
-                    string no = CantBuild(r, i.Key);
-                    if (no != null) Say(no, null);
-                    else Say("Build the " + i.Name + " into " + r.Name, () => SendForModule(r, i.Key));
                     break;
                 case Thing.Paint:
                 case Thing.Panel:
@@ -380,7 +380,7 @@ namespace LLASO.RobotHangar
             if (eyes == null || RobotControlHub.Controlled != null) return;
             foreach (HangarRobot r in Robots)
             {
-                if (!r.Has("antenna")) continue;
+                if (!r.Antenna) continue;
                 Vector3 at = eyes.WorldToScreenPoint(r.Top + Vector3.up * 0.9f);
                 if (at.z < 4f) continue;                    // close by it has its own sign
                 float size = Mathf.Max(12f, Screen.height * 0.018f), w = size * 9f;

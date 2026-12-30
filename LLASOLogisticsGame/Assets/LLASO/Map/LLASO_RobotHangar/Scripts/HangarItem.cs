@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace LLASO.RobotHangar
 {
-    public enum Thing { Battery, Module, Paint, Panel, Hat, Bow, Spare }
+    public enum Thing { Battery, Paint, Panel, Hat, Bow, Spare }
 
     // Something in the hangar that the player can pick up with E. It always knows its place on the shelf.
     public class HangarItem
@@ -34,8 +34,8 @@ namespace LLASO.RobotHangar
 
         public bool Home { get { return !Carried && On == null; } }
         public Vector3 Middle { get { return shelf.TransformPoint(box.center); } }
-        // One module, can or panel is enough for every robot: there is always another one behind it.
-        public bool Endless { get { return Kind == Thing.Module || Kind == Thing.Paint || Kind == Thing.Panel; } }
+        // One can or panel is enough for every robot: there is always another one behind it.
+        public bool Endless { get { return Kind == Thing.Paint || Kind == Thing.Panel; } }
 
         // How far away its place on the shelf is, whether it stands there or not.
         public float Distance(Ray view, float reach)

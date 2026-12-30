@@ -36,7 +36,13 @@ namespace LLASO.RobotHangar
         public HangarPanel(Transform parent, TMP_FontAsset font)
         {
             this.font = font;
-            root = new GameObject("Hangar Panel (made in Play)", typeof(RectTransform));
+            root = NewScreen(parent, "Hangar Panel (made in Play)", new Color(0f, 0f, 0f, 0.55f));
+        }
+
+        // Over the whole view, 1920 x 1080 whatever the real size is. Also for the research tree.
+        public static GameObject NewScreen(Transform parent, string name, Color behind)
+        {
+            GameObject root = new GameObject(name, typeof(RectTransform));
             root.transform.SetParent(parent, false);
             Canvas canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -46,12 +52,13 @@ namespace LLASO.RobotHangar
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             root.AddComponent<GraphicRaycaster>();
-            Image shade = Look.Box("Shade", root.transform, 0f, 0f, 0f, 0f, new Color(0f, 0f, 0f, 0.55f));
+            Image shade = Look.Box("Shade", root.transform, 0f, 0f, 0f, 0f, behind);
             shade.raycastTarget = true;
             shade.rectTransform.anchorMin = Vector2.zero;
             shade.rectTransform.anchorMax = Vector2.one;
             shade.rectTransform.sizeDelta = Vector2.zero;
             root.SetActive(false);
+            return root;
         }
 
         public void Show(string title, Func<string> under, List<Row> rows, Action close)
@@ -65,7 +72,7 @@ namespace LLASO.RobotHangar
             Transform panel = Look.Box("Panel", f, 6f, 6f, W, h, Look.Black).transform;
             Look.Box("Top", panel, 0f, 0f, W, 96f, Look.Purple);
             Look.Text("Title", panel, font, 36f, 0f, W - 300f, 96f, title, 80f, Color.white);
-            Press(panel, W - 236f, 16f, 216f, 64f, Look.Black, "Esc  close", 42f, close);
+            Press(panel, font, W - 236f, 16f, 216f, 64f, Look.Black, "Esc  close", 42f, close);
             Live(Look.Text("Under", panel, font, 36f, 100f, W - 72f, 72f, "", 40f, Look.Soft), under);
             for (int i = 0; i < rows.Count; i++)
             {
@@ -76,7 +83,7 @@ namespace LLASO.RobotHangar
                 float wide = r.choices.Count > 0 ? 232f : 0f;
                 Live(Look.Text("Words", row, font, 272f, 0f, W - 64f - 304f - wide * r.choices.Count, High, "", 36f, Look.Soft, TextAlignmentOptions.MidlineLeft, true), r.words);
                 for (int k = 0; k < r.choices.Count; k++)
-                    Press(row, W - 64f - wide * (r.choices.Count - k), 14f, wide - 14f, High - 28f, r.choices[k].color, r.choices[k].words, 36f, r.choices[k].click);
+                    Press(row, font, W - 64f - wide * (r.choices.Count - k), 14f, wide - 14f, High - 28f, r.choices[k].color, r.choices[k].words, 36f, r.choices[k].click);
             }
             root.SetActive(true);
         }
@@ -97,10 +104,16 @@ namespace LLASO.RobotHangar
             }
         }
 
-        void Press(Transform parent, float x, float y, float w, float h, Color color, string words, float size, Action click)
+        public static void Press(Transform parent, TMP_FontAsset font, float x, float y, float w, float h, Color color, string words, float size, Action click)
         {
             Image image = Look.Box("Button", parent, x, y, w, h, color);
             image.raycastTarget = true;
+            MakeButton(image, click);
+            Look.Text("Text", image.transform, font, 6f, 0f, w - 12f, h, words, size, Color.white, TextAlignmentOptions.Center);
+        }
+
+        public static void MakeButton(Graphic image, Action click)
+        {
             Button b = image.gameObject.AddComponent<Button>();
             b.targetGraphic = image;
             Navigation n = b.navigation;
@@ -112,7 +125,6 @@ namespace LLASO.RobotHangar
             colors.pressedColor = new Color(0.6f, 0.6f, 0.6f);
             b.colors = colors;
             b.onClick.AddListener(() => click());
-            Look.Text("Text", image.transform, font, 6f, 0f, w - 12f, h, words, size, Color.white, TextAlignmentOptions.Center);
         }
 
         void Clear()

@@ -6,8 +6,7 @@ Furnishes the robot hangar: a bay with its own charger for every driving robot, 
 | Look at | E |
 |---|---|
 | Battery in the rack | Take it, then E on any robot fills its battery. The empty one charges for a minute |
-| Module on the wall | Take it, then E on a robot or on the console sends that robot to the turntable |
-| Upgrade console | See and take out modules. Three fit in a robot |
+| Upgrade console | The research tree: a branch for each of the nine robots. Every item in the cargo container is one point to spend |
 | Paint can or body panel | Take it, then E on a robot or on the booth sends that robot to the paint booth |
 | Paint booth | Give a robot its own colors back |
 | Hat or bow tie | Take it, then E on a robot puts it on |
@@ -15,7 +14,7 @@ Furnishes the robot hangar: a bay with its own charger for every driving robot, 
 | Toolbox | Take it, then E on a robot checks it: half the breakdowns for 15 minutes |
 | Control desk | Charge, check or steer every robot |
 
-Q puts back what you carry. Foxtrot is too long for the turntable and the booth, so it goes to the repair dock for both.
+Q puts back what you carry. Foxtrot is too long for the booth, so it is painted at the repair dock. The turntable and the wall of modules are only scenery now.
 
 ## Install
 1. Copy the whole `LLASO_RobotHangar` folder into `Assets` and let Unity import it.
@@ -35,6 +34,13 @@ Q puts back what you carry. Foxtrot is too long for the turntable and the booth,
 | PaintAndDressUp | Paint booth, paint cans, body panels in eight colours, hats and bow ties |
 | ObservationDeck | Balcony over the entrance with stairs, sofa and desk |
 | Hidden | One small easter egg |
+
+## The research tree
+- All upgrades are entries in `Scripts/ResearchTree.cs`: robot, name, text, picture, cost and what they need. The rows, lines and sizes on the screen follow from that. Now there are only test upgrades that change nothing.
+- Pictures: `Resources/Research/<picture>.png`, 16 x 16 pixels.
+- An upgrade can already change speed, work, battery, power use, breakdowns, repairs, view, a headlight and an antenna for the five robots that drive. Any other script asks `HangarStations.Researched("id")`.
+- One point for each item, from the most items that were ever in the container together. Taking one out and loading it again gives nothing.
+- To try it in Play: **LLASO > Give 50 Research Points (test)** and **LLASO > Reset Research (test)**.
 
 ## For scripts later
 - `RobotSpots/Spot_Delta`, `Spot_Charlie`, `Spot_Echo`, `Spot_Hotel`, `Spot_Foxtrot`: where each robot charges. Blue arrow = the way it faces.

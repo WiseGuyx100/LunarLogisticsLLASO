@@ -10,12 +10,16 @@ namespace LLASO.RobotHangar
         void OnPreprocessTexture()
         {
             string p = assetPath.Replace('\\', '/');
-            if (!p.Contains("/LLASO_RobotHangar/Textures/")) return;
+            bool onScreen = p.Contains("/LLASO_RobotHangar/Resources/Research/");       // also for a picture that is put in there later
+            if (!onScreen && !p.Contains("/LLASO_RobotHangar/Textures/")) return;
             var ti = (TextureImporter)assetImporter;
             ti.filterMode = FilterMode.Point;
             ti.textureCompression = TextureImporterCompression.Uncompressed;
-            ti.mipmapEnabled = true;
-            ti.wrapMode = TextureWrapMode.Repeat;
+            ti.mipmapEnabled = !onScreen;
+            ti.wrapMode = onScreen ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            if (!onScreen) return;
+            ti.npotScale = TextureImporterNPOTScale.None;
+            ti.alphaIsTransparency = true;
         }
     }
 }

@@ -188,14 +188,17 @@ namespace LLASO.RobotHangar
             }
         }
 
+        // The research points that can be spent.
         static void DrawConsole(PixelScreen s)
         {
-            Job j = Instance != null ? Instance.machines[0].job : null;
-            if (j == null) return;
             s.Box(0, 0, 48, 32, PixelScreen.Ink);
-            s.Middle(j.robot.Name, 24, 5, j.robot.Color);
-            s.Box(4, 18, 40, 7, PixelScreen.Track);
-            s.Box(4, 18, Mathf.RoundToInt(40 * Mathf.Clamp01(j.clock / j.seconds)), 7, PixelScreen.Green);
+            for (int i = 0; i < 9; i++)
+            {
+                int half = 4 - Mathf.Abs(4 - i);
+                s.Box(24 - half, 2 + i, half * 2 + 1, 1, PixelScreen.Purple);
+                s.Box(24 - half, 2 + i, half, 1, PixelScreen.White);
+            }
+            s.Middle((Instance != null ? Instance.Points : 0).ToString(), 24, 15, PixelScreen.White, 2);
         }
 
         static void DrawSign(PixelScreen s)

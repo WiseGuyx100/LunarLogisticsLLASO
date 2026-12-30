@@ -7,6 +7,7 @@ using UnityEngine;
 namespace LLASO.RobotHangar
 {
     // The three places where something is done to a robot: the turntable, the paint booth and the repair dock.
+    // Nothing sends a robot to the turntable at the moment: upgrades are researched at the console (HangarStations.Research.cs).
     public partial class HangarStations
     {
         const float ChargeTime = 60f;                       // seconds until an empty spare battery is full again
@@ -74,8 +75,7 @@ namespace LLASO.RobotHangar
         {
             if (Looks(console, view, reach, 0.6f, 1.35f))
             {
-                if (Carried != null && Carried.Kind == Thing.Module) { string key = Carried.Key; Say("Build the " + Carried.Name + " into a robot", () => PickRobot(key)); }
-                else if (Carried == null) Say("Use the upgrade console", OpenUpgrades);
+                if (Carried == null) Say("Use the upgrade console", OpenResearch);
             }
             else if (Looks(desk, view, reach, 2.4f, 1.5f)) { if (Carried == null) Say("Use the control desk", OpenDesk); }
             else if (Looks(booth, view, reach, 3.1f, 3.9f))
@@ -91,41 +91,6 @@ namespace LLASO.RobotHangar
             Quaternion back = Quaternion.Inverse(place.rotation);
             float d;
             return new Bounds(new Vector3(0f, tall * 0.5f, 0f), new Vector3(half * 2f, tall, 0.9f)).IntersectRay(new Ray(back * (view.origin - place.position), back * view.direction), out d) && d <= reach;
-        }
-
-        int Points { get { return 2 + best / 10; } }
-        int Free { get { int used = 0; foreach (HangarRobot r in Robots) used += r.Modules.Count; foreach (Machine m in machines) if (m.job != null && m.job.doing == "UPGRADE" && !m.job.half) used++; return Points - used; } }
-
-        string PointWords()
-        {
-            int more = 10 - best % 10;
-            return "Modules left to build in: " + Mathf.Max(0, Free) + ". One more after " + more + (more == 1 ? " more loaded item." : " more loaded items.") + " Click a module to take it out.";
-        }
-
-        void OpenUpgrades()
-        {
-            OpenPanel("UPGRADES", PointWords, () =>
-            {
-                var rows = new List<HangarPanel.Row>();
-                foreach (HangarRobot r in Robots)
-                {
-                    HangarRobot one = r;
-                    HangarPanel.Row row = RowOf(r, () => one.Modules.Count == 0 ? State(one) + ". Nothing built in yet. Take a module from the wall." : string.Join(", ", one.Modules.ConvertAll(m => Module.Of(m).brief)));
-                    foreach (string m in r.Modules)
-                    {
-                        string key = m;
-                        row.Add(Module.Of(m).name, LLASO.Sorting.Look.Purple, () => { one.Modules.Remove(key); one.Tune(); shown(); });
-                    }
-                    rows.Add(row);
-                }
-                return rows;
-            });
-        }
-
-        void PickRobot(string module)
-        {
-            Module m = Module.Of(module);
-            OpenPanel(m.name.ToUpperInvariant(), () => m.does + ".", () => Rows(r => CantBuild(r, module), "Build in", r => SendForModule(r, module)));
         }
 
         void PickRobot(HangarItem color)
@@ -209,21 +174,6 @@ namespace LLASO.RobotHangar
         static Where PlaceFor(HangarRobot r, Where usual) { return r.Name == "Foxtrot" ? Where.Dock : usual; }
 
         bool DockTaken { get { return RobotLink.BrokenRobot != null; } }
-
-        string CantBuild(HangarRobot r, string module)
-        {
-            if (r.Has(module)) return r.Name + " has that already.";
-            if (r.Broken || JobOf(r) != null) return Busy(r);
-            if (r.Modules.Count >= HangarRobot.Most) return r.Name + " is full. Take a module out at the console.";
-            return Free <= 0 ? "No modules left. Load more items into the container first." : null;
-        }
-
-        void SendForModule(HangarRobot r, string module)
-        {
-            Module m = Module.Of(module);
-            if (!Send(r, PlaceFor(r, Where.Turntable), "UPGRADE", 5f, "glow_cyan", () => { r.Modules.Add(module); r.Tune(); }, () => Tell(r.Name + ": " + m.does.Substring(0, 1).ToLowerInvariant() + m.does.Substring(1) + " now.", 5f))) return;
-            if (Carried != null && Carried.Kind == Thing.Module) PutBack();
-        }
 
         void SendForPaint(HangarRobot r, HangarItem i) { SendForPaint(r, i.Kind == Thing.Paint ? i.Key : r.Purple, i.Kind == Thing.Panel ? i.Key : r.Hull); }
 
@@ -364,7 +314,7 @@ namespace LLASO.RobotHangar
             Job turn = machines[0].job, paint = machines[1].job, dock = machines[2].job;
 
             float low = 0f;
-            if (turn != null && turn.here) low = Mathf.Max(0f, hangarHeight - ArmTips - (turn.robot.Tall + (turn.robot.Hat != null ? 0.5f : 0.2f)));
+            if (turn != null && turn.here) low = Mathf.Max(0f, hangarHeight - ArmTips - (turn.robot.Height + 0.2f));
             lowered = Mathf.MoveTowards(lowered, turn != null && turn.clock > turn.seconds - 1.2f ? 0f : low, dt * 2.6f);
             bool works = low > 0f && lowered > low - 0.05f;
             if (ring != null && pole != null)
@@ -408,7 +358,7 @@ namespace LLASO.RobotHangar
             if (fixedNow != null && (dock == null || dock.doing != "PAINT") && Every(0.1f))
                 Sparkle(fixedNow.At(new Vector3(UnityEngine.Random.Range(-0.5f, 0.5f), fixedNow.Tall * UnityEngine.Random.Range(0.3f, 1f), UnityEngine.Random.Range(-0.5f, 0.6f))), "glow_amber", 2);
 
-            Pod(turn != null ? turn.robot : dock != null && dock.doing == "UPGRADE" ? dock.robot : null);
+            Pod(turn != null ? turn.robot : now < celebrateUntil ? celebrated : null);
             Pulse(now);
             Fly(dt);
         }

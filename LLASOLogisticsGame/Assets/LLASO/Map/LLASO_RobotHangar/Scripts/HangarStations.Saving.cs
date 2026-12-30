@@ -18,8 +18,16 @@ namespace LLASO.RobotHangar
 
         void OpenPanel(string title, Func<string> under, Func<List<HangarPanel.Row>> rows)
         {
-            if (panel == null) panel = new HangarPanel(home, AlphaStation.Instance != null ? AlphaStation.Instance.font : null);
+            if (panel == null) panel = new HangarPanel(home, Font);
             shown = () => panel.Show(title, under, rows(), ClosePanel);
+            OpenScreen();
+        }
+
+        TMP_FontAsset Font { get { return AlphaStation.Instance != null ? AlphaStation.Instance.font : null; } }
+
+        // Draws it, and the player stands still with the mouse free.
+        void OpenScreen()
+        {
             shown();
             if (PanelOpen) return;
             PanelOpen = true;
@@ -42,9 +50,11 @@ namespace LLASO.RobotHangar
             act = null;
             Keyboard k = Keyboard.current;
             if (k != null && (k.escapeKey.wasPressedThisFrame || (k.eKey.wasPressedThisFrame && Time.unscaledTime > openedAt + 0.25f))) { ClosePanel(); return; }
+            bool tree = research != null && research.IsOpen;
+            if (tree) research.Move();
             if (Time.unscaledTime < nextRefresh) return;
             nextRefresh = Time.unscaledTime + 0.25f;
-            panel.Refresh();
+            if (tree) research.Refresh(); else panel.Refresh();
         }
 
         public void ClosePanel()
@@ -52,7 +62,12 @@ namespace LLASO.RobotHangar
             if (!PanelOpen) return;
             PanelOpen = false;
             closedFrame = Time.frameCount;
-            panel.Hide();
+            if (panel != null) panel.Hide();
+            if (research != null && research.IsOpen)
+            {
+                research.Hide();
+                Celebrate();
+            }
             foreach (Behaviour b in lookedAway) if (b != null) b.enabled = true;
             lookedAway.Clear();
             Cursor.lockState = CursorLockMode.Locked;
@@ -71,16 +86,14 @@ namespace LLASO.RobotHangar
 
         // ---------------------------------------------------------------- the saved game (kept with the robots' training)
 
-        [Serializable] class Kept { public string name, purple = "", hull = "", hat = "", bow = ""; public List<string> modules = new List<string>(); }
-        [Serializable] class Saved { public int best; public List<Kept> robots = new List<Kept>(); }
-
-        int best;                                           // the most items that were ever in the container. Earns modules
+        [Serializable] class Kept { public string name, purple = "", hull = "", hat = "", bow = ""; }
+        [Serializable] class Saved { public int best, gift; public List<string> research = new List<string>(); public List<Kept> robots = new List<Kept>(); }
 
         string Write()
         {
-            var s = new Saved { best = best };
+            var s = new Saved { best = best, gift = gift, research = new List<string>(known) };
             foreach (HangarRobot r in Robots)
-                s.robots.Add(new Kept { name = r.Name, purple = r.Purple, hull = r.Hull, hat = r.Hat != null ? r.Hat.Key : "", bow = r.Bow != null ? r.Bow.Key : "", modules = new List<string>(r.Modules) });
+                s.robots.Add(new Kept { name = r.Name, purple = r.Purple, hull = r.Hull, hat = r.Hat != null ? r.Hat.Key : "", bow = r.Bow != null ? r.Bow.Key : "" });
             return JsonUtility.ToJson(s);
         }
 
@@ -90,20 +103,17 @@ namespace LLASO.RobotHangar
             Saved s = string.IsNullOrEmpty(text) ? new Saved() : JsonUtility.FromJson<Saved>(text);
             StopJobs();
             PutBack();
-            best = s.best;
             foreach (HangarItem i in Items) if (i.On != null) i.PutBack();
             foreach (HangarRobot r in Robots)
             {
                 Kept k = s.robots.Find(x => x.name == r.Name) ?? new Kept();
-                r.Modules.Clear();
-                foreach (string m in k.modules) if (Module.Of(m) != null && !r.Has(m) && r.Modules.Count < HangarRobot.Most) r.Modules.Add(m);
                 foreach (HangarItem i in Items) if (i.On == null && ((i.Kind == Thing.Hat && i.Key == k.hat) || (i.Kind == Thing.Bow && i.Key == k.bow))) Dress(r, i);
                 bool other = r.Purple != k.purple || r.Hull != k.hull;
                 r.Purple = k.purple;
                 r.Hull = k.hull;
                 if (other) StartCoroutine(r.Paint.Apply(ColorOf(r.Purple), ColorOf(r.Hull)));
-                r.Tune();
             }
+            SetResearch(s.best, s.gift, s.research);
         }
     }
 }
