@@ -198,7 +198,7 @@ namespace LLASO.RobotHangar
                 s.Box(24 - half, 2 + i, half * 2 + 1, 1, PixelScreen.Purple);
                 s.Box(24 - half, 2 + i, half, 1, PixelScreen.White);
             }
-            s.Middle((Instance != null ? Instance.Points : 0).ToString(), 24, 15, PixelScreen.White, 2);
+            s.Middle(Instance != null && Instance.Unlimited ? "MAX" : (Instance != null ? Instance.Points : 0).ToString(), 24, 15, PixelScreen.White, 2);
         }
 
         static void DrawSign(PixelScreen s)

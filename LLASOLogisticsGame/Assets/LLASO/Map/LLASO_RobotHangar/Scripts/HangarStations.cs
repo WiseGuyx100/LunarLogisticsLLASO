@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 4;
+        public const int Version = 5;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 
@@ -79,6 +79,7 @@ namespace LLASO.RobotHangar
         void Start()
         {
             if (parts == null) return;
+            TellOthers();
             Robots.AddRange(HangarRobot.FindAll());
             Shelves();
             Machines();
@@ -167,7 +168,7 @@ namespace LLASO.RobotHangar
             {
                 nextSlow = Time.time + 1f;
                 foreach (HangarRobot r in Robots) { r.Tune(); r.Paint.Wear(); }
-                if (LoadingStation.Instance != null) best = Mathf.Max(best, LoadingStation.Instance.Loaded);
+                CountPoints();
             }
 
             if (PanelOpen) { PanelKeys(); return; }

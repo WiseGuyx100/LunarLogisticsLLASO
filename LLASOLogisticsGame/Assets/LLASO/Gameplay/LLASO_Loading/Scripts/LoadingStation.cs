@@ -702,6 +702,7 @@ namespace LLASO.Loading
 
         public bool Ready { get { return ready; } }
         public int Loaded { get { return counts != null ? counts.Loaded : 0; } }
+        public int BonusLoaded { get { return counts != null ? counts.Bonus : 0; } }       // the ones that Alpha fixed
         public int Needed { get { return counts != null ? counts.Needed : 0; } }
 
         public void Write(Mission m, System.Func<SupplyItem, int> number, List<CtbBag> ctbs)

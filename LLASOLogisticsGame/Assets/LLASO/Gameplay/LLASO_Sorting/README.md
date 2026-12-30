@@ -18,17 +18,19 @@ computer it renames the unused button `[3] BUTTON ONE` to `SORT WITH ALPHA`. Non
   Right on the second try moves the item on, but doesn't count.
 - There are 9 lessons: the shop's 8 groups, and spotting damage. A damaged item stops Alpha even if it knows the group,
   until it has learned damage too.
-- One in every ten items arrives damaged, so a full truck of 20 always has at least one. The Console says how many. Pressing Damaged sends it back: the price is refunded, and it no longer counts as
+- Every item has a chance of one in four to arrive damaged (`brokenChance` on the DeliveryManager). It is luck, so a truck can have none or many. The Console says how many. Pressing Damaged sends it back: the price is refunded, and it no longer counts as
+- Alpha takes 2.8 seconds for an item it knows (`knownTakes` on the AlphaStation), before any upgrades.
+- Alpha's research upgrades (faster, re-orders, knows all, orders parts, three at once, fixes damage) are in `AlphaUpgrades.cs` and `AlphaOrders.cs`. What they cost is in the hangar's `ResearchTree.cs`.
   ordered, so the tablet asks for a new one.
 - The tablet only counts items as loaded after they went through Alpha. An item taken off the belt too early can be put
   back on the belt in front of Alpha.
-- Nothing is saved: Alpha forgets everything when Play stops.
+- What Alpha has learned is saved with the game.
 
 ## Settings
 | Where | What |
 |---|---|
 | `AlphaStation` on LLASO_Sorting | Right In A Row (3), scan time, answer time, reach |
-| `DeliveryManager` on LLASO_Orders | Damaged Share (0.1 = one in ten, 0 = never) |
+| `DeliveryManager` on LLASO_Orders | Broken Chance (0.25 = one in four on average, 0 = never) |
 | `SortingLessons.cs` | The silly answers |
 
 ## Good to know

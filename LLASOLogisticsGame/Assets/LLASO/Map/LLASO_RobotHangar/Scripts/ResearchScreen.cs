@@ -3,40 +3,53 @@ using System.Collections.Generic;
 using LLASO.Sorting;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace LLASO.RobotHangar
 {
-    // The upgrade console's screen: a tree with a branch for each robot. Click an upgrade to read about it, and spend points on it.
+    // The upgrade console's screen: a row for each robot, with its tree growing to the right. The mouse wheel, the arrow keys or the
+    // small robots on the right scroll to another one. Click an upgrade to read about it, and spend points on it.
     // It draws whatever is in ResearchTree. Pictures come from Resources/Research.
     public class ResearchScreen
     {
         const float W = 1920f, H = 1080f, Top = 96f, Edge = 24f;
-        const float TrunkY = 122f, HeadY = 144f, Head = 112f, TreeY = 348f, TreeEnd = 818f, InfoY = 846f, InfoHigh = 210f;
-        const float Line = 6f, MostTile = 76f, MostStep = 122f;
+        const float ViewY = 104f, ViewHigh = 696f, InfoY = 812f, InfoHigh = 252f;
+        const float RowHigh = 336f, RowGap = 12f, Step = RowHigh + RowGap;      // two robots and a bit of the next one, so it is clear that there are more
+        const float NavWide = 76f, ViewWide = W - 2f * Edge - NavWide - 16f;    // the small robots on the right
+        const float Card = 292f, TreeX = Card + 56f, MostStep = 288f, NameHigh = 34f;
+        const float Line = 6f, MostTile = 104f, MaxTile = 124f;
 
         static readonly Color Dark = new Color32(16, 13, 30, 255), Off = new Color32(66, 60, 92, 255), Bar = new Color32(12, 10, 24, 235);
+        static readonly Color Gold = new Color32(255, 205, 70, 255), GoldDark = new Color32(74, 48, 14, 255), Red = new Color32(255, 78, 84, 255);
 
         // A line from one upgrade to the next, with a light that runs along it.
         class Way { public Vector2[] at; public RectTransform light; public float shift; }
         class Glow { public RawImage on; public float shift; }
+        class Twinkle { public RectTransform on; public float shift; }
 
         readonly HangarStations hangar;
         readonly TMP_FontAsset font;
         readonly GameObject root;
         readonly Action close;
         readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
-        readonly Dictionary<Upgrade, Rect> places = new Dictionary<Upgrade, Rect>();
+        readonly Dictionary<Upgrade, Rect> places = new Dictionary<Upgrade, Rect>();        // in "rows", which is what scrolls
+        readonly Dictionary<Upgrade, Transform> tiles = new Dictionary<Upgrade, Transform>();
         readonly List<Way> ways = new List<Way>();
         readonly List<Glow> glows = new List<Glow>();
+        readonly List<RectTransform> rays = new List<RectTransform>();
+        readonly List<Twinkle> twinkles = new List<Twinkle>();
+        readonly List<RawImage> nav = new List<RawImage>();
         GameObject frame, info;
-        RectTransform chosenFrame, pop, ring;
+        RectTransform rows, chosenFrame, pop, ring, coin;
         RawImage ringLook;
         TextMeshProUGUI points, loaded;
         Image loadedBar;
         Upgrade chosen;
-        string chosenRobot, state;
-        float popped;
+        string chosenRobot, state, typed;               // "typed" is null until the coin was clicked
+        float popped, scroll, scrollTo, coinAt = -9f;
+
+        static float MostScroll { get { return Mathf.Max(0f, ResearchTree.Branches.Length * Step - RowGap - ViewHigh); } }
 
         public bool IsOpen { get { return root.activeSelf; } }
 
@@ -50,6 +63,7 @@ namespace LLASO.RobotHangar
 
         public void Show()
         {
+            typed = null;
             Draw();
             root.SetActive(true);
         }
@@ -68,10 +82,14 @@ namespace LLASO.RobotHangar
                 UnityEngine.Object.Destroy(frame);
             }
             frame = info = null;
-            chosenFrame = pop = ring = null;
+            rows = chosenFrame = pop = ring = coin = null;
             places.Clear();
+            tiles.Clear();
             ways.Clear();
             glows.Clear();
+            rays.Clear();
+            twinkles.Clear();
+            nav.Clear();
         }
 
         // ---------------------------------------------------------------- the whole tree
@@ -86,22 +104,18 @@ namespace LLASO.RobotHangar
             frame = f.gameObject;
             Picture("Sky", f, 0f, 0f, W, H, "ui_sky", Color.white);
 
-            float wide = (W - 2f * Edge) / ResearchTree.Branches.Length;
-            for (int i = 0; i < ResearchTree.Branches.Length; i++)
-                Look.Box("Strip", f, Edge + i * wide + 5f, HeadY - 10f, wide - 10f, TreeEnd - HeadY + 14f, Fade(ResearchTree.Branches[i].color, 0.07f));
-
-            // The trunk: from the points at the top to every robot.
-            float middle = W * 0.5f, first = Edge + wide * 0.5f;
-            Look.Box("Trunk", f, middle - Line * 0.5f, Top, Line, TrunkY - Top, Look.Purple);
-            Look.Box("Trunk", f, first - Line * 0.5f, TrunkY - Line * 0.5f, wide * (ResearchTree.Branches.Length - 1) + Line, Line, Look.Purple);
-            chosenFrame = Look.Place("Chosen", f, 0f, 0f, 10f, 10f).GetComponent<RectTransform>();
+            GameObject view = Look.Place("View", f, Edge, ViewY, ViewWide, ViewHigh);
+            view.AddComponent<RectMask2D>();                                        // no clicks on what is scrolled away either
+            rows = Look.Place("Rows", view.transform, 0f, 0f, ViewWide, ResearchTree.Branches.Length * Step).GetComponent<RectTransform>();
+            Look.Box("Trunk", rows, Card * 0.5f - Line * 0.5f, 0f, Line, (ResearchTree.Branches.Length - 1) * Step + 40f, Look.Purple);       // from robot to robot
+            for (int i = 0; i < ResearchTree.Branches.Length; i++) DrawBranch(rows, ResearchTree.Branches[i], i * Step);
+            chosenFrame = Look.Place("Chosen", rows, 0f, 0f, 10f, 10f).GetComponent<RectTransform>();
             Picture("Edge", chosenFrame, 0f, 0f, 10f, 10f, "ui_edge", Color.white);
-            for (int i = 0; i < ResearchTree.Branches.Length; i++) DrawBranch(f, ResearchTree.Branches[i], Edge + i * wide, wide);
+            foreach (Way w in ways) w.light = Look.Box("Light", rows, 0f, 0f, 8f, 8f, Color.white).rectTransform;
 
             DrawTop(f);
-            foreach (Way w in ways) w.light = Look.Box("Light", f, 0f, 0f, 8f, 8f, Color.white).rectTransform;
-            if (chosen != null || chosenRobot != null) Mark();
-            else chosenFrame.gameObject.SetActive(false);
+            DrawNav(f);
+            Mark();
             DrawInfo();
             Refresh();
             Move();
@@ -112,99 +126,163 @@ namespace LLASO.RobotHangar
             Look.Box("Top", f, 0f, 0f, W, Top, Look.Black);
             Look.Box("Under", f, 0f, Top - 6f, W, 6f, Look.Purple);
             Look.Text("Title", f, font, 36f, 0f, 560f, Top - 6f, "ROBOT RESEARCH", 76f, Color.white);
-            Picture("Point", f, 700f, 13f, 64f, 64f, "ui_point", Color.white);
+            RawImage point = Picture("Point", f, 700f, 13f, 64f, 64f, "ui_point", Color.white);
+            coin = Middle(point.gameObject, new Vector2(732f, 45f));
+            point.raycastTarget = true;
+            HangarPanel.MakeButton(point, () => typed = "");
             points = Look.Text("Points", f, font, 780f, 0f, 380f, Top - 6f, "", 72f, Color.white);
-            loaded = Look.Text("Loaded", f, font, 1180f, 8f, 460f, 46f, "", 38f, Look.Soft);
+            loaded = Look.Text("Loaded", f, font, 1180f, 8f, 480f, 46f, "", 38f, Look.Soft);
             Look.Box("Track", f, 1180f, 58f, 440f, 14f, Look.Dim);
             loadedBar = Look.Box("Bar", f, 1180f, 58f, 0f, 14f, Look.Green);
             HangarPanel.Press(f, font, W - 236f, 14f, 216f, 62f, Look.Purple, "Esc  close", 42f, close);
         }
 
-        void DrawBranch(Transform f, Branch b, float left, float wide)
+        // Every robot, small. A click scrolls to its tree.
+        void DrawNav(Transform f)
         {
-            float middle = left + wide * 0.5f;
-            List<Upgrade> mine = ResearchTree.All.FindAll(u => u.robot == b.robot);
-            int done = mine.FindAll(u => hangar.Knows(u.id)).Count;
-
-            // How big everything can be. With many rows or many upgrades next to each other it gets smaller by itself.
-            var rows = new List<List<Upgrade>>();
-            foreach (Upgrade u in mine)
+            float x = W - Edge - NavWide, each = ViewHigh / ResearchTree.Branches.Length, s = Mathf.Min(NavWide, each - 6f);
+            for (int i = 0; i < ResearchTree.Branches.Length; i++)
             {
-                int row = ResearchTree.Row(u);
-                while (rows.Count <= row) rows.Add(new List<Upgrade>());
-                rows[row].Add(u);
+                Branch b = ResearchTree.Branches[i];
+                float y = ViewY + i * each + (each - s) * 0.5f, to = i * Step;
+                Picture("Tile", f, x, y, s, s, "ui_tile", Dark);
+                RawImage edge = Picture("Nav", f, x, y, s, s, "ui_edge", b.color);
+                Picture("Robot", f, x + (s - 48f) * 0.5f, y + (s - 48f) * 0.5f, 48f, 48f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
+                Clickable(edge, () => ScrollTo(to));
+                nav.Add(edge);
             }
-            int most = 1;
-            foreach (List<Upgrade> r in rows) most = Mathf.Max(most, r.Count);
-            float step = Mathf.Min(MostStep, (TreeEnd - TreeY) / Mathf.Max(1, rows.Count));
-            float tile = Mathf.Floor(Mathf.Min(MostTile, Mathf.Min(step * 0.62f, wide / most - 14f)));
-            for (int r = 0; r < rows.Count; r++)
-                for (int k = 0; k < rows[r].Count; k++)
-                    places[rows[r][k]] = new Rect(Mathf.Round(left + wide * (k + 0.5f) / rows[r].Count - tile * 0.5f), Mathf.Round(TreeY + r * step), tile, tile);
-
-            // Lines first, so they lie under everything.
-            AddWay(f, new[] { new Vector2(W * 0.5f, TrunkY), new Vector2(middle, TrunkY), new Vector2(middle, HeadY) }, Look.Purple, done > 0, true);
-            for (int bright = 0; bright < 3; bright++)              // where two lines share a piece, the brightest one is on top
-                foreach (Upgrade u in mine)
-                {
-                    bool has = hangar.Knows(u.id);
-                    if (ResearchTree.Row(u) == 0 && bright == (has ? 2 : 1)) Connect(f, new Vector2(middle, TreeY - 24f), places[u], b.color, bright);
-                    foreach (string n in u.needs)
-                    {
-                        Upgrade before = ResearchTree.Of(n);
-                        if (before == null || before.robot != b.robot || bright != (has ? 2 : hangar.Knows(n) ? 1 : 0)) continue;
-                        Connect(f, new Vector2(places[before].center.x, places[before].yMax), places[u], b.color, bright);
-                    }
-                }
-
-            Picture("Tile", f, middle - Head * 0.5f, HeadY, Head, Head, "ui_tile", Dark);
-            RawImage edge = Picture("Edge", f, middle - Head * 0.5f, HeadY, Head, Head, "ui_edge", b.color);
-            Picture("Robot", f, middle - 48f, HeadY + 8f, 96f, 96f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
-            Clickable(edge, () => { chosen = null; chosenRobot = b.robot; Choose(); });
-            Look.Text("Name", f, font, left, HeadY + Head + 2f, wide, 42f, b.robot, 46f, Color.white, TextAlignmentOptions.Center);
-            Look.Text("Done", f, font, left, HeadY + Head + 40f, wide, 30f, done + " / " + mine.Count, 32f, done > 0 ? (Color)b.color : Look.Soft, TextAlignmentOptions.Center);
-            foreach (Upgrade u in mine) DrawUpgrade(f, u, b.color);
         }
 
-        void DrawUpgrade(Transform f, Upgrade u, Color color)
+        void DrawBranch(Transform f, Branch b, float top)
+        {
+            List<Upgrade> mine = ResearchTree.All.FindAll(u => u.robot == b.robot);
+            int done = mine.FindAll(u => hangar.Knows(u.id)).Count;
+            Look.Box("Strip", f, 0f, top, ViewWide, RowHigh, Fade(Color.Lerp(Dark, b.color, 0.16f), 0.82f));
+            Look.Box("Color", f, 0f, top, 8f, RowHigh, b.color);
+
+            // the robot itself
+            const float big = 160f;
+            float left = (Card - big) * 0.5f + 4f, middle = top + RowHigh * 0.5f;
+            Picture("Tile", f, left, top + 24f, big, big, "ui_tile", Dark);
+            RawImage edge = Picture("Edge", f, left, top + 24f, big, big, "ui_edge", b.color);
+            Picture("Robot", f, left + 8f, top + 32f, 144f, 144f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
+            Clickable(edge, () => { chosen = null; chosenRobot = b.robot; Choose(); });
+            Look.Box("Name Back", f, 12f, top + 192f, Card - 12f, 124f, Color.Lerp(Dark, b.color, 0.16f));
+            Look.Text("Name", f, font, 12f, top + 192f, Card - 12f, 58f, b.robot, 64f, Color.white, TextAlignmentOptions.Center);
+            Look.Text("Job", f, font, 12f, top + 246f, Card - 12f, 34f, b.job, 31f, Look.Soft, TextAlignmentOptions.Center);
+            Look.Text("Done", f, font, 12f, top + 278f, Card - 12f, 36f, done + " / " + mine.Count, 36f, done > 0 ? (Color)b.color : Look.Soft, TextAlignmentOptions.Center);
+
+            // How big everything can be. With many columns, or many upgrades above each other, it gets smaller by itself.
+            var columns = new List<List<Upgrade>>();
+            foreach (Upgrade u in mine)
+            {
+                int c = ResearchTree.Column(u);
+                while (columns.Count <= c) columns.Add(new List<Upgrade>());
+                columns[c].Add(u);
+            }
+            int most = 1;
+            foreach (List<Upgrade> c in columns) most = Mathf.Max(most, c.Count);
+            float step = Mathf.Min(MostStep, (ViewWide - TreeX - 8f) / Mathf.Max(1, columns.Count)), high = RowHigh / most;
+            float tile = Mathf.Floor(Mathf.Min(MostTile, Mathf.Min(step * 0.6f, high - NameHigh - 18f))), max = Mathf.Min(MaxTile, tile + 20f, high - NameHigh - 16f);
+            for (int c = 0; c < columns.Count; c++)
+                for (int k = 0; k < columns[c].Count; k++)
+                {
+                    float s = columns[c][k].max ? max : tile, y = top + RowHigh * (k + 0.5f) / columns[c].Count - NameHigh * 0.5f;
+                    places[columns[c][k]] = new Rect(Mathf.Round(TreeX + step * (c + 0.5f) - s * 0.5f), Mathf.Round(y - s * 0.5f), s, s);
+                }
+
+            // Lines first, so they lie under everything. Where two lines share a piece, the brightest one is on top.
+            Vector2 start = new Vector2(Card, middle - NameHigh * 0.5f);
+            for (int bright = 0; bright < 3; bright++)
+                foreach (Upgrade u in mine)
+                {
+                    bool has = hangar.Knows(u.id), shut = hangar.ShutBy(u) != null;
+                    if (ResearchTree.Column(u) == 0 && bright == (has ? 2 : 1)) Connect(f, start, places[u], b.color, bright);
+                    foreach (string n in ResearchTree.Before(u))
+                    {
+                        Upgrade before = ResearchTree.Of(n);
+                        if (before == null || before.robot != b.robot || bright != (!hangar.Knows(n) || shut ? 0 : has ? 2 : 1)) continue;
+                        Connect(f, new Vector2(places[before].xMax, places[before].center.y), places[u], b.color, bright);
+                    }
+                }
+            foreach (Upgrade u in mine)                             // only one of these two
+                foreach (string other in u.shuts)
+                {
+                    Upgrade o = ResearchTree.Of(other);
+                    if (o == null || !places.ContainsKey(o) || places[o].y <= places[u].y || Array.IndexOf(o.shuts, u.id) < 0) continue;
+                    float x = places[u].center.x, y = (places[u].yMax + NameHigh + places[o].y) * 0.5f + 2f;
+                    Look.Text("Or", f, font, x - 40f, y - 16f, 80f, 32f, "or", 34f, Look.Soft, TextAlignmentOptions.Center);
+                }
+            foreach (Upgrade u in mine) DrawUpgrade(f, u, b.color, step);
+        }
+
+        void DrawUpgrade(Transform f, Upgrade u, Color branch, float wide)
         {
             Rect at = places[u];
             float s = at.width;
-            bool has = hangar.Knows(u.id), open = hangar.Open(u), can = hangar.CanResearch(u);
-            if (can)
+            bool has = hangar.Knows(u.id), open = hangar.Open(u), can = hangar.CanResearch(u), shut = hangar.ShutBy(u) != null;
+            Color color = u.max ? Gold : branch;
+            if (u.max && !shut)
+            {
+                float r = s * 1.9f;
+                RawImage ray = Picture("Rays", f, 0f, 0f, r, r, "ui_rays", Fade(Gold, has || can ? 0.6f : 0.3f));
+                rays.Add(Middle(ray.gameObject, at.center));
+            }
+            if (can || (u.max && has))
             {
                 float g = s * 1.5f;
                 glows.Add(new Glow { on = Picture("Glow", f, at.center.x - g * 0.5f, at.center.y - g * 0.5f, g, g, "ui_glow", color), shift = at.x * 0.01f });
             }
             Transform t = Look.Place("Upgrade", f, at.x, at.y, s, s).transform;
-            Picture("Tile", t, 0f, 0f, s, s, "ui_tile", has ? Color.Lerp(Dark, color, 0.5f) : Dark);
-            RawImage edge = Picture("Edge", t, 0f, 0f, s, s, "ui_edge", has || can ? color : open ? Color.Lerp(Off, color, 0.45f) : Off);
-            float p = Mathf.Max(16f, Mathf.Round(s * 0.62f / 16f) * 16f), q = (s - p) * 0.5f, k = Mathf.Min(1f, s / 64f);       // whole pixels stay sharp
-            Picture("Picture", t, q, has ? q : q - 5f * k, p, p, u.picture, has || can ? Color.white : open ? new Color(0.72f, 0.72f, 0.8f) : new Color(0.3f, 0.3f, 0.4f));
-            Clickable(edge, () => { chosen = u; chosenRobot = null; Choose(); });
-            if (has) Picture("Check", t, s - 24f * k, -10f * k, 32f * k, 32f * k, "ui_check", Color.white);
+            tiles[u] = t;
+            RawImage edge;
+            if (u.max)
+            {
+                Picture("Tile", t, 0f, 0f, s, s, "ui_tile", shut ? Dark : Color.Lerp(Dark, GoldDark, has ? 1f : 0.6f));
+                edge = Picture("Edge", t, 0f, 0f, s, s, "ui_gold", shut ? new Color(0.35f, 0.33f, 0.38f) : has || can ? Color.white : new Color(0.82f, 0.78f, 0.74f));
+            }
             else
             {
-                float w = (u.cost > 99 ? 62f : 50f) * k, h = 28f * k;
-                Look.Box("Price", t, (s - w) * 0.5f, s - 15f * k, w, h, can ? color : open ? Look.Dim : Dark);
-                Look.Text("Cost", t, font, (s - w) * 0.5f, s - 16f * k, w, h, u.cost.ToString(), 32f * k, can ? Look.Black : open ? Color.white : Look.Soft, TextAlignmentOptions.Center);
-                if (!open) Picture("Lock", t, s - 20f * k, -8f * k, 32f * k, 32f * k, "ui_lock", Color.white);
+                Picture("Tile", t, 0f, 0f, s, s, "ui_tile", has ? Color.Lerp(Dark, color, 0.5f) : Dark);
+                edge = Picture("Edge", t, 0f, 0f, s, s, "ui_edge", has || can ? color : open ? Color.Lerp(Off, color, 0.45f) : Off);
             }
+            float p = Mathf.Max(16f, Mathf.Round(s * 0.62f / 16f) * 16f), q = Mathf.Round((s - p) * 0.5f), k = Mathf.Min(1f, s / 80f);       // whole pixels stay sharp
+            Picture("Picture", t, q, has ? q : q - 5f * k, p, p, u.picture, shut ? new Color(0.2f, 0.2f, 0.27f) : has || can ? Color.white : u.max ? new Color(0.8f, 0.8f, 0.84f) : open ? new Color(0.72f, 0.72f, 0.8f) : new Color(0.45f, 0.45f, 0.55f));
+            Clickable(edge, () => { chosen = u; chosenRobot = null; Choose(); });
+            if (u.max && !shut)
+                for (int i = 0; i < 4; i++)
+                {
+                    float z = 24f * k;
+                    RawImage star = Picture("Twinkle", t, 0f, 0f, z, z, "ui_star", new Color(1f, 0.95f, 0.7f));
+                    twinkles.Add(new Twinkle { on = Middle(star.gameObject, new Vector2(i % 2 == 0 ? s * 0.06f : s * 0.94f, i < 2 ? s * (0.1f + 0.2f * i) : s * (1.2f - 0.15f * i))), shift = i * 0.27f + at.y * 0.01f });
+                }
+            if (has) Picture("Check", t, s - 30f * k, -10f * k, 40f * k, 40f * k, "ui_check", Color.white);
+            else if (shut) Picture("Shut", t, s - 30f * k, -10f * k, 40f * k, 40f * k, "ui_shut", Color.white);
+            else
+            {
+                float w = (u.cost > 99 ? 72f : 58f) * k, h = 34f * k;
+                Look.Box("Price", t, (s - w) * 0.5f, s - 19f * k, w, h, can ? color : open ? Look.Dim : Dark);
+                Look.Text("Cost", t, font, (s - w) * 0.5f, s - 20f * k, w, h, u.cost.ToString(), 38f * k, can ? Look.Black : u.max ? Gold : open ? Color.white : Look.Soft, TextAlignmentOptions.Center);
+                if (!open) Picture("Lock", t, s - 28f * k, -10f * k, 40f * k, 40f * k, "ui_lock", Color.white);
+            }
+            Look.Text("Label", f, font, at.center.x - wide * 0.5f + 2f, at.yMax + 14f * k, wide - 4f, NameHigh, u.name, Mathf.Min(34f, Mathf.Floor(wide * 0.128f)),
+                shut ? Off : u.max ? Gold : has || can ? Color.white : Look.Soft, TextAlignmentOptions.Center);
         }
 
-        // Down, to the side, and down again.
+        // To the right, up or down, and to the right again.
         void Connect(Transform f, Vector2 from, Rect to, Color color, int bright)
         {
-            float x = to.center.x, y = to.y - (from.y > to.y - 30f ? (to.y - from.y) * 0.5f : 15f);
-            AddWay(f, new[] { from, new Vector2(from.x, y), new Vector2(x, y), new Vector2(x, to.y) }, bright == 2 ? color : bright == 1 ? Color.Lerp(Off, color, 0.4f) : Off, bright == 2, false);
+            float x = from.x + (to.x - from.x) * 0.5f, y = to.center.y;
+            AddWay(f, new[] { from, new Vector2(x, from.y), new Vector2(x, y), new Vector2(to.x, y) }, bright == 2 ? color : bright == 1 ? Color.Lerp(Off, color, 0.4f) : Off, bright == 2);
         }
 
-        void AddWay(Transform f, Vector2[] at, Color color, bool lit, bool drawn)
+        void AddWay(Transform f, Vector2[] at, Color color, bool lit)
         {
-            for (int i = drawn ? 1 : 0; i + 1 < at.Length; i++)
+            for (int i = 0; i + 1 < at.Length; i++)
             {
                 Vector2 a = Vector2.Min(at[i], at[i + 1]), b = Vector2.Max(at[i], at[i + 1]);
-                Look.Box("Line", f, a.x - Line * 0.5f, a.y - (a.y == b.y ? Line * 0.5f : 0f), b.x - a.x + Line, Mathf.Max(Line, b.y - a.y), color);
+                if (a.y == b.y) Look.Box("Line", f, a.x - Line * 0.5f, a.y - Line * 0.5f, b.x - a.x + Line, Line, color);
+                else Look.Box("Line", f, a.x - Line * 0.5f, a.y - Line * 0.5f, Line, b.y - a.y + Line, color);
             }
             if (lit) ways.Add(new Way { at = at, shift = ways.Count * 0.37f });
         }
@@ -224,61 +302,79 @@ namespace LLASO.RobotHangar
             {
                 chosen = null;
                 int i = Array.FindIndex(ResearchTree.Branches, b => b.robot == chosenRobot);
-                float wide = (W - 2f * Edge) / ResearchTree.Branches.Length;
                 chosenFrame.gameObject.SetActive(i >= 0);
                 if (i < 0) return;
-                at = new Rect(Edge + (i + 0.5f) * wide - Head * 0.5f, HeadY, Head, Head);
+                at = new Rect((Card - 160f) * 0.5f + 4f, i * Step + 24f, 160f, 160f);
             }
             chosenFrame.gameObject.SetActive(true);
             chosenFrame.anchoredPosition = new Vector2(at.x - 8f, -(at.y - 8f));
             ((RectTransform)chosenFrame.GetChild(0)).sizeDelta = chosenFrame.sizeDelta = new Vector2(at.width + 16f, at.height + 16f);
+            chosenFrame.SetAsLastSibling();
+            if (chosen != null) chosenFrame.SetSiblingIndex(tiles[chosen].GetSiblingIndex());       // behind its price and check
         }
 
         void DrawInfo()
         {
             if (info != null) { info.SetActive(false); UnityEngine.Object.Destroy(info); }
             Branch b = ResearchTree.BranchOf(chosen != null ? chosen.robot : chosenRobot);
-            Color color = b != null ? (Color)b.color : Look.Purple;
-            Transform t = Look.Box("Info", frame.transform, Edge, InfoY, W - 2f * Edge, InfoHigh, Bar).transform;
+            Color color = b == null ? Look.Purple : chosen != null && chosen.max ? Gold : (Color)b.color;
+            const float wide = W - 2f * Edge, tile = 176f, textX = 240f, textWide = 1220f;
+            Transform t = Look.Box("Info", frame.transform, Edge, InfoY, wide, InfoHigh, Bar).transform;
             info = t.gameObject;
             Look.Box("Color", t, 0f, 0f, 8f, InfoHigh, color);
             if (b == null)
             {
-                Look.Text("Words", t, font, 40f, 0f, W - 2f * Edge - 80f, InfoHigh, "Every item in the cargo container is one point. Click an upgrade.", 50f, Look.Soft, TextAlignmentOptions.Center);
+                Look.Text("Words", t, font, 40f, 0f, wide - 80f, InfoHigh, "Every item in the cargo container is one point. Click an upgrade. Scroll to see the other robots.", 46f, Look.Soft, TextAlignmentOptions.Center);
                 return;
             }
-            Picture("Tile", t, 32f, 25f, 160f, 160f, "ui_tile", Dark);
-            Picture("Edge", t, 32f, 25f, 160f, 160f, "ui_edge", color);
+            float tileY = (InfoHigh - tile) * 0.5f;
+            Picture("Tile", t, 36f, tileY, tile, tile, "ui_tile", chosen != null && chosen.max ? GoldDark : Dark);
+            Picture("Edge", t, 36f, tileY, tile, tile, chosen != null && chosen.max ? "ui_gold" : "ui_edge", chosen != null && chosen.max ? Color.white : color);
             if (chosen == null)
             {
                 List<Upgrade> mine = ResearchTree.All.FindAll(u => u.robot == b.robot);
-                Picture("Picture", t, 40f, 33f, 144f, 144f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
-                Look.Text("Title", t, font, 224f, 22f, 1100f, 64f, b.robot, 68f, Color.white);
-                Look.Text("Words", t, font, 224f, 90f, 1100f, 50f, b.job + ".", 44f, Look.Soft);
-                Look.Text("More", t, font, 224f, 140f, 1100f, 46f, mine.FindAll(u => hangar.Knows(u.id)).Count + " of " + mine.Count + " upgrades researched", 40f, color);
+                Picture("Picture", t, 52f, tileY + 16f, 144f, 144f, "robot_" + b.robot.ToLowerInvariant(), Color.white);
+                Look.Text("Title", t, font, textX, 38f, textWide, 64f, b.robot, 68f, Color.white);
+                Look.Text("Words", t, font, textX, 106f, textWide, 50f, b.job + ".", 44f, Look.Soft);
+                Look.Text("More", t, font, textX, 156f, textWide, 46f, mine.FindAll(u => hangar.Knows(u.id)).Count + " of " + mine.Count + " upgrades researched", 40f, color);
                 return;
             }
             Upgrade one = chosen;
-            Picture("Picture", t, 56f, 49f, 112f, 112f, one.picture, Color.white);
-            Look.Text("Title", t, font, 224f, 14f, 1160f, 64f, one.name, 68f, Color.white);
-            Look.Text("Words", t, font, 224f, 78f, 1160f, 76f, one.words, 40f, Look.Soft, TextAlignmentOptions.MidlineLeft, true);
+            Picture("Picture", t, 60f, tileY + 24f, 128f, 128f, one.picture, Color.white);
             bool has = hangar.Knows(one.id), open = hangar.Open(one);
-            Look.Text("More", t, font, 224f, 156f, 1160f, 42f, one.robot + (!open && !has ? "   Needs: " + string.Join(", ", Array.ConvertAll(one.needs, NameOf)) : ""), 38f, open || has ? color : Look.Warning);
-            float x = W - 2f * Edge - 440f;
+            Upgrade by = hangar.ShutBy(one);
+            Look.Text("Title", t, font, textX, 8f, textWide, 58f, one.name, 64f, one.max ? Gold : Color.white);
+            bool quoted = one.quote != "";
+            if (quoted) Look.Text("Quote", t, font, textX, 66f, textWide, 36f, one.quote, 36f, Red);
+            Look.Text("Words", t, font, textX, quoted ? 102f : 68f, textWide, quoted ? 106f : 132f, one.words, quoted ? 34f : 42f, Look.Soft, quoted ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft, true);
+            string more = one.robot + (one.max ? "   Max Upgrade" : "");
+            if (by != null) more += "   Locked out by " + by.name;
+            else if (!open && !has) more += "   Needs: " + string.Join(", ", Array.ConvertAll(one.needs, NameOf)) + string.Join(" or ", Array.ConvertAll(one.needsOne, NameOf));
+            else if (!has && one.shuts.Length > 0) more += "   Locks out " + string.Join(", ", ShutWith(one));
+            Look.Text("More", t, font, textX, 208f, textWide, 38f, more, 36f, (open || has) && by == null ? color : Look.Warning);
+            float x = wide - 440f;
             if (has)
             {
-                Picture("Check", t, x + 24f, 73f, 64f, 64f, "ui_check", Color.white);
-                Look.Text("Done", t, font, x + 100f, 73f, 320f, 64f, "Researched", 56f, Look.Green);
+                Picture("Check", t, x + 24f, 94f, 64f, 64f, "ui_check", Color.white);
+                Look.Text("Done", t, font, x + 100f, 94f, 320f, 64f, "Researched", 56f, Look.Green);
                 return;
             }
-            Picture("Point", t, x + 20f, 24f, 64f, 64f, "ui_point", Color.white);
-            Look.Text("Cost", t, font, x + 100f, 24f, 320f, 64f, Many(one.cost), 56f, Color.white);
-            if (hangar.CanResearch(one)) HangarPanel.Press(t, font, x, 106f, 408f, 80f, Look.Purple, "Research", 56f, () => Buy(one));
+            Picture("Point", t, x + 20f, 42f, 64f, 64f, "ui_point", Color.white);
+            Look.Text("Cost", t, font, x + 100f, 42f, 320f, 64f, Many(one.cost), 56f, Color.white);
+            if (hangar.CanResearch(one)) HangarPanel.Press(t, font, x, 128f, 408f, 80f, Look.Purple, "Research", 56f, () => Buy(one));
             else
             {
-                Look.Box("Not Yet", t, x, 106f, 408f, 80f, Look.Dim);
-                Look.Text("Text", t, font, x, 106f, 408f, 80f, open ? Many(one.cost - hangar.Points) + " short" : "Locked", 48f, Look.Soft, TextAlignmentOptions.Center);
+                Look.Box("Not Yet", t, x, 128f, 408f, 80f, Look.Dim);
+                Look.Text("Text", t, font, x, 128f, 408f, 80f, by != null ? "Locked out" : open ? Many(one.cost - hangar.Points) + " short" : "Locked", 48f, Look.Soft, TextAlignmentOptions.Center);
             }
+        }
+
+        // Everything that is lost by buying this one, so nobody finds out too late.
+        static List<string> ShutWith(Upgrade u)
+        {
+            var names = new List<string>();
+            foreach (Upgrade other in ResearchTree.All) if (ResearchTree.ShutBy(other, id => id == u.id) == u) names.Add(other.name);
+            return names;
         }
 
         static string NameOf(string id)
@@ -294,9 +390,9 @@ namespace LLASO.RobotHangar
             if (!hangar.Research(u)) return;
             Draw();
             Rect at = places[u];
-            pop = Middle(Look.Place("Pop", frame.transform, 0f, 0f, at.width, at.height), at.center);
+            pop = Middle(Look.Place("Pop", rows, 0f, 0f, at.width, at.height), at.center);
             Picture("Picture", pop, at.width * 0.17f, at.width * 0.17f, at.width * 0.66f, at.width * 0.66f, u.picture, Color.white);
-            ringLook = Picture("Ring", frame.transform, 0f, 0f, at.width, at.height, "ui_edge", ResearchTree.BranchOf(u.robot).color);
+            ringLook = Picture("Ring", rows, 0f, 0f, at.width, at.height, "ui_edge", u.max ? Gold : (Color)ResearchTree.BranchOf(u.robot).color);
             ring = Middle(ringLook.gameObject, at.center);
             popped = Time.unscaledTime;
             Move();
@@ -312,25 +408,68 @@ namespace LLASO.RobotHangar
 
         // ---------------------------------------------------------------- while it is open
 
-        string State() { return hangar.Points + " " + hangar.BestLoad; }
+        string State() { return hangar.Points + " " + hangar.BestLoad + " " + hangar.Unlimited; }
 
         // A few times each second. Robots go on loading while the player looks at the tree.
         public void Refresh()
         {
             if (frame == null) return;
             if (state != State()) { Draw(); return; }
-            points.text = Many(hangar.Points);
+            points.text = hangar.Unlimited ? "Unlimited" : Many(hangar.Points);
             int all = hangar.AllItems, now = Mathf.Min(hangar.BestLoad, all);
-            loaded.text = now + " of " + all + " items loaded";
+            loaded.text = now + " of " + all + " items loaded" + (hangar.BonusLoad > 0 ? " +" + hangar.BonusLoad : "");
             loadedBar.rectTransform.sizeDelta = new Vector2(all > 0 ? Mathf.Round(440f * now / all) : 0f, 14f);
+        }
+
+        void ScrollTo(float y) { scrollTo = Mathf.Clamp(y, 0f, MostScroll); }
+
+        // The wheel gives 120 for one click on some computers and 1 on others. A touchpad gives many small numbers.
+        void ReadKeys(float dt)
+        {
+            Mouse m = Mouse.current;
+            float wheel = m != null ? m.scroll.ReadValue().y : 0f;
+            if (wheel != 0f) ScrollTo(scrollTo - Mathf.Clamp(Mathf.Abs(wheel) >= 60f ? wheel / 120f : wheel, -3f, 3f) * Step * 0.5f);
+            Keyboard k = Keyboard.current;
+            if (k == null) return;
+            float way = (k.downArrowKey.isPressed ? 1f : 0f) - (k.upArrowKey.isPressed ? 1f : 0f);
+            if (way != 0f) ScrollTo(scrollTo + way * dt * 1100f);
+            if (typed == null) return;
+            if (k.lKey.wasPressedThisFrame) typed += "l";
+            if (k.aKey.wasPressedThisFrame) typed += "a";
+            if (k.sKey.wasPressedThisFrame) typed += "s";
+            if (k.oKey.wasPressedThisFrame) typed += "o";
+            if (!typed.EndsWith("llaso", StringComparison.Ordinal)) return;
+            typed = null;
+            coinAt = Time.unscaledTime;
+            hangar.SwitchUnlimited();
+            Draw();
         }
 
         // Every frame.
         public void Move()
         {
             if (frame == null) return;
-            float t = Time.unscaledTime;
+            float t = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+            scrollTo = Mathf.Clamp(scrollTo, 0f, MostScroll);
+            scroll = Mathf.Lerp(scroll, scrollTo, 1f - Mathf.Exp(-14f * dt));
+            if (Mathf.Abs(scroll - scrollTo) < 0.5f) scroll = scrollTo;
+            rows.anchoredPosition = new Vector2(0f, scroll);
+            for (int i = 0; i < nav.Count; i++)
+            {
+                float y = i * Step - scroll;
+                bool seen = y > -RowHigh * 0.5f && y + RowHigh * 0.5f < ViewHigh;
+                nav[i].color = Fade(ResearchTree.Branches[i].color, seen ? 1f : 0.28f);
+            }
+            float flip = (t - coinAt) / 0.9f;                       // the coin turns round when the secret word was right
+            coin.localScale = flip < 1f ? new Vector3(Mathf.Cos(flip * Mathf.PI * 6f), 1f + 0.3f * Mathf.Sin(flip * Mathf.PI), 1f) : Vector3.one;
+
             foreach (Glow g in glows) g.on.color = Fade(g.on.color, 0.55f + 0.4f * Mathf.Sin(t * 3.2f + g.shift));
+            foreach (RectTransform r in rays) r.localRotation = Quaternion.Euler(0f, 0f, t * 14f);
+            foreach (Twinkle w in twinkles)
+            {
+                float s = Mathf.Repeat(t * 0.55f + w.shift, 1f) * 2.5f;             // on for a while, then a pause
+                w.on.localScale = Vector3.one * (s < 1f ? Mathf.Sin(s * Mathf.PI) : 0f);
+            }
             foreach (Way w in ways)
             {
                 float all = 0f;
@@ -346,15 +485,20 @@ namespace LLASO.RobotHangar
                     break;
                 }
             }
-            if (pop == null) return;
-            float k = (t - popped) / 0.6f;
-            pop.localScale = Vector3.one * Mathf.Lerp(2.2f, 1f, k * k * (3f - 2f * k));
-            ring.localScale = Vector3.one * Mathf.Lerp(1f, 3.4f, k);
-            ringLook.color = Fade(ringLook.color, 1f - k);
-            if (k < 1f) return;
-            UnityEngine.Object.Destroy(pop.gameObject);
-            UnityEngine.Object.Destroy(ring.gameObject);
-            pop = ring = null;
+            if (pop != null)
+            {
+                float k = (t - popped) / 0.6f;
+                pop.localScale = Vector3.one * Mathf.Lerp(2.2f, 1f, k * k * (3f - 2f * k));
+                ring.localScale = Vector3.one * Mathf.Lerp(1f, 3.4f, k);
+                ringLook.color = Fade(ringLook.color, 1f - k);
+                if (k >= 1f)
+                {
+                    UnityEngine.Object.Destroy(pop.gameObject);
+                    UnityEngine.Object.Destroy(ring.gameObject);
+                    pop = ring = null;
+                }
+            }
+            ReadKeys(dt);                                           // last, because it can draw everything again
         }
 
         // ---------------------------------------------------------------- pictures

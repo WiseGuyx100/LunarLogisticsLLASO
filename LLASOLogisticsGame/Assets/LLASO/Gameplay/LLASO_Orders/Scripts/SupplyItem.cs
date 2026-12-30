@@ -17,6 +17,7 @@ namespace LLASO.Orders
         public Vector3 size;            // width, height, length in metres
         public bool damaged;            // arrived broken, and looks like it
         public bool inspected;          // Alpha let it through
+        public bool bonus;              // Alpha fixed it: one more research point in the container, and it glimmers
         public bool Gone { get; set; }  // on its way out of the game: sent back, or cleared for a new mission
 
         public Supply Supply { get; private set; }
@@ -69,6 +70,29 @@ namespace LLASO.Orders
             item.damaged = damaged;
             if (damaged) DamageMarks.Add(g.transform, supply.size);
             return item;
+        }
+
+        // As good as new: a clean model instead of the one with the cracks.
+        public void Fix(bool worthMore)
+        {
+            if (!damaged) return;
+            damaged = false;
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Transform old = transform.GetChild(i);
+                old.SetParent(null, true);              // it is only gone at the end of the frame
+                old.gameObject.SetActive(false);
+                Destroy(old.gameObject);
+            }
+            AddModel(transform, Supply);
+            if (worthMore) MakeBonus();
+            Glimmers.Burst(this);
+        }
+
+        public void MakeBonus()
+        {
+            bonus = true;
+            Glimmers.Add(this);
         }
 
         public void GoIntoBag(Transform bag, int day)

@@ -15,7 +15,7 @@ namespace LLASO.Sorting
         static readonly Vector3 ScreenUp = new Vector3(0f, 0.4456f, 0.0626f);           // from its lower to its upper edge
         static readonly Vector3 ScreenRight = new Vector3(0.8f, 0f, 0f);
         static readonly Vector3 TunnelMiddle = new Vector3(0f, 1.21f, 0f);
-        const float TunnelWidth = 1.02f, TunnelHeight = 0.8f, Sweep = 0.45f;
+        const float TunnelWidth = 1.02f, TunnelHeight = 0.8f, Sweep = 0.45f, WideSweep = 0.95f;
         static readonly Vector3 WholeSize = new Vector3(2.4f, 2.7f, 1.9f);              // when the robot can't be found
 
         // Where E works.
@@ -105,11 +105,12 @@ namespace LLASO.Sorting
             big.color = small.color = Look.Of(tone);
         }
 
-        public void Animate(bool scanning)
+        // "wide": over three supplies at once
+        public void Animate(bool scanning, bool wide = false)
         {
             if (beam == null) return;
             if (beam.activeSelf != scanning) beam.SetActive(scanning);
-            if (scanning) beam.transform.position = model.TransformPoint(TunnelMiddle + Vector3.right * (Mathf.Sin(Time.time * 7f) * Sweep));
+            if (scanning) beam.transform.position = model.TransformPoint(TunnelMiddle + Vector3.right * (Mathf.Sin(Time.time * 7f) * (wide ? WideSweep : Sweep)));
         }
 
         static bool LooksLikeAlpha(Mesh mesh)

@@ -87,11 +87,11 @@ namespace LLASO.RobotHangar
         // ---------------------------------------------------------------- the saved game (kept with the robots' training)
 
         [Serializable] class Kept { public string name, purple = "", hull = "", hat = "", bow = ""; }
-        [Serializable] class Saved { public int best, gift; public List<string> research = new List<string>(); public List<Kept> robots = new List<Kept>(); }
+        [Serializable] class Saved { public int best, bonus, gift; public bool unlimited; public List<string> research = new List<string>(); public List<Kept> robots = new List<Kept>(); }
 
         string Write()
         {
-            var s = new Saved { best = best, gift = gift, research = new List<string>(known) };
+            var s = new Saved { best = best, bonus = bonus, gift = gift, unlimited = unlimited, research = new List<string>(known) };
             foreach (HangarRobot r in Robots)
                 s.robots.Add(new Kept { name = r.Name, purple = r.Purple, hull = r.Hull, hat = r.Hat != null ? r.Hat.Key : "", bow = r.Bow != null ? r.Bow.Key : "" });
             return JsonUtility.ToJson(s);
@@ -113,7 +113,8 @@ namespace LLASO.RobotHangar
                 r.Hull = k.hull;
                 if (other) StartCoroutine(r.Paint.Apply(ColorOf(r.Purple), ColorOf(r.Hull)));
             }
-            SetResearch(s.best, s.gift, s.research);
+            unlimited = s.unlimited;
+            SetResearch(s.best, s.bonus, s.gift, s.research);
         }
     }
 }

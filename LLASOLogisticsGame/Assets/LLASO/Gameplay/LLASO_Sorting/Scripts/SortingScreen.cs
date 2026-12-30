@@ -142,11 +142,12 @@ namespace LLASO.Sorting
             {
                 if (i == rows.Count) rows.Add(MakeRow(i, lessons));
                 Lesson l = lessons.lessons[i];
-                rows[i].back.color = l.known ? Look.Green : Look.Panel;
-                rows[i].name.color = l.known ? Look.Black : Color.white;
+                bool knows = lessons.Knows(l);
+                rows[i].back.color = knows ? Look.Green : Look.Panel;
+                rows[i].name.color = knows ? Look.Black : Color.white;
                 for (int k = 0; k < rows[i].steps.Length; k++)
                 {
-                    rows[i].steps[k].enabled = !l.known;
+                    rows[i].steps[k].enabled = !knows;
                     rows[i].steps[k].color = k < l.inARow ? Look.Green : Look.Dim;
                 }
             }

@@ -64,6 +64,7 @@ namespace LLASO.Manifest
         public readonly List<ManifestDay> days = new List<ManifestDay>();
         public int Needed { get; private set; }
         public int Loaded { get; private set; }
+        public int Bonus { get; private set; }          // loaded ones that Alpha fixed. Each is worth one more research point
 
         // Packing and loading both go from day 14 down, the order of "days". 0 = nothing left to do.
         public int DayToPack { get { ManifestDay d = days.Find(x => !x.Ready); return d != null ? d.day : 0; } }
@@ -94,6 +95,7 @@ namespace LLASO.Manifest
         public void Refresh()
         {
             foreach (Kind k in byId.Values) k.Clear();
+            Bonus = 0;
             List<Collider> trucks = Trucks();               // supplies in a closed CTB are switched off, so those are included
             foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -103,6 +105,7 @@ namespace LLASO.Manifest
                 if (item.Approved) k.sorted++;
                 bool isLoaded = IsLoaded(item);
                 if (isLoaded) k.allLoaded++;
+                if (isLoaded && item.bonus) Bonus++;
                 if (item.Day == 0) continue;
                 k.packed[item.Day]++;
                 if (item.Carrier == null) k.open[item.Day]++;

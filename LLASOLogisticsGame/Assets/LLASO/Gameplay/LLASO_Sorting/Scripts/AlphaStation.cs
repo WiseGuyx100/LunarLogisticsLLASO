@@ -19,9 +19,9 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 9;
+        public const int Version = 10;
 
-        [Header("VERSION 8 (December 26, 2026). These fill in by themselves.")]
+        [Header("VERSION 10 (December 30, 2026). These fill in by themselves.")]
         public TextAsset catalog;
         public TMP_FontAsset font;
         public Transform alpha;
@@ -36,6 +36,9 @@ namespace LLASO.Sorting
         public float scanTime = 1f;
         public float answerTime = 0.9f;             // how long the player sees the answer
         public float aloneTime = 0.4f;              // the same, when Alpha did it alone
+
+        [Tooltip("How many times as long Alpha takes for what it knows. 2 = 100% slower. The research tree makes it faster.")]
+        [Range(1f, 5f)] public float knownTakes = 2f;
 
         [Header("Using it")]
         public float reach = 3f;
@@ -97,6 +100,7 @@ namespace LLASO.Sorting
             if (desktopButton != null) desktopButton.onClick.AddListener(() => Open(true));
             deliveries.StartInspecting();
             carts = CartStation.StartUp(gameObject, deliveries, font);
+            AlphaOrders.StartUp(gameObject, deliveries, catalog);
             ready = true;
             Say("Ready.", Tone.Normal);
             Debug.Log("Alpha: sorting station version " + Version + " is running. Robot: " + (alpha != null ? alpha.name : "not found") + ".");
@@ -135,7 +139,7 @@ namespace LLASO.Sorting
                 }
             }
             if (!open && closedFrame >= 0 && Time.frameCount > closedFrame + 1) GiveKeysBack();
-            body.Animate(step == Step.Scanning);
+            body.Animate(step == Step.Scanning || Time.time < flashUntil, AlphaUpgrades.ThreeAtOnce);
         }
 
         void OnDisable()
@@ -152,43 +156,110 @@ namespace LLASO.Sorting
 
         // ---------------------------------------------------------------- the work
 
-        float Boost { get { return SupportRobot.Boost(deliveries.InspectionPoint); } }      // Charlie is close
+        const float AllOfThem = 2.2f;       // metres of belt that are scanned at once with Alpha Wolf III
+        const float Rushing = 0.7f;         // with "Who's the alpha?" they are done this far before the middle, so nothing has to stop
+        float flashUntil;
+
+        float Boost { get { return SupportRobot.Boost(deliveries.InspectionPoint) * AlphaUpgrades.Speed; } }      // Charlie is close, and the research tree
+
+        float Seconds(float time, bool known) { return AlphaUpgrades.Boss ? 0f : time * (known ? knownTakes : 1f) / Boost; }
+
+        void Fix(SupplyItem broken)
+        {
+            if (broken.damaged && AlphaUpgrades.Boss) broken.Fix(AlphaUpgrades.OrdersBroken);
+        }
+
+        // On to its cart, or back to the seller.
+        void Finish(SupplyItem done)
+        {
+            if (done.damaged) { deliveries.SendBack(done); return; }
+            deliveries.Pass(done);
+            if (carts != null) carts.Expect(done);
+        }
+
+        bool MayGo(SupplyItem next) { return next.damaged || carts == null || carts.HasRoom(next); }
+
+        // Everything Alpha knows goes through without stopping. What it doesn't know, or what has no room in its cart, still stops.
+        void Rush()
+        {
+            foreach (SupplyItem next in deliveries.InFrontOfAlpha(Rushing))
+            {
+                bool wasBroken = next.damaged;
+                Fix(next);
+                if (!lessons.Knows(next.Supply.group, next.damaged) || !MayGo(next)) return;
+                Finish(next);
+                flashUntil = Time.time + 0.3f;
+                if (next == item) { item = null; step = Step.Empty; }
+                Say(wasBroken ? next.itemName + ": fixed!" : next.itemName, Tone.Good);
+            }
+        }
+
+        // Alpha Wolf III: up to two more that stand right behind it, as long as it knows them.
+        void FinishTheOthers()
+        {
+            int more = 0;
+            foreach (SupplyItem next in deliveries.InFrontOfAlpha(AllOfThem))
+            {
+                if (more == 2 || !lessons.Knows(next.Supply.group, next.damaged) || !MayGo(next)) return;
+                Finish(next);
+                more++;
+            }
+        }
 
         void Work()
         {
+            if (lessons.knowsAll != AlphaUpgrades.KnowsAll || lessons.fixes != AlphaUpgrades.Boss)
+            {
+                lessons.knowsAll = AlphaUpgrades.KnowsAll;
+                lessons.fixes = AlphaUpgrades.Boss;
+                Draw();
+            }
+            if (AlphaUpgrades.Boss) Rush();
             SupplyItem now = deliveries.UnderAlpha();
             if (now != item || (now == null && step != Step.Empty))      // next one, or the player took it
             {
                 item = now;
                 step = now != null ? Step.Scanning : Step.Empty;
-                until = Time.time + scanTime / Boost;
+                if (now != null)
+                {
+                    bool wasBroken = now.damaged;
+                    Fix(now);
+                    if (wasBroken && !now.damaged) flashUntil = Time.time + 0.3f;
+                    until = Time.time + Seconds(scanTime, lessons.Knows(now.Supply.group, now.damaged));
+                }
                 if (stage != null) stage.Show(open ? item : null);
                 if (now != null) lessons.Ask(now.Supply.group, now.damaged);
                 Say(now != null ? "Scanning..." : "Ready.", Tone.Normal);
                 return;
             }
-            if (item == null || Time.time < until) return;
+            if (item == null) return;
+            if (step == Step.Asking && lessons.Knows(lessons.Current))       // researched while the question was open
+            {
+                step = Step.Scanning;
+                until = Time.time;
+            }
+            if (Time.time < until) return;
 
             if (step == Step.Scanning)
             {
                 Lesson lesson = lessons.Current;
-                alone = lesson.known;
+                alone = lessons.Knows(lesson);
                 if (alone)
                 {
                     step = Step.Answered;
-                    until = Time.time + aloneTime / Boost;
+                    until = Time.time + Seconds(aloneTime, true);
                     Say(item.damaged ? "Damaged. I'm sending it back." : lesson.name + ". I know this one.", Tone.Good);
                 }
                 else
                 {
                     step = Step.Asking;
-                    bool strange = item.damaged && lessons.Find(item.Supply.group).known;     // it would have done this one alone
+                    bool strange = item.damaged && lessons.Knows(item.Supply.group, false);     // it would have done this one alone
                     Say(strange ? "Something is different about this one." : "What is this?", Tone.Question);
                 }
             }
             else if (step == Step.Answered)
             {
-                if (!item.damaged && carts != null && !carts.HasRoom(item))
+                if (!MayGo(item))
                 {
                     string wait = carts.FullCart(item);
                     if (says != wait) Say(wait, Tone.Question);
@@ -198,12 +269,8 @@ namespace LLASO.Sorting
                 item = null;
                 step = Step.Empty;
                 if (stage != null) stage.Show(null);
-                if (done.damaged) deliveries.SendBack();
-                else
-                {
-                    deliveries.PassInspection();
-                    if (carts != null) carts.Expect(done);
-                }
+                Finish(done);
+                if (alone && AlphaUpgrades.ThreeAtOnce) FinishTheOthers();
                 Say("Next one, please.", Tone.Normal);
             }
         }

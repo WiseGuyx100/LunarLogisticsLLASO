@@ -12,7 +12,7 @@ namespace LLASO.Orders
     // What is for sale comes from the item catalog (CSV), the texts next to the picture from Resources/SupplyDescriptions.txt.
     public class SupplyShop : MonoBehaviour
     {
-        public const int Version = 4;       // shown in the Console, so everybody can see which one is running
+        public const int Version = 5;       // shown in the Console, so everybody can see which one is running
 
         [Header("Desktop pieces")]
         public GameObject mainPanels;
@@ -357,7 +357,23 @@ namespace LLASO.Orders
         public void Refund(Supply s)
         {
             if (useBudget) budget += s.price;
-            if (isActiveAndEnabled) RefreshOrder();
+            Changed();
+        }
+
+        // For what Alpha orders by itself. False when there isn't enough money.
+        public bool Pay(int price)
+        {
+            if (useBudget && price > budget) return false;
+            if (useBudget) budget -= price;
+            return true;
+        }
+
+        // Something was ordered or sent back while the player may be looking at the shop.
+        public void Changed()
+        {
+            if (!isActiveAndEnabled) return;
+            foreach (Supply s in new List<Supply>(rows.Keys)) RefreshRow(s);
+            RefreshOrder();
         }
 
         void Purchase()

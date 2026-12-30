@@ -37,6 +37,7 @@ namespace LLASO.Saving
         public List<ItemState> items = new List<ItemState>();       // everything below points at a place in this list
         public List<OrderCount> ordered = new List<OrderCount>();
         public int orderedCount, inspectedCount;
+        public List<string> broken = new List<string>();            // went back, and not ordered again yet
         public int tracks;                                          // how many belts there were
         public List<RideState> belts = new List<RideState>();
         public List<TruckState> trucks = new List<TruckState>();
@@ -63,7 +64,7 @@ namespace LLASO.Saving
         public int filled;                                          // the racks at the ramp that it was filling: 1 for the first spot, 2 for the second
     }
 
-    [Serializable] public class ItemState { public string id; public bool damaged, inspected; public Vector3 at; public Quaternion turn; }
+    [Serializable] public class ItemState { public string id; public bool damaged, inspected, bonus; public Vector3 at; public Quaternion turn; }
     [Serializable] public class OrderCount { public string id; public int count; }
     [Serializable] public class RideState { public int item, track, from; public float s; }
 

@@ -31,6 +31,10 @@ namespace LLASO.Sorting
         public readonly HashSet<string> tried = new HashSet<string>();  // wrong answers already given for this supply
         public int needInARow = 3;
 
+        // From the research tree. What the player taught Alpha is kept next to it.
+        public bool knowsAll;           // Mainframe: no more lessons
+        public bool fixes;              // Who's the alpha?: a broken one is fixed, so there is nothing to spot
+
         string group;
         bool damaged;
 
@@ -43,7 +47,12 @@ namespace LLASO.Sorting
 
         public Lesson Find(string name) { return lessons.Find(l => l.name == name); }
 
-        public int Known { get { return lessons.FindAll(l => l.known).Count; } }
+        public int Known { get { return lessons.FindAll(Knows).Count; } }
+
+        public bool Knows(Lesson l) { return l != null && (l.known || knowsAll || (fixes && l.name == Damage)); }
+
+        // Would Alpha do this one without asking?
+        public bool Knows(string supplyGroup, bool isDamaged) { return Knows(Find(isDamaged ? Damage : supplyGroup)); }
 
         // The lesson that this supply is about.
         public Lesson Current { get { return Find(damaged ? Damage : group); } }

@@ -28,8 +28,8 @@ namespace LLASO.Orders
         public int maxWaitingOrders = 4;
 
         [Header("Inspection (only used while the sorting station is in the scene)")]
-        [Tooltip("How many of the supplies arrive damaged. 0.1 = one in ten.")]
-        [Range(0f, 1f)] public float damagedShare = 0.1f;
+        [Tooltip("The chance that a supply arrives broken. 0.25 = one in four on average. Each one is a throw of the dice, so a truck can be lucky or unlucky.")]
+        [Range(0f, 1f)] public float brokenChance = 0.25f;
 
         const float SlotReach = 0.6f;           // a supply this close to a rack slot counts as stored
 
@@ -39,19 +39,24 @@ namespace LLASO.Orders
             public bool damaged;
         }
 
+        class Order : List<Parcel>
+        {
+            public bool alphas;                 // Alpha ordered it, not the player
+        }
+
         class Dock
         {
             public LineLayout.Lane lane;
             public Transform items;
             public readonly Queue<Parcel> inTruck = new Queue<Parcel>();    // didn't fit in the truck's row yet
             public bool busy;
-            public List<Parcel> order;          // for the truck that isn't here yet
+            public Order order;                 // for the truck that isn't here yet
+            public bool alphas, open;           // Alpha's truck, and its door is open
+            public float stays;                 // Alpha's truck waits this long for one more
         }
 
         readonly List<Dock> docks = new List<Dock>();
-        readonly Queue<List<Parcel>> waiting = new Queue<List<Parcel>>();
-        readonly List<bool> damageBag = new List<bool>();
-        float bagShare = -1f;
+        readonly List<Order> waiting = new List<Order>();
         readonly Dictionary<string, int> ordered = new Dictionary<string, int>();
         readonly Dictionary<string, TMP_Text> board = new Dictionary<string, TMP_Text>();
         readonly Dictionary<Mesh, Material> beltMaterials = new Dictionary<Mesh, Material>();
@@ -74,7 +79,11 @@ namespace LLASO.Orders
         System.Func<SupplyItem, bool> takeOff;
 
         public bool Ready { get { return docks.Count > 0 && truckPrefab != null; } }
-        public bool CanOrder { get { return Ready && waiting.Count < maxWaitingOrders; } }
+        public bool CanOrder { get { return Ready && waiting.FindAll(o => !o.alphas).Count < maxWaitingOrders; } }      // Alpha's don't keep the player waiting
+
+        // The ids of broken supplies that went back and weren't ordered again yet. Alpha's Instinct works on this list.
+        public List<string> Broken { get { return broken; } }
+        readonly List<string> broken = new List<string>();
 
         // How many of this item were ordered so far.
         public int Ordered(string id)
@@ -109,54 +118,76 @@ namespace LLASO.Orders
         // ---------------------------------------------------------------- orders
 
         // Sends a truck. Returns the dock number, or 0 when the order waits for a free dock.
-        public int PlaceOrder(List<Supply> supplies)
+        public int PlaceOrder(List<Supply> supplies) { return Send(Pack(supplies)); }
+
+        // Alpha orders one supply after the other, or a whole day. A few of them ride in the truck of Alpha that is here already or on
+        // its way, so they don't need a dock each.
+        public void OrderForAlpha(List<Supply> supplies)
         {
-            foreach (Supply s in supplies) ordered[s.id] = Ordered(s.id) + 1;
+            Order order = Pack(supplies);
+            order.alphas = true;
+            if (order.Count <= FewParcels)
+            {
+                Order coming = waiting.Find(o => o.alphas && o.Count + order.Count <= TruckHolds);
+                foreach (Dock d in docks) if (coming == null && d.order != null && d.order.alphas && d.order.Count + order.Count <= TruckHolds) coming = d.order;
+                if (coming != null) { coming.AddRange(order); return; }
+                foreach (Dock d in docks)
+                    if (d.alphas && d.open && d.inTruck.Count + order.Count <= TruckHolds)
+                    {
+                        foreach (Parcel p in order) d.inTruck.Enqueue(p);
+                        d.stays = Time.time + AlphasPatience;
+                        return;
+                    }
+            }
+            for (int i = 0; i < order.Count; i += TruckHolds)
+            {
+                Order truck = new Order { alphas = true };
+                truck.AddRange(order.GetRange(i, Mathf.Min(TruckHolds, order.Count - i)));
+                Send(truck);
+            }
+        }
+
+        const int TruckHolds = 20, FewParcels = 4;
+        const float AlphasPatience = 7f;        // seconds. A bit more than Alpha needs between two parts
+
+        Order Pack(List<Supply> supplies)
+        {
+            foreach (Supply s in supplies)
+            {
+                ordered[s.id] = Ordered(s.id) + 1;
+                broken.Remove(s.id);                            // this is the new one
+            }
             orderedCount += supplies.Count;
             RefreshBoard();
 
-            var parcels = new List<Parcel>();
-            int broken = 0;
+            Order parcels = new Order();
+            int bad = 0;
             foreach (Supply s in supplies)
             {
-                Parcel p = new Parcel { supply = s, damaged = Inspecting && NextIsDamaged() };
-                if (p.damaged) broken++;
+                Parcel p = new Parcel { supply = s, damaged = Inspecting && Random.value < brokenChance };
+                if (p.damaged) bad++;
                 parcels.Add(p);
             }
-            if (Inspecting) Debug.Log("Deliveries: " + broken + " of the " + parcels.Count + " supplies in this order arrive damaged.");
+            if (Inspecting) Debug.Log("Deliveries: " + bad + " of the " + parcels.Count + " supplies in this order arrive damaged.");
+            return parcels;
+        }
 
+        int Send(Order parcels)
+        {
             foreach (Dock d in docks)
             {
                 if (d.busy) continue;
                 StartCoroutine(Deliver(d, parcels));
                 return d.lane.dock;
             }
-            waiting.Enqueue(parcels);
+            waiting.Add(parcels);
             return 0;
         }
 
-        // Like drawing cards: out of every ten supplies exactly one is damaged (at 0.1), but nobody knows which one.
-        // Pure chance could leave a whole truck without any.
-        bool NextIsDamaged()
-        {
-            if (damagedShare <= 0f) return false;
-            if (damageBag.Count == 0 || bagShare != damagedShare)
-            {
-                bagShare = damagedShare;
-                damageBag.Clear();
-                int size = damagedShare >= 0.1f ? 10 : Mathf.RoundToInt(1f / damagedShare);
-                int broken = Mathf.Max(1, Mathf.RoundToInt(size * damagedShare));
-                for (int i = 0; i < size; i++) damageBag.Add(i < broken);
-            }
-            int n = Random.Range(0, damageBag.Count);
-            bool damaged = damageBag[n];
-            damageBag.RemoveAt(n);
-            return damaged;
-        }
-
-        IEnumerator Deliver(Dock dock, List<Parcel> supplies)
+        IEnumerator Deliver(Dock dock, Order supplies)
         {
             dock.busy = true;
+            dock.alphas = supplies.alphas;
             dock.order = supplies;
             while (SomeoneInTheWay(dock)) yield return null;
 
@@ -170,14 +201,20 @@ namespace LLASO.Orders
             yield return truck.Open();
 
             dock.lane.track.gate = float.PositiveInfinity;
-            while (!Unloaded(dock)) yield return null;
+            dock.open = true;
+            dock.stays = dock.alphas ? Time.time + AlphasPatience : 0f;
+            while (!Unloaded(dock) || (Time.time < dock.stays && waiting.Count == 0)) yield return null;
+            dock.open = false;
 
             yield return truck.Close();
             yield return truck.Vanish();
             Destroy(truck.gameObject);
 
             dock.busy = false;
-            if (waiting.Count > 0) StartCoroutine(Deliver(dock, waiting.Dequeue()));
+            if (waiting.Count == 0) yield break;
+            Order next = waiting.Find(o => !o.alphas) ?? waiting[0];        // the player's orders go first
+            waiting.Remove(next);
+            StartCoroutine(Deliver(dock, next));
         }
 
         // Never drops a truck on top of the player.
@@ -347,18 +384,43 @@ namespace LLASO.Orders
         public void PassInspection()
         {
             BeltLoad load = Stopped();
+            if (load != null) Pass(load.item);
+        }
+
+        // The same for one that hasn't stopped, or that stands behind the one under Alpha.
+        public void Pass(SupplyItem item)
+        {
+            BeltLoad load = OnTrunk(item);
             if (load == null) return;
             load.passed = true;
-            load.item.inspected = true;
+            item.inspected = true;
+        }
+
+        BeltLoad OnTrunk(SupplyItem item) { return item != null && layout != null ? layout.trunk.loads.Find(l => l.item == item) : null; }
+
+        // What Alpha still has to look at, from the one under it back to "metres" in front of it. The first one is the next one.
+        public List<SupplyItem> InFrontOfAlpha(float metres)
+        {
+            var list = new List<SupplyItem>();
+            if (Inspecting)
+                foreach (BeltLoad load in layout.trunk.loads)
+                    if (!load.passed && load.item != null && !load.item.Held && load.s <= layout.trunk.stopAt + 0.002f && load.s >= layout.trunk.stopAt - metres) list.Add(load.item);
+            return list;
         }
 
         // It is damaged: it goes back to the seller. The price is refunded, and it no longer counts as ordered.
         public void SendBack()
         {
             BeltLoad load = Stopped();
+            if (load != null) SendBack(load.item);
+        }
+
+        public void SendBack(SupplyItem item)
+        {
+            BeltLoad load = OnTrunk(item);
             if (load == null) return;
             line.Remove(load);
-            SupplyItem item = load.item;
+            broken.Add(item.id);
             ordered[item.id] = Mathf.Max(0, Ordered(item.id) - 1);
             orderedCount = Mathf.Max(0, orderedCount - 1);
             SupplyShop shop = FindFirstObjectByType<SupplyShop>(FindObjectsInactive.Include);
@@ -479,6 +541,7 @@ namespace LLASO.Orders
             foreach (KeyValuePair<string, int> o in ordered) m.ordered.Add(new OrderCount { id = o.Key, count = o.Value });
             m.orderedCount = orderedCount;
             m.inspectedCount = inspectedCount;
+            m.broken.AddRange(broken);
 
             foreach (Dock d in docks)
             {
@@ -490,7 +553,7 @@ namespace LLASO.Orders
                 if (d.order != null) Write(truck, d.order);
                 if (truck.parcels.Count > 0) m.trucks.Add(truck);
             }
-            foreach (List<Parcel> order in waiting)
+            foreach (Order order in waiting)
             {
                 TruckState truck = new TruckState();
                 Write(truck, order);
@@ -531,13 +594,14 @@ namespace LLASO.Orders
             }
             foreach (Dock d in docks)
             {
-                d.busy = false;
+                d.busy = d.alphas = d.open = false;
                 d.order = null;
                 d.inTruck.Clear();
                 d.lane.track.gate = float.PositiveInfinity;
             }
             foreach (BeltTrack track in line.Tracks) { track.loads.Clear(); track.lastServed = null; }
             waiting.Clear();
+            broken.Clear();
             ordered.Clear();
             offBelt.Clear();
             orderedCount = inspectedCount = storedCount = 0;
@@ -551,6 +615,7 @@ namespace LLASO.Orders
             foreach (OrderCount o in m.ordered) ordered[o.id] = o.count;
             orderedCount = m.orderedCount;
             inspectedCount = m.inspectedCount;
+            if (m.broken != null) broken.AddRange(m.broken);
 
             var tracks = new List<BeltTrack>(line.Tracks);
             var riding = new HashSet<SupplyItem>();
@@ -575,7 +640,7 @@ namespace LLASO.Orders
 
             foreach (TruckState truck in m.trucks)
             {
-                var parcels = new List<Parcel>();
+                Order parcels = new Order();
                 foreach (ParcelState p in truck.parcels)
                 {
                     Supply s;
@@ -585,7 +650,7 @@ namespace LLASO.Orders
                 Dock dock = docks.Find(d => d.lane.dock == truck.dock && !d.busy);
                 if (dock == null) dock = docks.Find(d => !d.busy);
                 if (dock != null) StartCoroutine(Deliver(dock, parcels));
-                else waiting.Enqueue(parcels);
+                else waiting.Add(parcels);
             }
             RefreshBoard();
             return sorted;
