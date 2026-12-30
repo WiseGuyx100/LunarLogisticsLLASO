@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Orders;
 using LLASO.PlayMode;
+using LLASO.Robots;
 using LLASO.Saving;
 using TMPro;
 using UnityEngine;
@@ -151,6 +152,8 @@ namespace LLASO.Sorting
 
         // ---------------------------------------------------------------- the work
 
+        float Boost { get { return SupportRobot.Boost(deliveries.InspectionPoint); } }      // Charlie is close
+
         void Work()
         {
             SupplyItem now = deliveries.UnderAlpha();
@@ -158,7 +161,7 @@ namespace LLASO.Sorting
             {
                 item = now;
                 step = now != null ? Step.Scanning : Step.Empty;
-                until = Time.time + scanTime;
+                until = Time.time + scanTime / Boost;
                 if (stage != null) stage.Show(open ? item : null);
                 if (now != null) lessons.Ask(now.Supply.group, now.damaged);
                 Say(now != null ? "Scanning..." : "Ready.", Tone.Normal);
@@ -173,7 +176,7 @@ namespace LLASO.Sorting
                 if (alone)
                 {
                     step = Step.Answered;
-                    until = Time.time + aloneTime;
+                    until = Time.time + aloneTime / Boost;
                     Say(item.damaged ? "Damaged. I'm sending it back." : lesson.name + ". I know this one.", Tone.Good);
                 }
                 else

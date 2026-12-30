@@ -27,6 +27,10 @@ namespace LLASO.Robots
         public bool Broken { get; private set; }
         public Stands Where { get; private set; }
         public float Since { get; private set; }                // when it came to where it is now
+        public string Fault { get; private set; }               // what is wrong with it. Nobody knows until Charlie has looked at it
+        public string Part { get; private set; }                // the spare part for that
+        public bool Known { get; private set; }                 // Charlie found out: the repair is faster
+        public bool Alerted { get; private set; }               // Charlie called for help: Foxtrot comes to the pad right away, and Bob turns around
         public Rigidbody Handle { get; private set; }           // stands for the robot while Bob lifts it. It has no colliders
 
         public Breakable(string name, MonoBehaviour control, CharacterController body, RobotDriver driver, Vector3 middle, Vector3 size, Func<bool> works)
@@ -49,10 +53,26 @@ namespace LLASO.Robots
         public float FromFeet { get { return middle.y - size.y * 0.5f; } }      // from its own zero to the floor it stands on
         public float Front { get { return middle.z + size.z * 0.5f; } }
 
+        // The hangar repairs Delta with a wheel, and Hotel with cable.
+        static readonly string[] Wheels = { "a worn wheel", "a stuck wheel", "a loose wheel" }, Cables = { "a loose cable", "a worn cable", "a pinched cable" };
+
+        void NewFault()
+        {
+            Known = Alerted = false;
+            bool wheel = name != PackRobot.Name;
+            Fault = (wheel ? Wheels : Cables)[UnityEngine.Random.Range(0, 3)];
+            Part = wheel ? "spare wheel" : "roll of cable";
+        }
+
+        public void Alert() { Alerted = Broken; }
+        public void FoundOut() { Known = Broken; }
+
         public string Words
         {
             get
             {
+                if (Known && Where == Stands.OnTheFloor) return "Broken: " + Fault;
+                if (Known && Where == Stands.AtHome) return "Repairing " + Fault;
                 switch (Where)
                 {
                     case Stands.OnTheHook: return "Up in the air!";
@@ -68,6 +88,7 @@ namespace LLASO.Robots
         {
             if (Broken) return;
             Broken = true;
+            NewFault();
             control.enabled = false;                            // it doesn't listen to its keys, and doesn't fall off anything
             Handle = new GameObject("Broken " + name).AddComponent<Rigidbody>();
             Handle.isKinematic = true;
@@ -114,7 +135,7 @@ namespace LLASO.Robots
         {
             if (!Broken) return;
             Is(Stands.AtHome);
-            Broken = false;
+            Broken = Known = Alerted = false;
             if (Handle != null) UnityEngine.Object.Destroy(Handle.gameObject);
             Handle = null;
             control.enabled = true;
@@ -136,6 +157,7 @@ namespace LLASO.Robots
         // ---- the numbers to play with ----
         const float Soonest = 6f, Latest = 12f;                 // minutes that the robots work before the next one breaks down
         const float RepairTime = 20f;                           // seconds
+        const float KnownFault = 0.5f;                          // times that, when Charlie found out what is wrong
         const float PadHalf = 1.2f;                             // from the middle of the rescue pad to the edge where Foxtrot comes
         const float PadDeck = 0.36f, Edge = 0.12f;
         public const float BlockHigh = 0.16f;                   // the blocks on the pad, so the forks fit under a robot
@@ -183,7 +205,7 @@ namespace LLASO.Robots
             }
         }
 
-        static float TimeFor(Breakable b) { RobotPower p = RobotPower.Of(b.name); return RepairTime / Mathf.Max(0.1f, p != null ? p.Mend : 1f); }
+        static float TimeFor(Breakable b) { RobotPower p = RobotPower.Of(b.name); return RepairTime * (b.Known ? KnownFault : 1f) / Mathf.Max(0.1f, p != null ? p.Mend : 1f); }
 
         // The player brought the right part to the repair dock.
         public static void FinishRepair() { if (Instance != null && AtDock(Broken)) Instance.finish = true; }

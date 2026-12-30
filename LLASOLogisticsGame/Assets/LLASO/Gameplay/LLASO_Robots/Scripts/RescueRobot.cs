@@ -44,6 +44,9 @@ namespace LLASO.Robots
         string doing = "";
         int failed;
         float notBefore;
+        const float Rush = 1.4f;                                // how much faster it drives when Charlie called it
+        float stoodBy;                                          // how long it has waited at the pad
+        const float StandBy = 180f;                             // seconds, then it goes home again until the robot is on the pad
 
         public string Doing { get { return doing; } }
         public Breakable Load { get { return load; } }
@@ -159,7 +162,7 @@ namespace LLASO.Robots
             {
                 if (!RobotDriver.Halted && !bot.IsControlled)
                 {
-                    float step = ForkSpeed * Power.Pace(true) * Time.deltaTime;
+                    float step = ForkSpeed * Power.Pace(true) * Power.Boost * Time.deltaTime;
                     forks = Mathf.MoveTowards(forks, to, step);
                     clamp = Mathf.MoveTowards(clamp, clampTo, step * 2.5f);
                 }
@@ -230,6 +233,24 @@ namespace LLASO.Robots
                     idle = 0f;
                     continue;
                 }
+                // Charlie called: it waits next to the pad while Bob is still lifting
+                if (b == null) stoodBy = 0f;
+                if (load == null && b != null && b.Alerted && !GaveUp && stoodBy < StandBy && (b.Where == Stands.OnTheFloor || b.Where == Stands.OnTheHook))
+                {
+                    idle = 0f;
+                    Pose2 wait = Breakdowns.Instance.PadEdge.Moved(0f, Tip * scale + 0.35f);
+                    wait.turn += 180f;
+                    yield return Prepare();
+                    if ((driver.At.Distance(wait) > 0.4f || Mathf.Abs(Mathf.DeltaAngle(driver.At.turn, wait.turn)) > 5f) && Time.time >= notBefore)
+                    {
+                        doing = "Coming for " + b.name;
+                        yield return Drive(wait);
+                        if (driver.Result == Trip.NoWay) notBefore = Time.time + 4f;
+                    }
+                    doing = "Waiting for " + b.name;
+                    for (float t = 0f; t < 0.25f; t += Time.deltaTime) { stoodBy += Time.deltaTime; yield return null; }
+                    continue;
+                }
                 idle += 0.25f;
                 if (load == null && (forks != 0f || clamp != 0f)) yield return Forks_(0f, 0f);
                 if (load == null && idle > 2f && driver != null && driver.At.Distance(home) > 0.4f && Time.time >= notBefore)
@@ -276,7 +297,7 @@ namespace LLASO.Robots
         {
             driver.shape = load != null ? With(load) : driver.Alone;
             driver.speed = load != null ? SpeedLoaded : Speed;
-            driver.pace = Power.Pace(load != null);
+            driver.pace = Power.Pace(load != null) * (Breakdowns.Broken != null && Breakdowns.Broken.Alerted ? Rush : 1f);
             body.stepOffset = 0.2f;                             // over the door sills
             yield return driver.GoTo(to);
             body.stepOffset = 0.05f;

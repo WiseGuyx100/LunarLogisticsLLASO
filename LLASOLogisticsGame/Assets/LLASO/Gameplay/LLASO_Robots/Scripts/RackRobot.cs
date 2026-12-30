@@ -653,7 +653,7 @@ namespace LLASO.Robots
         static void At(CargoRack r, float y) { Vector3 p = r.transform.position; p.y = y; r.transform.position = p; }
 
         // Nothing moves while the halt button is pressed.
-        float Step() { return RobotDriver.Halted ? 0f : Time.deltaTime * Power.Pace(true); }
+        float Step() { return RobotDriver.Halted ? 0f : Time.deltaTime * Power.Pace(true) * Power.Boost; }
 
         IEnumerator PlateTo(float to)
         {

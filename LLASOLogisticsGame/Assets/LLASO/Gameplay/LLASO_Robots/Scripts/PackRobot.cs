@@ -365,7 +365,7 @@ namespace LLASO.Robots
         void LateUpdate()
         {
             if (driver == null) return;
-            if (!RobotDriver.Halted) MoveHands(Time.deltaTime);
+            if (!RobotDriver.Halted) MoveHands(Step);
             CarryAlong();
         }
 
@@ -446,7 +446,7 @@ namespace LLASO.Robots
                 }
                 else if (flying.TryGetValue(i, out f))
                 {
-                    if (!RobotDriver.Halted) f.t += Time.deltaTime / f.time;
+                    if (!RobotDriver.Halted) f.t += Step / f.time;
                     float k = Mathf.SmoothStep(0f, 1f, f.t);
                     at = Vector3.Lerp(f.from, at, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.12f);
                     q = Quaternion.Slerp(f.turn, q, k);
@@ -572,6 +572,9 @@ namespace LLASO.Robots
 
         static float Toward(Pose2 p, Vector3 to) { return Mathf.Atan2(to.x - p.x, to.z - p.z) * Mathf.Rad2Deg; }
 
+        // While it works, Charlie makes it faster.
+        float Step { get { return Time.deltaTime * Power.Boost; } }
+        IEnumerator Hold(float seconds) { for (float t = 0f; t < seconds; t += Step) yield return null; }
         static IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null; }
 
         // Before it knows the job: it comes over as soon as there is something to pack.
@@ -722,7 +725,7 @@ namespace LLASO.Robots
                 if (Off) yield break;
                 if (found) bench = i;
             }
-            if (bench < 0) { NoWay(anyFree ? "Carts block the way to the benches" : "No free bench"); yield break; }
+            if (bench < 0) { if (anyFree) driver.Blocked(); NoWay(anyFree ? "Carts block the way to the benches" : "No free bench"); yield break; }
             for (int i = 0; i < best.picks.Count; i++)                      // and to the carts
             {
                 SupplyCart c = best.picks[i].cart;
@@ -732,6 +735,7 @@ namespace LLASO.Robots
                 if (Off || c == null) yield break;
                 if (found) continue;
                 later[c] = Time.time + 12f;
+                driver.Blocked();
                 NoWay("I can't reach the " + c.Name);
                 yield break;
             }
@@ -834,7 +838,7 @@ namespace LLASO.Robots
             yield return DriveToOne(places);
             driver.stop = () => Off;
             if (driver.Result == Trip.Stopped || c == null) yield break;
-            if (!found) { later[c] = Time.time + 15f; NoWay("I can't reach the " + c.Name); yield break; }
+            if (!found) { later[c] = Time.time + 15f; driver.Blocked(); NoWay("I can't reach the " + c.Name); yield break; }
             if (Moved(c, cart)) yield break;
 
             PassThroughCarts();
@@ -848,7 +852,7 @@ namespace LLASO.Robots
                 for (float t = 0f; t < each && i != null; )
                 {
                     reaching = i.transform.position + Vector3.up * (i.size.y * 0.5f);
-                    if (!RobotDriver.Halted) t += Time.deltaTime;
+                    if (!RobotDriver.Halted) t += Step;
                     yield return null;
                     if (Off) break;
                 }
@@ -900,6 +904,7 @@ namespace LLASO.Robots
                 there = found;
                 if (there) break;
                 doing = "Carts block the way to the benches";
+                driver.Blocked();
                 yield return Pause(4f);
                 if (Off) { HandOver(); yield break; }
             }
@@ -923,7 +928,7 @@ namespace LLASO.Robots
                 dropped = 0f;
                 while (dropped < 1f && i != null && !Off)
                 {
-                    if (!RobotDriver.Halted) dropped = Mathf.Min(1f, dropped + Time.deltaTime / each);
+                    if (!RobotDriver.Halted) dropped = Mathf.Min(1f, dropped + Step / each);
                     reaching = i.transform.position + Vector3.up * (i.size.y * 0.5f);
                     yield return null;
                 }
@@ -932,7 +937,7 @@ namespace LLASO.Robots
             }
             dropping = null;
             reaching = null;
-            yield return Pause(0.35f);
+            yield return Hold(0.35f);
 
             while (RobotDriver.Halted) yield return null;
             if (bag.IsOpen) bag.Close();
@@ -952,10 +957,10 @@ namespace LLASO.Robots
             pushing = bag;
             bag.Body.isKinematic = true;
             Vector3 from = bag.transform.position, way = -packing.BenchAt(bench).forward;
-            yield return Pause(0.45f);
+            yield return Hold(0.45f);
             for (float t = 0f; t < 1f && bag != null && !Off && bag.Body.useGravity; )
             {
-                if (!RobotDriver.Halted) t = Mathf.Min(1f, t + Time.deltaTime / 0.8f);
+                if (!RobotDriver.Halted) t = Mathf.Min(1f, t + Step / 0.8f);
                 float k = Mathf.SmoothStep(0f, 1f, t);
                 Vector3 p = from + way * (0.5f * k) + Vector3.up * (0.12f * Mathf.Sin(Mathf.Min(1f, k * 1.3f) * Mathf.PI * 0.5f));
                 bag.Body.position = bag.transform.position = p;

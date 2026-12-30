@@ -62,6 +62,8 @@ namespace LLASO.Robots
         public bool Works { get { return Lesson.known && !onBreak; } }
         public string Doing { get { return doing; } }
         public GolfRig Rig { get { return rig; } }
+        public Vector3 Place { get { return station.Container.TransformPoint(new Vector3(rig.Now.x, 0f, rig.Now.z)); } }
+        float Boost { get { return SupportRobot.Boost(Place); } }      // Charlie is close to the container
         public int Installed { get { return installed; } }      // since the game started
         public int Moved { get { return moved; } }
 
@@ -89,6 +91,7 @@ namespace LLASO.Robots
             signAt.position = OutsideSign(station.Container);
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sign = new RobotSign(signAt, Name, 0f, GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform);
+            sign.where = () => Place;
             cube.SetActive(false);
             Destroy(cube);
             goal = Rest(-1);
@@ -188,7 +191,7 @@ namespace LLASO.Robots
 
         void LateUpdate()
         {
-            if (!RobotDriver.Halted) closed = Mathf.MoveTowards(closed, closeTo, Time.deltaTime * 5f);
+            if (!RobotDriver.Halted) closed = Mathf.MoveTowards(closed, closeTo, Time.deltaTime * Boost * 5f);
             rig.Set(rig.Now, closed);
             Camera cam = Camera.main;
             Vector3 p = cam != null ? station.Container.InverseTransformPoint(cam.transform.position) : new Vector3(9f, 0f, 0f);
@@ -269,7 +272,7 @@ namespace LLASO.Robots
         bool Step(GolfPose to)
         {
             GolfPose p = rig.Now;
-            float dt = RobotDriver.Halted ? 0f : Time.deltaTime;
+            float dt = RobotDriver.Halted ? 0f : Time.deltaTime * Boost;
             to.x = GolfRig.ClampX(to.x);
             GolfPose next = p;
             next.z = Mathf.MoveTowards(p.z, to.z, Along * dt);
@@ -443,7 +446,7 @@ namespace LLASO.Robots
             yield return To(At(at, side, Back));
         }
 
-        IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds; t += RobotDriver.Halted ? 0f : Time.deltaTime) yield return null; }
+        IEnumerator Pause(float seconds) { for (float t = 0f; t < seconds; t += RobotDriver.Halted ? 0f : Time.deltaTime * Boost) yield return null; }
 
         // ---------------------------------------------------------------- the other jobs
 

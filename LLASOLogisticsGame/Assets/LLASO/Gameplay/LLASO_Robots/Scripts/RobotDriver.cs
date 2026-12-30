@@ -24,6 +24,7 @@ namespace LLASO.Robots
         const float TurnArm = 0.9f;                         // a turn counts as driving this far from the middle
 
         static readonly List<RobotDriver> all = new List<RobotDriver>();      // so they keep out of each other's way
+        public static IReadOnlyList<RobotDriver> All { get { return all; } }
 
         readonly Transform robot;
         readonly CharacterController body;
@@ -41,7 +42,16 @@ namespace LLASO.Robots
         public bool away;                                   // it hangs from Bob or rides on Foxtrot, so it isn't in anybody's way
         public Func<List<Block>> others;                    // more things to plan around
 
+        // A robot that only stands there to help steps aside when it is asked to: this is where the other one wants to drive.
+        public bool polite;
+        public List<Pose2> askedFor { get; private set; }
+        public float AskedAt { get; private set; } = -100f;
+        public float askedWide { get; private set; }        // how far it has to stay away from that way
+        RobotDriver without;                                // plan as if this one weren't there
+
         public Trip Result { get; private set; }
+        public float NoWayAt { get; private set; } = -100f;  // the last time it found no way at all
+        public void Blocked() { NoWayAt = Time.time; }      // its robot found out by itself that there is no way
         public float Going { get; private set; }            // metres a second, right now
         public bool Planning { get; private set; }
         public bool WaitsForPerson { get; private set; }
@@ -107,11 +117,11 @@ namespace LLASO.Robots
 
         IEnumerable<RobotDriver> Others()
         {
-            foreach (RobotDriver d in RobotDriver.all) if (d != this && !d.away && d.robot != null) yield return d;
+            foreach (RobotDriver d in RobotDriver.all) if (d != this && d != without && !d.away && d.robot != null) yield return d;
         }
 
         // Would it touch another robot there, or what that one pushes? When it is too close already, it may still drive away from it.
-        bool Meets(Pose2 p, float gap)
+        bool Meets(Pose2 p, float gap, bool later = false)
         {
             Pose2 now = At;
             foreach (RobotDriver d in Others())
@@ -120,6 +130,9 @@ namespace LLASO.Robots
                     {
                         float then = Block.Gap(mine.For(p), theirs.For(d.At));
                         if (then < gap && then < Block.Gap(mine.For(now), theirs.For(d.At)) - 0.01f) return true;
+                        if (!later || d.Going < 0.2f) continue;
+                        then = Block.Gap(mine.For(p), theirs.For(d.soon));                 // it comes this way
+                        if (then < gap && then < Block.Gap(mine.For(now), theirs.For(d.soon)) - 0.01f) return true;
                     }
             return false;
         }
@@ -151,6 +164,7 @@ namespace LLASO.Robots
         public IEnumerator GoTo(Pose2 goal, bool patient = true)
         {
             Result = Trip.NoWay;
+            without = null;
             int blocked = 0;
             bool people = Time.time < rememberPeople;
             while (blocked < 6)
@@ -160,10 +174,19 @@ namespace LLASO.Robots
                 yield return Look(people);
                 if (!shape.Fits(map, At)) { yield return Free(); if (Stops()) yield break; }
                 yield return planner.Find(shape, At, goal);
+                bool none = planner.Route == null;
+                if (none) yield return AskForRoom(shape, At, goal, people);
                 Planning = false;
                 if (Stops()) yield break;
-                if (planner.Route == null)
+                if (none && asked)
                 {
+                    blocked++;
+                    yield return Wait(1.5f);
+                    continue;
+                }
+                if (none)
+                {
+                    NoWayAt = Time.time;
                     if (people ? !patient : blocked == 0) { Result = Trip.NoWay; yield break; }
                     blocked++;                              // it knew a way before, so what is in the way may leave again
                     people = !people;
@@ -177,6 +200,28 @@ namespace LLASO.Robots
                 if (people) rememberPeople = Time.time + 10f;
             }
         }
+
+        // There is no way. Would there be one if a polite robot stepped aside? Then it asks that one, and the answer is in "asked".
+        IEnumerator AskForRoom(Shape load, Pose2 from, Pose2 goal, bool people)
+        {
+            asked = false;
+            foreach (RobotDriver d in RobotDriver.all.ToArray())
+            {
+                if (d == this || d.away || !d.polite || d.robot == null) continue;
+                without = d;
+                yield return Look(people);
+                yield return planner.Find(load, from, goal);
+                without = null;
+                if (planner.Route == null || !d.polite) continue;
+                d.askedFor = new List<Pose2>(planner.Route);
+                d.askedWide = load.Reach;
+                d.AskedAt = Time.time;
+                asked = true;
+                yield break;
+            }
+        }
+
+        bool asked;
 
         // It stands right against something, a cart that it let go for example: a little back or ahead to where it can move.
         IEnumerator Free()
@@ -201,10 +246,13 @@ namespace LLASO.Robots
         public IEnumerator Check(Shape load, Pose2 from, Pose2 goal)
         {
             Planning = true;
+            without = null;
             yield return Look();
             yield return planner.Find(load, from, goal);
+            bool way = planner.Route != null;
+            if (!way) { yield return AskForRoom(load, from, goal, false); way = asked; }
             Planning = false;
-            Result = planner.Route != null ? Trip.Arrived : Trip.NoWay;
+            Result = way ? Trip.Arrived : Trip.NoWay;
             Stops();
         }
 
@@ -243,6 +291,7 @@ namespace LLASO.Robots
         }
 
         float personFor, rememberPeople;
+        Pose2 soon;                                         // where it would stand if it braked in a moment
 
         IEnumerator Follow(List<Pose2> line, bool careful, float top = 0f)
         {
@@ -255,26 +304,28 @@ namespace LLASO.Robots
             while (along < end - 0.001f)
             {
                 if (Stops()) yield break;
-                float dt = Time.deltaTime;
+                float haste = SupportRobot.Boost(robot.position), real = Time.deltaTime, dt = real * haste;      // next to Charlie everything goes faster, and it looks farther ahead
                 float braking = Going * Going / (2f * Brake);
-                float gap = PersonAhead(i, along, braking + Mathf.Max(0.35f, Going * 0.5f));
+                int then = i;
+                soon = PlaceAt(ref then, Mathf.Min(end, along + braking + Going * 0.35f * haste));
+                float gap = PersonAhead(i, along, braking + Mathf.Max(0.35f, Going * 0.5f * haste));
                 bool person = gap < PeopleGap;
                 bool door = careful && DoorAhead(i, along, braking + 1.2f);
                 if (careful && Time.time >= nextLook)
                 {
-                    nextLook = Time.time + 0.2f;
-                    if (Blocked(i, along, braking + 0.45f + Going * 0.25f)) blockedFor += 0.2f;
+                    nextLook = Time.time + 0.2f / haste;
+                    if (Blocked(i, along, braking + 0.45f + Going * 0.25f)) blockedFor += 0.2f / haste;
                     else blockedFor = 0f;
                 }
                 if (!careful)                               // only another robot can come in between here
                 {
                     int k = i;
-                    blockedFor = Meets(PlaceAt(ref k, Mathf.Min(end, along + braking + 0.12f)), 0.04f) ? blockedFor + dt : 0f;
+                    blockedFor = Meets(PlaceAt(ref k, Mathf.Min(end, along + braking + 0.12f)), 0.04f) ? blockedFor + real : 0f;
                 }
                 WaitsForPerson = person;
                 WaitsForDoor = door;
                 SomethingInTheWay = blockedFor > 0f;
-                personFor = person && !Halted ? personFor + dt : 0f;
+                personFor = person && !Halted ? personFor + real : 0f;
                 float want = Halted || person || door || blockedFor > 0f ? 0f : Allowed(ref i, along);
                 if (gap < Careful) want = Mathf.Min(want, Creep);
                 Going = want < Going ? Mathf.Max(want, Going - (want > 0f ? SlowDown * 1.6f : Brake) * dt) : Mathf.Min(want, Going + SpeedUp * dt);
@@ -290,7 +341,7 @@ namespace LLASO.Robots
                 Vector3 step = place.At(0f) - robot.position;
                 step.y = 0f;
                 float off = step.magnitude;
-                offFor = off > 0.25f ? offFor + dt : 0f;
+                offFor = off > 0.25f ? offFor + real : 0f;
                 step = Vector3.ClampMagnitude(step, Mathf.Max(Going, 1f) * 1.5f * dt);
                 robot.rotation = place.Rotation;
                 body.Move(step + Vector3.down * (2f * dt));
@@ -424,7 +475,7 @@ namespace LLASO.Robots
             for (float s = Mathf.Min(0.3f, look); s <= look + 0.01f; s += 0.3f)
             {
                 Pose2 p = PlaceAt(ref k, Mathf.Min(along + s, end));
-                if (Meets(p, 0.1f)) return true;
+                if (Meets(p, 0.1f, true)) return true;
                 foreach (Block b in shape.boxes)
                 {
                     Pose2 m = p.Moved(b.at.x, b.at.z);

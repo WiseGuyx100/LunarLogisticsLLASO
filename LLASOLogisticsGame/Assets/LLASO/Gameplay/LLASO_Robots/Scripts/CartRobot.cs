@@ -720,7 +720,7 @@ namespace LLASO.Robots
             yield return BackOff(0.7f);
         }
 
-        void NoWay(string why) { noWay = why; noWayUntil = Time.time + 13f; }
+        void NoWay(string why) { noWay = why; noWayUntil = Time.time + 13f; driver.Blocked(); }
 
         // It can't get there now, maybe later.
         void NotNow(SupplyCart c)

@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace LLASO.Robots
 {
-    // Charlie doesn't have a job yet, and Echo has none in a scene without rolling racks (else RackRobot). They have a battery, drive to their charging station when it is low (somebody
-    // steered them around), and come when they are called to a station in the hangar. Otherwise they stay where the player left them.
+    // Echo has no job in a scene without rolling racks (else RackRobot). Then it has a battery, drives to its charging station when it is low (somebody
+    // steered it around), and comes when it is called to a station in the hangar. Otherwise it stays where the player left it.
     [DefaultExecutionOrder(216)]
     public class ParkedRobot : MonoBehaviour
     {
@@ -29,7 +29,7 @@ namespace LLASO.Robots
         public static void StartUp(CartStation station, TMP_FontAsset font)
         {
             if (!RackRobot.StartUp(station, font)) Add(station, FindFirstObjectByType<EchoBotRemoteControl>(), RackRobot.Name, font);
-            Add(station, FindFirstObjectByType<InspectorBotRemoteControl>(), "Charlie", font);
+            SupportRobot.StartUp(station, font);                // Charlie
         }
 
         static void Add(CartStation station, MonoBehaviour control, string name, TMP_FontAsset font)
@@ -120,21 +120,24 @@ namespace LLASO.Robots
         // Its floor plan is only measured when it needs one.
         IEnumerator Prepare()
         {
-            if (driver == null)
-            {
-                Bounds around = new Bounds(robot.position, Vector3.zero);
-                foreach (string n in new[] { "PackingArea", "LoadingArea" })
-                {
-                    Transform area = warehouse.Find(n);
-                    if (area != null) foreach (Transform t in area) around.Encapsulate(t.position);
-                }
-                around.Encapsulate(new Vector3(power.Station.x, around.center.y, power.Station.z));
-                around.Expand(new Vector3(20f, 0f, 20f));
-                RobotPower.AddPlaces(ref around);
-                Shape itself = new Shape(Margin, new Block(new Pose2(size.center.x, size.center.z, 0f), size.size.x, size.size.z));
-                driver = new RobotDriver(robot, body, new RobotMap(around, warehouse.position.y, size.max.y + 0.05f), itself) { others = () => CartBlocks(station) };
-            }
+            if (driver == null) driver = MakeDriver(station, warehouse, robot, body, size, power, Margin);
             if (!driver.Map.Ready) yield return driver.Map.Measure();
+        }
+
+        // With a floor plan that reaches from the benches to the hangar. It still has to be measured.
+        public static RobotDriver MakeDriver(CartStation station, Transform warehouse, Transform robot, CharacterController body, Bounds size, RobotPower power, float margin)
+        {
+            Bounds around = new Bounds(robot.position, Vector3.zero);
+            foreach (string n in new[] { "PackingArea", "LoadingArea" })
+            {
+                Transform area = warehouse.Find(n);
+                if (area != null) foreach (Transform t in area) around.Encapsulate(t.position);
+            }
+            around.Encapsulate(new Vector3(power.Station.x, around.center.y, power.Station.z));
+            around.Expand(new Vector3(20f, 0f, 20f));
+            RobotPower.AddPlaces(ref around);
+            Shape itself = new Shape(margin, new Block(new Pose2(size.center.x, size.center.z, 0f), size.size.x, size.size.z));
+            return new RobotDriver(robot, body, new RobotMap(around, warehouse.position.y, size.max.y + 0.05f), itself) { others = () => CartBlocks(station) };
         }
 
         // All carts, with their handles.

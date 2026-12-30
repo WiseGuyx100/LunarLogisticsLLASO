@@ -45,7 +45,7 @@ You can drive him from two places: his control post, between his bay and the red
 - It lasts about 7 minutes of work, and four times as long when the robot only stands there.
 - When it is low, the robot finishes what it is doing first. Then it drives to its own charging station in the hangar, is full again after less than two seconds, and goes back to work.
 - While you steer a robot you see its battery at the bottom of the screen. Park it on its station to charge it. An empty battery never stops you.
-- Echo and Charlie have no job yet. They only drive to their stations when their battery is low.
+- Charlie lends power to robots that run low, so they don't have to drive home. See the README of LLASO_Robots.
 - Bob hangs on the building's power and needs no battery.
 - To see it without waiting: in Play, use **LLASO > Run the Robots' Batteries Down (test)**.
 

@@ -74230,6 +74230,7 @@ MonoBehaviour:
   pushReach: 1.7
   emptySpeed: 1.5
   fullSpeed: 0.9
+  cargoLimit: 3750
   balanced: 0.05
   almost: 0.15
 --- !u!4 &580951998

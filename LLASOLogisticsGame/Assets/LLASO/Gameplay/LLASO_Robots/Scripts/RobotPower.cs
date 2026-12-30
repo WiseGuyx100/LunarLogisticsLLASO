@@ -37,13 +37,27 @@ namespace LLASO.Robots
         public Transform Robot { get; private set; }
         public Pose2 Station { get; private set; }              // where it stands to charge
         public float Level { get; private set; }                // 0 is empty, 1 is full
-        public bool Low { get { return Level <= LowAt; } }
+        public bool Low { get { return Level <= lowAt; } }
         public bool Charging { get; private set; }
         public float ChargeProgress { get { return Charging ? Level : 0f; } }
         public bool Steered { get { return control.IsControlled; } }
 
         // For upgrades: driving, the pace with a load, the size of the battery, how fast it runs down, how rarely it breaks down, how quickly it is repaired.
         public float Speed = 1f, Work = 1f, Size = 1f, Drain = 1f, Sturdy = 1f, Mend = 1f;
+
+        // Charlie has a bigger battery than the others, and goes to charge earlier, so there is always something to share.
+        public float extra = 1f, lowAt = LowAt;
+        public float Holds { get { return Mathf.Max(0.1f, Size * extra); } }        // 1 is a normal battery
+        // How fast it works right now, because Charlie is close. Times the pace.
+        public float Boost { get { return SupportRobot.Boost(Robot.position); } }
+        public bool Busy { get { return !Charging && !Broken && !Steered && (moving > 0f || (works != null && works())); } }
+        public bool Working { get { return Busy && works != null && works(); } }       // with a load, not only on its way
+        public bool Driving { get { return moving > 0f; } }
+        public bool Fetching { get; private set; }              // it is on its way to its station because it is low
+        public void Give(float amount) { Level = Mathf.Clamp01(Level + amount); }
+        // Charlie is on the way, so it can go on working. Call it again and again while that is true.
+        public void HelpComes() { helpUntil = Time.time + 0.5f; }
+        float helpUntil;
 
         IComputerLinkRobot control;
         Func<bool> works;                                       // it is busy, also when it doesn't move
@@ -86,7 +100,7 @@ namespace LLASO.Robots
 
         // ---------------------------------------------------------------- the battery
 
-        bool Broken { get { Breakable b = Breakdowns.Broken; return b != null && b.robot == Robot; } }
+        public bool Broken { get { Breakable b = Breakdowns.Broken; return b != null && b.robot == Robot; } }
 
         void Update()
         {
@@ -105,7 +119,7 @@ namespace LLASO.Robots
             Charging = false;
             if (RobotDriver.Halted) return;
             float use = moving > 0f || (works != null && works()) ? 1f : Waiting;
-            Level = Mathf.Max(0f, Level - dt * use * Mathf.Max(0f, Drain) / (WorkMinutes * 60f * Mathf.Max(0.1f, Size)));
+            Level = Mathf.Max(0f, Level - dt * use * Mathf.Max(0f, Drain) / (WorkMinutes * 60f * Holds));
         }
 
         public void Refill() { Level = 1f; }
@@ -134,11 +148,12 @@ namespace LLASO.Robots
         // ---------------------------------------------------------------- for the robots: the ways that are no work
 
         // Ask this between two jobs. If it is true: yield return Errand(...).
-        public bool HasErrand { get { return Visiting || (Low && Time.time >= notBefore); } }
+        public bool HasErrand { get { return Visiting || (Low && Time.time >= notBefore && Time.time >= helpUntil); } }
 
         public IEnumerator Errand(RobotDriver driver, float speed, Func<bool> off, Action<string> say)
         {
             yield return Go(driver, speed, off, say);
+            Fetching = false;
             driver.stop = off;
         }
 
@@ -169,6 +184,7 @@ namespace LLASO.Robots
                 yield break;
             }
             say("Going to charge");
+            Fetching = true;
             driver.stop = () => off() || !Low;                  // somebody gave it a new battery
             yield return Park(driver);
             if (driver.Result == Trip.NoWay)                    // it works on with what is left

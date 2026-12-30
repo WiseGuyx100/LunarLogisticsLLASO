@@ -19,15 +19,19 @@ namespace LLASO.Robots
         float height;
         readonly TextMeshPro name_, words;
         readonly MeshRenderer[] lights, battery;
+        readonly MeshRenderer frame;
+        readonly bool helped;                                   // it is one of those that Charlie makes faster
         readonly Material purple, green, black, dark, red;
         float bump;
         int lit = -1;
         string shown;
+        public System.Func<Vector3> where;                      // where the robot is, when the sign hangs somewhere else
 
         public RobotSign(Transform robot, string name, float height, int steps, Material source, TMP_FontAsset font, Transform parent, bool hasBattery = false)
         {
             this.robot = robot;
             this.height = height;
+            helped = name != SupportRobot.Name;
             purple = Of(source, Purple, 0.3f);
             green = Of(source, Green, 0.9f);
             black = Of(source, Black, 0f);
@@ -36,7 +40,7 @@ namespace LLASO.Robots
             float High = hasBattery ? 0.48f : 0.4f, up = hasBattery ? 0.04f : 0f;
             root = new GameObject(name + "'s Sign").transform;
             root.SetParent(parent, false);
-            Box("Frame", new Vector3(0f, 0f, 0.012f), new Vector3(Wide + 0.04f, High + 0.04f, 0.012f), purple);
+            frame = Box("Frame", new Vector3(0f, 0f, 0.012f), new Vector3(Wide + 0.04f, High + 0.04f, 0.012f), purple);
             Box("Board", Vector3.zero, new Vector3(Wide, High, 0.016f), black);
             Box("Stem", new Vector3(0f, -High * 0.5f - 0.08f, 0.012f), new Vector3(0.03f, 0.12f, 0.012f), purple);
             name_ = Text(font, new Vector3(-Wide * 0.5f + 0.27f, up + 0.104f, -0.012f), new Vector2(0.46f, 0.144f), Green);
@@ -107,10 +111,19 @@ namespace LLASO.Robots
             return t;
         }
 
+        // What every robot's sign says now, by its name in capitals. Charlie reads them.
+        public static readonly System.Collections.Generic.Dictionary<string, string> Says = new System.Collections.Generic.Dictionary<string, string>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void NewGame() { Says.Clear(); }
+
         // "good" lights are green. Below zero, all of them are red: that one was a mistake.
         public void Show(string text, int good, RobotPower power = null)
         {
             if (power != null && battery.Length > 0) Show(power);
+            Says[name_.text] = text;
+            Material around = helped && SupportRobot.Boost(where != null ? where() : robot.position) > 1f ? green : purple;       // green while Charlie is close
+            if (frame.sharedMaterial != around) frame.sharedMaterial = around;
             string now = text + good;
             if (now != shown)
             {

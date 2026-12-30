@@ -15,6 +15,15 @@ as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steere
 stands up on long legs, Echo drives under it and takes it on its back, two at most. At the container the rails pull the racks in.
 The numbers to change are at the top of the script. Echo's model is the team's own, cut into body and plate (Resources/EchoParts).
 
+## Charlie, the support robot (comes with LLASO_Charlie_v1)
+`SupportRobot.cs`. Charlie needs no lessons. It drives to where the others work and stands where it isn't in their way.
+- **Faster:** every robot within 9 m works 1.5 times as fast (the purple ring on the floor). The frame of its sign turns green.
+- **Power:** a robot under 30% gets some of Charlie's battery, up to 80%. Charlie keeps the last 30% and then charges.
+- **Alarm:** when a robot breaks down, Charlie calls Bob and Foxtrot. Foxtrot drives to the rescue pad before the robot is there.
+- **Diagnosis:** its camera finds out what is wrong and which spare part fixes it. A robot that was checked is repaired in half the time.
+- **E on Charlie:** how every robot is doing. E again while the list is there: a break.
+The numbers to change are at the top of the script. Other scripts ask `SupportRobot.Boost(place)` how fast to work there.
+
 ## Golf in the container (comes with LLASO_Golf_v1)
 `GolfRobot.cs`. Golf watches the player roll racks in and lock them. After three good ones in a row it does that alone: it takes a rack
 behind the door, pushes it to its place and locks it. It also locks racks that were left unlocked, and brings a rack to another row

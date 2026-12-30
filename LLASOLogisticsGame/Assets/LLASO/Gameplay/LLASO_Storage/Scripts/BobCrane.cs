@@ -151,6 +151,7 @@ namespace LLASO.Storage
             for (int i = 0; i < 14; i++) c.marks.Add(look.MakeSmallMark(group.transform));
             c.plumb = look.MakePlumb(group.transform);
             c.sign = new RobotSign(post, Name, StoreLook.SignHeight, GoodOnesInARow, plain, font, group.transform);
+            c.sign.where = () => c.tip;
             c.tip = rig.RestAt;
             c.arm = c.RestArm;
             c.homing = true;
@@ -221,7 +222,7 @@ namespace LLASO.Storage
         void Update()
         {
             if (rig == null) return;
-            float dt = Time.deltaTime;
+            float dt = Time.deltaTime * Boost;
             if (!RobotDriver.Halted)
             {
                 closed = Mathf.MoveTowards(closed, closedGoal, dt * 2f);
@@ -242,7 +243,7 @@ namespace LLASO.Storage
         void Carry()
         {
             if (hoisted.body == null) { hoisted = null; closedGoal = 0f; return; }
-            slide = Mathf.MoveTowards(slide, 0f, Time.deltaTime * 1.6f);
+            slide = Mathf.MoveTowards(slide, 0f, Time.deltaTime * Boost * 1.6f);
             Quaternion turn = Quaternion.Euler(0f, hand, 0f) * hoistedTurn;
             hoisted.Stand(tip + Vector3.down * hang + slideFrom * Mathf.SmoothStep(0f, 1f, slide), turn);
         }
@@ -270,9 +271,10 @@ namespace LLASO.Storage
             while (true)
             {
                 Vector3 way = to - tip;
-                float dt = Time.deltaTime, far = way.magnitude;
+                float dt = Time.deltaTime * Boost, far = way.magnitude;
                 if (far < 0.004f) break;
                 if (RobotDriver.Halted) { speed = Vector3.zero; yield return null; continue; }
+                if (homing && Called) { speed = Vector3.zero; yield return null; yield break; }
                 Vector3 want = way / far * Mathf.Min(fastest, Mathf.Sqrt(2f * Push * far) * 0.9f + 0.03f), change = want - speed;
                 speed += Vector3.ClampMagnitude(change, Push * 2f * dt);
                 Vector3 step = speed * dt;
@@ -482,7 +484,7 @@ namespace LLASO.Storage
 
         IEnumerator Wait(float seconds)
         {
-            for (float t = 0f; t < seconds; ) { yield return null; if (!RobotDriver.Halted) t += Time.deltaTime; }
+            for (float t = 0f; t < seconds; ) { yield return null; if (!RobotDriver.Halted) t += Time.deltaTime * Boost; }
         }
 
         // Is there room on the floor? "half" is half its size there.
@@ -543,6 +545,19 @@ namespace LLASO.Storage
             {
                 station.Tell("Good rescue! " + RescueRobot.Name + " brings " + t.Name + " to the hangar.", 7f);
                 AIHelper.Report("The crane " + Name + " learned from a rescue (" + rescue.inARow + " of " + rescue.need + ")");
+            }
+        }
+
+        // Charlie stands under him: faster, as long as nobody drives him.
+        float Boost { get { return driven ? 1f : SupportRobot.Boost(tip); } }
+
+        // Charlie called him to a broken robot. He doesn't go home first.
+        bool Called
+        {
+            get
+            {
+                Breakable b = Breakdowns.Broken;
+                return b != null && b.Alerted && b.Where == Stands.OnTheFloor && !driven && hoisted == null && KnowsRescue && b.Handle != null && !later.ContainsKey(b.Handle) && CanReach(warehouse, b.Middle) && Breakdowns.Instance.PadFree;
             }
         }
 
@@ -669,8 +684,9 @@ namespace LLASO.Storage
             sideGoal = 0f;
             homing = true;
             yield return Go(new Vector3(home.x, FlyHeight, home.z), Fast);
-            while (!driven && (Mathf.Abs(arm - RestArm) > 0.01f || Mathf.Abs(side) > 0.5f)) yield return null;
+            while (!driven && !Called && (Mathf.Abs(arm - RestArm) > 0.01f || Mathf.Abs(side) > 0.5f)) yield return null;
             if (!driven) yield return Go(home, Lowering);
+            if (Called) yield break;
             hand = handGoal = 0f;
         }
 
