@@ -13,13 +13,12 @@ namespace LLASO.Exterior
     //   * the status board and kiosk screen switch to "SHIPMENT DISPATCHED"
     //   * the launch-door beacons start spinning and anything in enableOnSubmit is switched on
     //
-    // LLASO_Finish decides when the shipment is complete (CanSubmit), keeps the time (MissionTime) and shows the win screen.
+    // LLASO_Finish decides when the shipment is complete (CanSubmit), keeps the time and shows the win screen.
     // The screens read the cargo numbers from LLASO.OpenArea.CargoStats (the open-area pack) when it exists.
     public class FinishTerminal : ExteriorInteractable, IPlayModeLook
     {
         public static event Action<FinishTerminal> Submitted;
         public static Func<string> CanSubmit;           // null when it's OK, or the reason shown to the player
-        public static Func<string> MissionTime;         // how long the player has been playing, as a text
         public static bool IsSubmitted { get; private set; }
 
         [Header("Wiring (filled by LLASO > Build Exterior)")]
@@ -120,18 +119,17 @@ namespace LLASO.Exterior
         {
             int stored, total;
             bool has = ReadCargo(out stored, out total);
-            string time = MissionTime != null ? MissionTime() : "0:00:00";
             bool ready = CanSubmit == null || string.IsNullOrEmpty(CanSubmit());
-            SetText(boardText, Board(IsSubmitted, has, stored, total, time));
+            SetText(boardText, Board(IsSubmitted, has, stored, total));
             SetText(kioskText, Kiosk(IsSubmitted, ready, Time.time < confirmUntil, has, stored, total));
         }
 
         static string Cargo(bool has, int stored, int total) { return has ? "CARGO  " + stored + " / " + total + " ITEMS" : "CARGO  AWAITING MANIFEST"; }
 
-        static string Board(bool submitted, bool has, int stored, int total, string time)
+        static string Board(bool submitted, bool has, int stored, int total)
         {
-            if (submitted) return "<color=#0AD600>SHIPMENT DISPATCHED</color>\n" + Cargo(has, stored, total) + "\nFINAL TIME  " + time + "\n<color=#C9A6FF>NEXT STOP: THE MOON</color>";
-            return "<color=#FFB020>AWAITING SHIPMENT</color>\n" + Cargo(has, stored, total) + "\nPLAY TIME  " + time + "\nTRANSPORTER  READY\nLAUNCH DOOR  CLOSED";
+            if (submitted) return "<color=#0AD600>SHIPMENT DISPATCHED</color>\n" + Cargo(has, stored, total) + "\n<color=#C9A6FF>NEXT STOP: THE MOON</color>";
+            return "<color=#FFB020>AWAITING SHIPMENT</color>\n" + Cargo(has, stored, total) + "\nTRANSPORTER  READY\nLAUNCH DOOR  CLOSED";
         }
 
         string Kiosk(bool submitted, bool ready, bool confirming, bool has, int stored, int total)
@@ -148,7 +146,7 @@ namespace LLASO.Exterior
         public void ShowInScene(PlayLook look)
         {
             int total = LLASO.Finish.MissionFinish.ItemsInCatalog();
-            ShowText(look, boardText, Board(false, total > 0, 0, total, "0:00:00"));
+            ShowText(look, boardText, Board(false, total > 0, 0, total));
             ShowText(look, kioskText, Kiosk(false, false, false, total > 0, 0, total));
         }
 

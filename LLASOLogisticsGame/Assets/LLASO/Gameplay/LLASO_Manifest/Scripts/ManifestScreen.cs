@@ -66,7 +66,7 @@ namespace LLASO.Manifest
             total = Text("Total", r, 44f, 124f, 640f, 84f, "", 60f, Color.white);
             Box("Total Bar", r, 700f, 146f, TotalW, 40f, Panel);
             totalBar = Box("Total Fill", r, 700f, 146f, 0f, 40f, Green);
-            time = Text("Time", r, 1456f, 124f, 420f, 84f, "", 60f, Color.white, TextAlignmentOptions.MidlineRight);
+            time = Text("Time", r, 1456f, 124f, 420f, 84f, "", 60f, LLASO.Finish.MissionFinish.Red, TextAlignmentOptions.MidlineRight);
             keys = Text("Keys", r, 44f, h - 72f, 1832f, 62f, "", 42f, Soft);
 
             // ---- checklist
@@ -129,7 +129,7 @@ namespace LLASO.Manifest
         public void DrawTop(ManifestCounts counts, bool storedPage)
         {
             Set(total, counts.Loaded + " of " + counts.Needed + " items loaded");
-            Set(time, "Played " + LLASO.Finish.MissionFinish.TimeText);
+            Set(time, LLASO.Finish.MissionFinish.Word + LLASO.Finish.MissionFinish.TimeText);
             Width(totalBar, TotalW * Share(counts.Loaded, counts.Needed));
             for (int i = 0; i < 2; i++)
             {

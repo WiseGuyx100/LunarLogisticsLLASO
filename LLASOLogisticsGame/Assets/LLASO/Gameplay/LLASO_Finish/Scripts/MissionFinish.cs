@@ -17,11 +17,14 @@ namespace LLASO.Finish
     //   The sign-off kiosk in the Dispatch Bay (FinishTerminal) only accepts the shipment when every item of the manifest is in the
     //   container. Then the timer stops and the win screen shows the final time.
     //   The timer runs while the game plays. It is part of the saved mission, so it goes on after loading, and a new mission starts at 0.
-    //   It is on the tablet (home screen and manifest), in the bar at the bottom of the office computer, and on the board in the bay.
+    //   It is only shown in the bar at the bottom of the office computer and on the tablet's manifest, in red.
     // GameSave adds this when the game starts, so there is nothing to set up in the scene.
     public class MissionFinish : MonoBehaviour
     {
         const float UntilScreen = 1.6f;         // seconds, so the player sees the lights at the launch door first
+
+        public const string Word = "Time: ";
+        public static readonly Color Red = new Color32(255, 64, 64, 255);
 
         public static MissionFinish Instance { get; private set; }
 
@@ -39,7 +42,6 @@ namespace LLASO.Finish
 
         FinishTerminal terminal;
         readonly List<TMP_Text> labels = new List<TMP_Text>();
-        readonly List<string> before = new List<string>();      // the word in front of the time, for each label
         string shown;
         WinScreen screen;
         float screenAt = -1f, openedAt;
@@ -54,10 +56,8 @@ namespace LLASO.Finish
         {
             terminal = FindFirstObjectByType<FinishTerminal>();
             FinishTerminal.CanSubmit = WhatIsMissing;
-            FinishTerminal.MissionTime = () => TimeText;
             FinishTerminal.Submitted += Win;
             if (terminal == null) Debug.LogWarning("Finish: the sign-off kiosk isn't in this scene. Run LLASO > Build Exterior.");
-            OnTheTablet();
             OnTheComputer();
         }
 
@@ -69,7 +69,6 @@ namespace LLASO.Finish
             if (Instance != this) return;
             Instance = null;
             FinishTerminal.CanSubmit = null;
-            FinishTerminal.MissionTime = null;
         }
 
         // For LLASO > Transform to Play Mode, when nothing is counted yet.
@@ -130,7 +129,7 @@ namespace LLASO.Finish
             if (now != shown)
             {
                 shown = now;
-                for (int i = 0; i < labels.Count; i++) if (labels[i] != null) labels[i].text = before[i] + now;
+                for (int i = 0; i < labels.Count; i++) if (labels[i] != null) labels[i].text = Word + now;
             }
 
             if (ScreenOpen)
@@ -187,32 +186,6 @@ namespace LLASO.Finish
 
         // ---------------------------------------------------------------- where the timer is shown (the manifest draws its own)
 
-        void Label(TMP_Text t, string word)
-        {
-            labels.Add(t);
-            before.Add(word);
-            shown = null;
-        }
-
-        // A second pill to the left of the date, on both of the tablet's home screens.
-        void OnTheTablet()
-        {
-            TabletUI tablet = FindFirstObjectByType<TabletUI>(FindObjectsInactive.Include);
-            if (tablet == null || tablet.clockTexts == null) return;
-            foreach (TextMeshProUGUI date in tablet.clockTexts)
-            {
-                RectTransform pill = date != null ? date.transform.parent as RectTransform : null;
-                if (pill == null) continue;
-                RectTransform mine = Instantiate(pill.gameObject, pill.parent).GetComponent<RectTransform>();
-                mine.gameObject.name = "Play Time (made in Play)";
-                mine.sizeDelta = new Vector2(320f, pill.sizeDelta.y);
-                mine.anchoredPosition = pill.anchoredPosition + new Vector2(-pill.sizeDelta.x - 14f, 0f);
-                TextMeshProUGUI t = mine.GetComponentInChildren<TextMeshProUGUI>(true);
-                t.rectTransform.sizeDelta = new Vector2(300f, t.rectTransform.sizeDelta.y);
-                Label(t, "Played  ");
-            }
-        }
-
         // In the bar at the bottom of the computer's desktop, next to its clock. The shop and the other programs leave that bar free.
         void OnTheComputer()
         {
@@ -228,8 +201,9 @@ namespace LLASO.Finish
                 if (room != null) room.flexibleWidth = 0f;              // the timer takes the free part of the bar, so it ends right before the clock
                 TMP_Text t = mine.GetComponent<TMP_Text>();
                 t.margin = new Vector4(0f, 0f, 30f, 0f);
-                t.color = Color.white;
-                Label(t, "PLAYED  ");
+                t.color = Red;
+                labels.Add(t);
+                shown = null;
             }
         }
     }
