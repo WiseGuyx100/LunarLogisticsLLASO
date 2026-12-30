@@ -8,10 +8,10 @@ Stop Play, close Unity, come back tomorrow: the robots still know their jobs and
 
 ## What it remembers
 - **Robots:** what Alpha, Delta, Hotel, Echo and Bob have learned, and the player's habits that they copy.
-- **Mission:** funds, orders and trucks on their way, items on the belts and in storage, damaged items, the carts, the CTBs and
+- **Mission:** the time played, funds, orders and trucks on their way, items on the belts and in storage, damaged items, the carts, the CTBs and
   what is in them, the racks and the container.
 
-It saves by itself every 15 seconds when something changed, and when Play stops. It loads by itself at the start.
+It saves by itself every 15 seconds, and when Play stops. It loads by itself at the start.
 Where the player stands is not saved.
 
 ## Starting again

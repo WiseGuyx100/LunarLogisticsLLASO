@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using LLASO.PlayMode;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -12,14 +13,13 @@ namespace LLASO.Exterior
     //   * the status board and kiosk screen switch to "SHIPMENT DISPATCHED"
     //   * the launch-door beacons start spinning and anything in enableOnSubmit is switched on
     //
-    // To stop the player from finishing too early, set a check from your own code:
-    //   FinishTerminal.CanSubmit = () => allBoxesPacked ? null : "Pack all the cargo first";
-    // (return null when it's OK, or the reason shown to the player).
+    // LLASO_Finish decides when the shipment is complete (CanSubmit), keeps the time (MissionTime) and shows the win screen.
     // The screens read the cargo numbers from LLASO.OpenArea.CargoStats (the open-area pack) when it exists.
-    public class FinishTerminal : ExteriorInteractable
+    public class FinishTerminal : ExteriorInteractable, IPlayModeLook
     {
         public static event Action<FinishTerminal> Submitted;
-        public static Func<string> CanSubmit;
+        public static Func<string> CanSubmit;           // null when it's OK, or the reason shown to the player
+        public static Func<string> MissionTime;         // how long the player has been playing, as a text
         public static bool IsSubmitted { get; private set; }
 
         [Header("Wiring (filled by LLASO > Build Exterior)")]
@@ -38,7 +38,6 @@ namespace LLASO.Exterior
         public UnityEvent onSubmitted = new UnityEvent();
 
         float confirmUntil = -1f;
-        float submittedAt;
         float nextRefresh;
 
         static Type statsType;
@@ -64,9 +63,9 @@ namespace LLASO.Exterior
 
         protected override void Interact()
         {
-            if (IsSubmitted) return;
+            if (IsSubmitted || AIHelper.IsChatOpen) return;             // a screen is open
             string reason = CanSubmit != null ? CanSubmit() : null;
-            if (!string.IsNullOrEmpty(reason)) { Flash(reason); return; }
+            if (!string.IsNullOrEmpty(reason)) { confirmUntil = -1f; Flash(reason, 4f); return; }
             if (requireConfirm && Time.time >= confirmUntil) { confirmUntil = Time.time + confirmWindow; return; }
             Submit();
         }
@@ -75,14 +74,19 @@ namespace LLASO.Exterior
         public void Submit()
         {
             if (IsSubmitted) return;
+            ShowSubmitted();
+            onSubmitted.Invoke();
+            if (Submitted != null) Submitted(this);
+        }
+
+        // The bay after the finish, without telling anybody. Also for a saved game that was won already.
+        public void ShowSubmitted()
+        {
             IsSubmitted = true;
-            submittedAt = Time.timeSinceLevelLoad;
             SetBeacons(true);
             foreach (GameObject g in enableOnSubmit) if (g != null) g.SetActive(true);
             foreach (GameObject g in disableOnSubmit) if (g != null) g.SetActive(false);
             Refresh();
-            onSubmitted.Invoke();
-            if (Submitted != null) Submitted(this);
         }
 
         // Back to "awaiting shipment" (for replaying the level).
@@ -116,21 +120,46 @@ namespace LLASO.Exterior
         {
             int stored, total;
             bool has = ReadCargo(out stored, out total);
-            string cargo = has ? string.Format("CARGO  {0} / {1} BOXES", stored, total) : "CARGO  AWAITING MANIFEST";
-            if (IsSubmitted)
-            {
-                float s = submittedAt;
-                string time = string.Format("{0:00}:{1:00}", Mathf.FloorToInt(s / 60f), Mathf.FloorToInt(s % 60f));
-                SetText(boardText, "<color=#0AD600>SHIPMENT DISPATCHED</color>\n" + cargo + "\nMISSION TIME  " + time +
-                                   "\n<color=#C9A6FF>NEXT STOP: THE MOON</color>");
-                SetText(kioskText, "<color=#0AD600>SUBMITTED</color>\n" + missionName + "\nGOOD WORK, TEAM");
-            }
-            else
-            {
-                bool confirming = Time.time < confirmUntil;
-                SetText(boardText, "<color=#FFB020>AWAITING SHIPMENT</color>\n" + cargo + "\nTRANSPORTER  READY\nLAUNCH DOOR  CLOSED");
-                SetText(kioskText, confirming ? "<color=#FFB020>CONFIRM?</color>\nPRESS E AGAIN" : "READY TO SHIP?\n" + cargo + "\nPRESS E TO SUBMIT");
-            }
+            string time = MissionTime != null ? MissionTime() : "0:00:00";
+            bool ready = CanSubmit == null || string.IsNullOrEmpty(CanSubmit());
+            SetText(boardText, Board(IsSubmitted, has, stored, total, time));
+            SetText(kioskText, Kiosk(IsSubmitted, ready, Time.time < confirmUntil, has, stored, total));
+        }
+
+        static string Cargo(bool has, int stored, int total) { return has ? "CARGO  " + stored + " / " + total + " ITEMS" : "CARGO  AWAITING MANIFEST"; }
+
+        static string Board(bool submitted, bool has, int stored, int total, string time)
+        {
+            if (submitted) return "<color=#0AD600>SHIPMENT DISPATCHED</color>\n" + Cargo(has, stored, total) + "\nFINAL TIME  " + time + "\n<color=#C9A6FF>NEXT STOP: THE MOON</color>";
+            return "<color=#FFB020>AWAITING SHIPMENT</color>\n" + Cargo(has, stored, total) + "\nPLAY TIME  " + time + "\nTRANSPORTER  READY\nLAUNCH DOOR  CLOSED";
+        }
+
+        string Kiosk(bool submitted, bool ready, bool confirming, bool has, int stored, int total)
+        {
+            if (submitted) return "<color=#0AD600>SUBMITTED</color>\n" + missionName + "\nGOOD WORK, TEAM";
+            if (!ready) return "<color=#FFB020>NOT READY</color>\n" + Cargo(has, stored, total);
+            return confirming ? "<color=#FFB020>CONFIRM?</color>\nPRESS E AGAIN" : "<color=#0AD600>READY TO SHIP</color>\n" + Cargo(has, stored, total) + "\nPRESS E TO SUBMIT";
+        }
+
+        // Another screen covers the view, so no line at the bottom.
+        protected override void OnGUI() { if (!AIHelper.IsChatOpen) base.OnGUI(); }
+
+        // LLASO > Transform to Play Mode: the two screens at the start of a mission.
+        public void ShowInScene(PlayLook look)
+        {
+            int total = LLASO.Finish.MissionFinish.ItemsInCatalog();
+            ShowText(look, boardText, Board(false, total > 0, 0, total, "0:00:00"));
+            ShowText(look, kioskText, Kiosk(false, false, false, total > 0, 0, total));
+        }
+
+        static void ShowText(PlayLook look, TextMeshPro like, string words)
+        {
+            if (like == null) return;
+            TextMeshPro t = Instantiate(like.gameObject, look.Copy(like.transform)).GetComponent<TextMeshPro>();
+            t.transform.localPosition = Vector3.zero;
+            t.transform.localRotation = Quaternion.identity;
+            t.transform.localScale = Vector3.one;
+            t.text = words;
         }
 
         static void SetText(TextMeshPro t, string s)

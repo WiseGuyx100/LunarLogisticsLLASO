@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using LLASO.Carts;
+using LLASO.Finish;
 using LLASO.Loading;
 using LLASO.Orders;
 using LLASO.Packing;
@@ -19,7 +20,7 @@ namespace LLASO.Saving
 {
     // Saved games. Saves by itself every few seconds and when the game stops, and loads by itself when it starts.
     //   training   what Alpha, Delta, Hotel and Bob have learned
-    //   mission    money, orders, trucks, belts, carts, the red racks, CTBs, rolling racks, and every supply that lies around
+    //   mission    the time played, money, orders, trucks, belts, carts, the red racks, CTBs, rolling racks, and every supply that lies around
     // There is always more than one complete file, because any of them can be cut off, locked or damaged:
     //   LLASO_Save.json   .new (not in place yet)   .older (the one before)   .last-play (as it was when the last Play started)
     // The newest one that really loads is used. The file is on this computer only (LLASO > Saved Game > Show the Save File). Start again with the SAVED GAME button on the
@@ -29,7 +30,7 @@ namespace LLASO.Saving
     [DefaultExecutionOrder(-210)]       // sees Esc before anything else does
     public class GameSave : MonoBehaviour
     {
-        public const int Version = 9;           // of these scripts
+        public const int Version = 10;           // of these scripts
         public const int Format = 1;            // of the file
         const float Every = 15f;                // seconds between two saves
         const float Again = 3f;                 // seconds until the next try, when it didn't work
@@ -82,7 +83,11 @@ namespace LLASO.Saving
             catch (Exception x) { Debug.LogWarning("Saved game: " + e.name + " couldn't be loaded. " + x); }
         }
 
-        void Awake() { Instance = this; }
+        void Awake()
+        {
+            Instance = this;
+            if (GetComponent<MissionFinish>() == null) gameObject.AddComponent<MissionFinish>();        // the timer, and winning
+        }
 
         IEnumerator Start()
         {
@@ -215,6 +220,7 @@ namespace LLASO.Saving
         {
             Mission m = new Mission();
             if (shop != null) m.budget = shop.budget;
+            if (MissionFinish.Instance != null) MissionFinish.Instance.Write(m);
             HashSet<SupplyItem> inTrucks = deliveries.InTrucks();
             var numbers = new Dictionary<SupplyItem, int>();
             foreach (SupplyItem i in AllItems())
@@ -428,6 +434,7 @@ namespace LLASO.Saving
             step(() => ctbs = PackingStation.Instance.Read(m, items));
             step(() => LoadingStation.Instance.Read(m, items, ctbs));
             if (shop != null) step(() => shop.StartWith(file.hasMission ? m.budget : startBudget));
+            if (MissionFinish.Instance != null) step(() => MissionFinish.Instance.Read(m));
             Physics.SyncTransforms();
             // everything stands in its place now, so the robots can go on with it. In a new mission they start at their stations
             step(() => { if (m.robots == null || m.robots.Count == 0) RobotStates.Home(); else late = RobotStates.Read(m.robots); });

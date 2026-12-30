@@ -27,23 +27,12 @@ To redo one part only: **LLASO > Rebuild Exterior Part > Dispatch Bay / Truck Ya
 ## The finish (sign-off kiosk)
 
 Walk into the Dispatch Bay, go to the purple kiosk on the right, press **E** ("Submit shipment"), then **E** again to confirm.
-The status board switches from AWAITING SHIPMENT to **SHIPMENT DISPATCHED** with the mission time, the kiosk says SUBMITTED,
-and the green beacons on the launch door start spinning.
+It only works when every item is in the container. The status board switches from AWAITING SHIPMENT to **SHIPMENT DISPATCHED** with
+the final time, the kiosk says SUBMITTED, and the green beacons on the launch door start spinning.
+The check, the timer and the win screen are in `LLASO/Gameplay/LLASO_Finish`.
 
-Hooks for the team's code (all on `LLASO.Exterior.FinishTerminal`):
-
-```csharp
-// run your end screen / score when the player submits
-FinishTerminal.Submitted += t => ShowEndScreen();
-// or drag a method into "On Submitted" on the kiosk in the Inspector
-
-// block finishing until the job is done (return null when it's OK, or the message the player sees)
-FinishTerminal.CanSubmit = () => allBoxesPacked ? null : "Pack all the cargo first";
-
-// finish or reset from code
-FindFirstObjectByType<FinishTerminal>().Submit();
-FindFirstObjectByType<FinishTerminal>().ResetTerminal();
-```
+Hooks on `LLASO.Exterior.FinishTerminal`: the event `Submitted`, `Submit()` and `ResetTerminal()`, and "On Submitted" in the Inspector.
+`CanSubmit` and `MissionTime` are set by LLASO_Finish.
 
 - The board and kiosk show the cargo numbers live from `CargoStats` (the open-area pack) if it's in the project.
 - `containerDropPoint` on the kiosk is a transform on top of the transporter deck, sized for the 2.56 x 12.5 m container,
