@@ -22,7 +22,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(-185)]           // after LoadingStation
     public class GolfRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 3;
+        public const int Version = 4;
         public const string Name = "Golf";
         public static GolfRobot Instance { get; private set; }
 
@@ -485,7 +485,21 @@ namespace LLASO.Robots
             }
             person = false;
             if (r == null) yield break;
-            if (to.side != side)
+            bool turns = station.Spinning;                      // the open side of a rack always faces the aisle
+            if (turns)
+            {
+                closeTo = 0f;
+                yield return Pause(0.2f);
+                yield return To(At(station.In(r), side, Back - 0.14f));
+                while (r != null && station.Spinning)
+                {
+                    person = !RobotDriver.Halted && !station.GolfSpins(Time.deltaTime * Boost);
+                    yield return null;
+                }
+                person = false;
+                if (r == null) yield break;
+            }
+            if (to.side != side || turns)
             {
                 closeTo = 0f;
                 yield return Pause(0.2f);

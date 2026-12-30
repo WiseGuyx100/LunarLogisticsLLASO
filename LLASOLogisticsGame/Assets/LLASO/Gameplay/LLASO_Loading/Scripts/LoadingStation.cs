@@ -18,6 +18,7 @@ namespace LLASO.Loading
     //   E on a box, with empty hands                         take it off again
     //   hold E on the rack's side or an empty shelf          push it: to the door, and then in, to the side the player looks at
     //   hold E on a rack in the container                    lock it (LoadingStation.Golf.cs)
+    // A rack can go in empty or half full. In the container it is filled and unloaded the same way, box by box (LoadingStation.Inside.cs).
     //   hold R on a rack in the container                    pull it back out
     //   R at an empty rack next to the ramp                  another kind of rack (RackKind)
     // Only what stands on a rack in the container counts as loaded.
@@ -28,9 +29,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 9;
+        public const int Version = 10;
 
-        [Header("LOADING VERSION 8 (December 30, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 10 (December 30, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -166,7 +167,7 @@ namespace LLASO.Loading
 
         static Quaternion TurnIn(Transform container) { return container.rotation * Quaternion.Euler(0f, 90f, 0f); }
 
-        void OnDisable() { LetGoOfRack(false); if (swallowed) GiveBackE(); if (ghost != null && ghost.root != null) ghost.Hide(); }
+        void OnDisable() { LetGoOfRack(false); Slim(false); if (swallowed) GiveBackE(); if (ghost != null && ghost.root != null) ghost.Hide(); }
 
         void OnDestroy()
         {
@@ -229,7 +230,7 @@ namespace LLASO.Loading
         {
             if (r.Spot == Loose) return;                    // it stays where the player left it
             if (r.Spot == BaySpot) { r.transform.SetPositionAndRotation(bayAt, bayTurn); return; }
-            r.transform.SetPositionAndRotation(grid.transform.TransformPoint(Rails.Place(r.Spot, r.Lane, r.At)), TurnIn(grid.transform));
+            r.transform.SetPositionAndRotation(grid.transform.TransformPoint(Rails.Place(r.Spot, r.Lane, r.At)), TurnIn(grid.transform) * Quaternion.Euler(0f, 180f * Turned(r), 0f));
         }
 
         // How far away the rack is that the player looks at. Infinite when it is none.
@@ -281,6 +282,7 @@ namespace LLASO.Loading
             foreach (Lane l in lanes)
             {
                 if (l.side != side || l.Full) continue;
+                if (r.Count == 0) return l;                 // the back row first, so there is a lot of room to walk in and fill it
                 int first = l.FirstDay;
                 bool blocks = r.FirstDay > 0 && first > 0 && first < r.FirstDay;
                 if (best != null && (blocks && !stuck || (blocks == stuck && !Closer(first, bestFirst)))) continue;
@@ -300,6 +302,7 @@ namespace LLASO.Loading
         {
             if (!ready) return;
             LetGo();
+            InTheRows();
             if (Time.time >= nextCount) Count();
             Glide();
             LeaveItToGolf();
@@ -317,6 +320,7 @@ namespace LLASO.Loading
                 bool held = pulling ? PullHeld() : UseHeld();
                 if (held && CanUse()) { Roll(rolling); return; }
                 rolling.Speed = 0f;
+                if (!pulling) OnlyATap(rolling);
                 rolling = null;
                 atDoor = false;
                 message = null;
@@ -365,51 +369,46 @@ namespace LLASO.Loading
             if (byThemselves.Contains(rack)) { body = held != null ? held.GetComponent<Rigidbody>() : null; action = Do.Explain; prompt = GolfWorks ? "Golf takes care of this one." : "This one rolls in by itself."; return; }
             if (rack == golfHas) { action = Do.Explain; prompt = "Golf has this one."; return; }
             if (held != null) { WithBox(held.GetComponent<Rigidbody>()); return; }
-            if (rack.At <= 0f && !IsParked(rack) && rack.InFront(view.origin)) rack.Open(shelf, 0.6f);
+            if ((rack.At <= 0f || IsParked(rack)) && rack.InFront(view.origin)) rack.Open(shelf, 0.6f);
 
             // Something loose in front of it: E picks that up.
             RaycastHit near;
             if (Physics.Raycast(view, out near, distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
                 near.transform.GetComponentInParent<ItemInfo>() != null) { rack = null; return; }
 
-            bool filling = rack.At <= 0f && !IsParked(rack);
+            bool filling = rack.At <= 0f || IsParked(rack);
+            canPull = rack.At > 0f && (!IsParked(rack) || rack.Lane.racks[rack.Lane.racks.Count - 1] == rack);
             if (filling && body != null && rack.InFront(view.origin) && !TooHeavy.Is(body))
             {
                 action = Do.Take;
                 prompt = "Take off the " + CargoRack.NameOf(body);
                 return;
             }
-            canPull = rack.At > 0f && (!IsParked(rack) || rack.Lane.racks[rack.Lane.racks.Count - 1] == rack);
             if (IsParked(rack))
             {
                 action = rack.Locked ? Do.Explain : Do.Lock;
-                prompt = !rack.Locked ? canPull ? "Hold to lock it, or hold R to pull it out" : "Hold to lock it" : canPull ? "Hold R to pull it out" : "Another rack stands in front of it.";
+                prompt = !rack.Locked ? canPull ? "Hold to lock it, or hold R to pull it out" : "Hold to lock it" : canPull ? "Put CTBs in it, or hold R to pull it out" : "Put CTBs in it. Another rack stands in front of it.";
                 return;
             }
-            if (rack.Count == 0)
-            {
-                action = Do.Explain;
-                canSwap = CanSwap(rack);
-                prompt = rack.Spot == BaySpot ? "Bob's rack is empty." : canSwap ? "Put a closed CTB in it, or press R for another kind of rack." : "Put a closed CTB on a shelf.";
-                return;
-            }
+            if (rack.Count == 0 && rack.Spot == BaySpot) { action = Do.Explain; prompt = "Bob's rack is empty."; return; }
             if (rack.Spot >= BaySpot)
             {
                 action = Do.Roll;
                 prompt = "Roll the rack, " + rack.Load.ToString("0") + " kg";
                 return;
             }
-            canFree = hasBay && rack.At <= 0f;
+            canFree = hasBay && rack.At <= 0f && rack.Count > 0;
+            canSwap = CanSwap(rack);
             action = Do.Push;
             if (rack.At >= Rails.ToDoor && rack.At < Rails.ToCommit && TooMuch(rack)) { action = Do.Explain; prompt = Heavy(rack); return; }
-            if (rack.At < Rails.ToDoor) { prompt = canFree ? "Hold E to roll it to the door, press R to roll it away" : "Hold E to roll it to the door"; return; }
+            if (rack.At < Rails.ToDoor) { prompt = canSwap ? "Fill it, hold E to roll it in empty, or press R for another kind" : canFree ? "Hold E to roll it to the door, press R to roll it away" : "Hold E to roll it to the door"; return; }
             if (rack.Lane == null || rack.At < Rails.ToCommit)
             {
                 int side = SideOf(view, rack);
                 bool stuck;
                 Lane lane = Choose(rack, side, out stuck);
                 string name = side > 0 ? "right" : "left";
-                if (lane == null) { action = Do.Explain; prompt = "The " + name + " side is full."; return; }
+                if (lane == null) { action = Do.Explain; prompt = "The " + name + " side is full." + (EmptyInFront(side) ? " Hold R at an empty rack there to pull it out." : ""); return; }
                 prompt = "Hold E to roll it in, to the " + name + (stuck ? ". Day " + lane.FirstDay + " gets stuck behind it!" : "");
                 Vector3 to = Rails.Place(rack.Spot, lane, Rails.Length(lane, lane.racks.Count));
                 ghost.Show(grid.transform, new Bounds(to + Vector3.up * CargoRack.Height * 0.5f, new Vector3(CargoRack.Depth, CargoRack.Height, CargoRack.Width)));
@@ -423,7 +422,9 @@ namespace LLASO.Loading
             body = held;
             action = Do.Explain;
             if (TooHeavy.Is(held)) { prompt = TooHeavy.Words; return; }
-            if (rack.At > 0f || IsParked(rack)) { prompt = "This rack is strapped. Fill the one next to the ramp."; return; }
+            bool inside = IsParked(rack);
+            if (rack.At > 0f && !inside) { prompt = "This rack is strapped. Roll it in first, or back to the ramp."; return; }
+            if (inside && InTheContainer(null) + held.mass > cargoLimit) { prompt = "Too heavy for the container. It carries " + cargoLimit.ToString("0") + " kg."; return; }
             List<Boxed> places;
             bool fold;
             Fit fit = rack.Closest(held, ref shelf, out places, out fold);
@@ -432,7 +433,7 @@ namespace LLASO.Loading
             action = Do.Put;
             SupplyItem supply = held.GetComponent<SupplyItem>();
             bool cold = supply != null && supply.Supply != null && supply.Supply.powerW > 0f && !rack.Kind.power;
-            prompt = cold ? "Put it on the rack. Only an EXPRESS rack has power for it!" : "Put it on the rack";
+            prompt = cold ? "Put it on the rack. Only an EXPRESS rack has power for it!" : "Put it on the rack" + (inside ? StuckWith(rack, held) : "");
             ghost.Show(rack.transform, rack.Outline(fold ? 0 : shelf, places[places.Count - 1]));
         }
 
@@ -471,8 +472,12 @@ namespace LLASO.Loading
                     rack.Take(body);
                     rack.OpenUp(true);
                     rack.LetPass(body, true);
-                    leaving = body;
-                    leavingFrom = rack;
+                    if (IsParked(rack)) PassAll(body);
+                    else
+                    {
+                        leaving = body;
+                        leavingFrom = rack;
+                    }
                     Physics.SyncTransforms();
                     Wait(Do.Take, 0);
                     break;
@@ -523,13 +528,21 @@ namespace LLASO.Loading
                 if (waiting == Do.Take)
                 {
                     rack.OpenUp(false);
-                    if (held) AIHelper.Report("Took the " + CargoRack.NameOf(body) + " off a rack");
+                    if (held)
+                    {
+                        if (IsParked(rack)) TakenInside(rack, body);
+                        AIHelper.Report("Took the " + CargoRack.NameOf(body) + " off a rack" + (IsParked(rack) ? " in the container" : ""));
+                    }
                     else { rack.LetPass(body, false); leaving = null; rack.Put(body, shelf); }      // the hands couldn't reach it
                 }
                 else
                 {
                     if (held && Time.frameCount < waitUntil) return;
-                    if (!held && rack.Put(body, shelf)) AIHelper.Report("Put the " + CargoRack.NameOf(body) + " on a rolling rack");
+                    if (!held && rack.Put(body, shelf))
+                    {
+                        AIHelper.Report("Put the " + CargoRack.NameOf(body) + " on a rolling rack" + (IsParked(rack) ? " in the container" : ""));
+                        if (IsParked(rack)) FilledInside(rack);
+                    }
                 }
             }
             waiting = Do.Nothing;
@@ -665,7 +678,8 @@ namespace LLASO.Loading
             foreach (CargoRack o in racks)
                 if (o != r && Closes(from, to, grid.transform.InverseTransformPoint(o.transform.position), CargoRack.Depth, CargoRack.Width)) return "Another rack is in the way.";
             Camera cam = View();
-            if (cam != null && Closes(from, to, grid.transform.InverseTransformPoint(cam.transform.position), CargoRack.Depth * 0.5f + 0.24f, CargoRack.Width * 0.5f + 0.24f))
+            bool turns = Turns(r);                                  // its corners need more room then
+            if (cam != null && Closes(from, to, grid.transform.InverseTransformPoint(cam.transform.position), turns ? TurnRoom : CargoRack.Depth * 0.5f + 0.24f, turns ? TurnRoom : CargoRack.Width * 0.5f + 0.24f))
                 return "You are in the way. Step aside.";
             Vector3 middle = grid.transform.TransformPoint(to + Vector3.up * (CargoRack.Height * 0.5f + 0.06f));
             foreach (Collider c in Physics.OverlapBox(middle, new Vector3(CargoRack.Width * 0.5f, CargoRack.Height * 0.5f - 0.08f, CargoRack.Depth * 0.5f), r.transform.rotation))
@@ -730,6 +744,7 @@ namespace LLASO.Loading
             ghost.Hide();
             ForgetEcho();
             ForgetGolf();
+            ForgetInside();
             foreach (Lane l in lanes) l.racks.Clear();
             foreach (CargoRack r in racks)
             {

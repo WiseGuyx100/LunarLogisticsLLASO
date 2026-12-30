@@ -14,6 +14,7 @@ namespace LLASO.Loading
 
         const float LockTime = 0.7f;                            // seconds
         const float LeftAtDoor = 2.5f;                          // seconds until Golf takes a rack that the player left there
+        const float EmptyAtDoor = 12f;                          // and until an empty one goes in without Golf
         const int InGolfsHand = 4;                              // CargoRack.Spot of one that Golf brings to another row
 
         CargoRack locking;
@@ -183,6 +184,7 @@ namespace LLASO.Loading
             {
                 if (from.racks.Count == 0) continue;
                 CargoRack r = from.racks[from.racks.Count - 1];
+                if (r.Count == 0 || (r.ByHand && !all)) continue;       // the player is still filling that one, right there
                 foreach (Lane l in lanes)
                 {
                     if (l == from || l.Full) continue;
@@ -244,6 +246,7 @@ namespace LLASO.Loading
             CargoRack r = golfHas;
             if (r == null || r != tidying) return false;
             if (!Carefully(r, Mathf.Min(Rails.ToTurn(r.Lane), Rails.ToTurn(to)), out why)) return false;
+            StartSpin(r, to);
             r.Lane = to;
             r.Speed = 0f;
             return true;
@@ -260,12 +263,17 @@ namespace LLASO.Loading
             return next >= Rails.ToCommit && !golf.OutOfTheWay(r.Lane, !FromEcho(r)) ? "Golf steps aside." : null;
         }
 
-        // The player pushed a rack to the door, and let go of it. Golf does the rest.
+        // The player pushed a rack to the door, and let go of it. Golf does the rest. Without Golf an empty one rolls in by itself when the
+        // player is gone, or it would keep everybody else out.
         void LeaveItToGolf()
         {
-            CargoRack left = GolfWorks ? racks.Find(r => (r.Spot == 0 || r.Spot == 1) && r != rolling && r.Count > 0 && r != comesOut && r.At >= Rails.ToDoor - 0.001f && !FromEcho(r)) : null;
-            leftFor = left != null && !TooMuch(left) && RoomInside > 0 ? leftFor + Time.deltaTime : 0f;
-            if (leftFor < LeftAtDoor) return;
+            bool golf = GolfWorks;                                  // it reaches a rack at the door, not one that stopped on the way there
+            CargoRack left = racks.Find(r => (r.Spot == 0 || r.Spot == 1) && r != rolling && r != comesOut && !FromEcho(r) && (r.At >= Rails.ToDoor - 0.001f ? golf || r.Count == 0 : r.Count == 0 && r.At > 0f));
+            golf = golf && left != null && left.At >= Rails.ToDoor - 0.001f;
+            Camera cam = View();
+            bool alone = golf || (left != null && (cam == null || Flat(cam.transform.position - left.transform.position) > Near));
+            leftFor = left != null && alone && !TooMuch(left) && RoomInside > 0 ? leftFor + Time.deltaTime : 0f;
+            if (leftFor < (golf ? LeftAtDoor : EmptyAtDoor)) return;
             leftFor = 0f;
             RollIn(left);
         }

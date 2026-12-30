@@ -191,7 +191,7 @@ namespace LLASO.Loading
             farAway = false;
             if (!there || golf) return;
             byThemselves.RemoveAt(0);
-            AIHelper.Report("A rack that Echo brought rolled into the " + (r.Lane.side > 0 ? "right" : "left") + " side of the container (" + r.Load.ToString("0") + " kg)");
+            AIHelper.Report("A rack rolled by itself into the " + (r.Lane.side > 0 ? "right" : "left") + " side of the container (" + r.Load.ToString("0") + " kg)");
             Park(r);
         }
 

@@ -44,6 +44,8 @@ namespace LLASO.Loading
         // In the container it has to be locked: by the player, or by Golf.
         public bool Parked { get { return Lane != null && Spot < 0; } }
         public bool Locked { get; set; }
+        public bool ByHand { get; set; }                                // the player filled it or took something off it in there
+        public bool Narrow { get; set; }                                // another rack stands across the aisle, so its doors open only a little
         float bolted;
         const float BoltTime = 0.35f;
 
@@ -60,8 +62,8 @@ namespace LLASO.Loading
         public int KindNumber { get; private set; }
         public int Cells { get { return Kind.cells.Length; } }
 
-        // The locker doors. They open by themselves where somebody looks, takes or puts something, as long as the rack isn't strapped.
-        const float OpenAngle = 112f, DoorSpeed = 300f;                 // degrees, degrees a second
+        // The locker doors. They open by themselves where somebody looks, takes or puts something, as long as the rack isn't rolling.
+        const float OpenAngle = 112f, NarrowAngle = 20f, DoorSpeed = 300f;                 // degrees, degrees a second
         float[] openUntil, angles;
         bool strapped;
 
@@ -224,7 +226,7 @@ namespace LLASO.Loading
         // For saved games.
         public RackState Write(System.Func<SupplyItem, int> number, List<CtbBag> ctbs)
         {
-            RackState state = new RackState { spot = Spot, kind = KindNumber, at = At, tall = Tall, unlocked = Parked && !Locked, stood = transform.position, turned = transform.rotation };
+            RackState state = new RackState { spot = Spot, kind = KindNumber, at = At, tall = Tall, unlocked = Parked && !Locked, byHand = ByHand, stood = transform.position, turned = transform.rotation };
             if (Carried)                                                // it is saved on the floor, right there
             {
                 state.spot = LoadingStation.Loose;
@@ -247,6 +249,7 @@ namespace LLASO.Loading
         public void Read(RackState state, List<SupplyItem> items, List<CtbBag> ctbs)
         {
             Tall = state.tall && Kind.folds;
+            ByHand = state.byHand;
             foreach (PlaceState p in state.things)
             {
                 CtbBag ctb = GameSave.At(ctbs, p.ctb);
@@ -303,14 +306,21 @@ namespace LLASO.Loading
             Days = days.Count == 0 ? "" : (days.Count == 1 ? "DAY " : "DAYS ") + string.Join(", ", days);
             if (parts.middle != null) parts.middle.SetActive(!Tall);
             own[1].enabled = !Tall;
-            parts.tag.text = (Days != "" ? Days : "WATER AND GEAR") + "\n<size=70%>" + Load.ToString("0") + " kg</size>";
+            parts.tag.text = things.Count == 0 ? "EMPTY" : (Days != "" ? Days : "WATER AND GEAR") + "\n<size=70%>" + Load.ToString("0") + " kg</size>";
         }
 
         // The straps and the tag, from the moment it leaves its loading spot.
         public void Strap(bool on)
         {
             strapped = on;
-            parts.straps.SetActive(on);
+            ShowStraps();
+        }
+
+        // In the container they make way as long as somebody is working there.
+        void ShowStraps()
+        {
+            bool on = strapped && !(Parked && System.Array.Exists(openUntil, t => Time.time < t));
+            if (parts.straps.activeSelf != on) parts.straps.SetActive(on);
         }
 
         // The door of a locker, if it has one.
@@ -321,7 +331,7 @@ namespace LLASO.Loading
             for (int i = 0; i < angles.Length; i++)
             {
                 RackLook.Door door = parts.doors[i];
-                float goal = !strapped && Time.time < openUntil[door.cell] ? OpenAngle : 0f;
+                float goal = (!strapped || Parked) && Time.time < openUntil[door.cell] ? (Parked && Narrow ? NarrowAngle : OpenAngle) : 0f;
                 if (angles[i] == goal) continue;
                 angles[i] = Mathf.MoveTowards(angles[i], goal, DoorSpeed * Time.deltaTime);
                 door.hinge.localRotation = Quaternion.Euler(0f, -angles[i] * door.way, 0f);
@@ -341,11 +351,23 @@ namespace LLASO.Loading
                 foreach (Collider c in body.GetComponents<Collider>()) Physics.IgnoreCollision(mine, c, pass);
         }
 
+        // Is this loose box still between the shelves?
+        public bool Touches(Rigidbody body)
+        {
+            if (Holds(body)) return false;
+            Collider c = body.GetComponent<Collider>();
+            if (c == null || !c.enabled) return false;
+            Vector3 p = transform.InverseTransformPoint(body.worldCenterOfMass), half = c.bounds.extents;
+            float around = Mathf.Max(half.x, half.z) + 0.05f;
+            return Mathf.Abs(p.x) < Width * 0.5f + around && Mathf.Abs(p.z) < Depth * 0.5f + around && p.y < Height + half.y;
+        }
+
         void Update()
         {
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
             foreach (Thing t in things) if (t.body != null) Settle(t, k);
             MoveDoors();
+            ShowStraps();
             bolted = Parked ? Mathf.MoveTowards(bolted, Locked ? 1f : 0f, Time.deltaTime / BoltTime) : 0f;
             parts.bolts.Set(Parked, bolted);
         }

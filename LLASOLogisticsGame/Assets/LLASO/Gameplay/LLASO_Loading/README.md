@@ -18,13 +18,17 @@ at any time, and Ctrl+Z undoes it. None of the team's scripts are changed.
 |---|---|---|
 | E at a shelf, holding a box | right button | Puts it on the rack. A green outline shows where it goes |
 | E on a box, empty hands | right button | Takes it off again |
-| Hold E on the side of a rack or on an empty shelf | hold right button | Pushes the rack to the door |
+| The same two at a rack in the container | right button | Fills and unloads it right there |
+| Hold E on the side of a rack, on an empty shelf or on an empty rack | hold right button | Pushes the rack to the door |
 | Hold E again at the door | hold right button | Rolls it in, to the left or right: whichever half of the rack the player looks at. A green outline shows where it will stop |
 | Hold E at a rack in the container | hold right button | Locks it, and the ones behind it: the bolts go down and their lights turn green |
 | Hold R at a rack | hold D-pad down | Pulls it back out |
 
 - The player has to walk along with the rack. It stops when the player, another rack, a robot or a loose box is in the way.
 - Closed CTBs, water, gas tanks, spacesuits and cold lockers go on racks. Loose supplies don't.
+- A rack can go in empty or half full (`LoadingStation.Inside.cs`). What goes on it in the container counts as loaded right away.
+- The open sides of both rows are at the aisle. A rack for the front row turns around on its way in. Between two full rows the
+  player walks sideways, and a box in their hands goes through the shelves.
 - Two racks can be filled at the same time. A new empty one appears once a rack is parked, up to 16.
 
 ## The rules
@@ -32,6 +36,7 @@ at any time, and Ctrl+Z undoes it. None of the team's scripts are changed.
 - There are four kinds of racks (`RackKind.cs`). All have the same frame and hold 24 CTBs of size 1U or 700 kg:
   STOWAGE RACK (4 single, 2 double and 1 quad locker), WIDE STOWAGE RACK (3 quads), EXPRESS RACK (8 singles and an open bay with
   power for the cold lockers) and STOWAGE PLATFORM (open; its middle shelf folds away for a spacesuit).
+- Golf doesn't move a rack that the player fills in the container. Empty racks teach the robots nothing until something is on them.
 - R (D-pad down) at an empty rack next to the ramp gives the next kind.
 - The container holds 16 racks: 384 CTBs of size 1U. It carries 3750 kg (`Cargo Limit` on LLASO_Loading); the mission is about 2870 kg.
 - A rack that rolls gets straps and a sign with its mission days and weight.
