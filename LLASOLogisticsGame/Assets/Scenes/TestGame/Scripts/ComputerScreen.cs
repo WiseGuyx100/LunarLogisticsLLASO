@@ -28,7 +28,7 @@ public class ComputerScreen : MonoBehaviour, IPlayModeLook
     public string correctUser = "admin";
     public string correctPassword = "pixlepackers";
     public int maxInputLength = 20;
-    [Tooltip("After the first correct login, the computer opens straight on the desktop.")]
+    [Tooltip("After the first correct login, the computer opens straight on the desktop, until a new run starts.")]
     public bool loginOnlyOnce = true;
     [Tooltip("On: also remembered after you stop Play or close the game. Off: every new game asks once.")]
     public bool rememberAfterClosing = true;
@@ -87,6 +87,9 @@ public class ComputerScreen : MonoBehaviour, IPlayModeLook
         PlayerPrefs.Save();
     }
 
+    static int forgotten;               // goes up when a new run starts, so a computer that is on notices it
+    int seen;
+
     // This project keeps static values between two Plays, so a new game has to clear this one itself.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void NewGame() { loggedInAs = ""; }
@@ -94,9 +97,11 @@ public class ComputerScreen : MonoBehaviour, IPlayModeLook
 #if UNITY_EDITOR
     [UnityEditor.MenuItem("LLASO/Forget Computer Login")]
 #endif
+    // GameSave calls this too, when a new run starts: a new mission, or everything all over. A loaded game doesn't ask again.
     public static void ForgetLogin()
     {
         loggedInAs = "";
+        forgotten++;
         PlayerPrefs.DeleteKey(LoginKey);
         PlayerPrefs.Save();
         Debug.Log("[LLASO] The computer asks for the login again.");
@@ -118,7 +123,13 @@ public class ComputerScreen : MonoBehaviour, IPlayModeLook
 
     void Update()
     {
-        if (isBusy || inputLocked) return;
+        if (isBusy) return;
+        if (seen != forgotten && RobotControlHub.Controlled == null)
+        {
+            seen = forgotten;
+            if (isOn && desktop.activeSelf) LogOut();
+        }
+        if (inputLocked) return;
 
         if (!isOn)
         {
@@ -180,6 +191,16 @@ public class ComputerScreen : MonoBehaviour, IPlayModeLook
 
         isBusy = false;
         if (!skipLogin) bootRoutine = StartCoroutine(BootSequence());
+    }
+
+    // The new run was started on this computer, so it goes back to the login right away.
+    void LogOut()
+    {
+        if (bootRoutine != null) StopCoroutine(bootRoutine);
+        desktop.SetActive(false);
+        bootScreen.SetActive(true);
+        bootGroup.alpha = 1f;
+        bootRoutine = StartCoroutine(BootSequence());
     }
 
     IEnumerator TurnOffRoutine()

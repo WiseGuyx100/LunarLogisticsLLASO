@@ -12,7 +12,7 @@ namespace LLASO.Orders
     // What is for sale comes from the item catalog (CSV), the texts next to the picture from Resources/SupplyDescriptions.txt.
     public class SupplyShop : MonoBehaviour
     {
-        public const int Version = 3;       // shown in the Console, so everybody can see which one is running
+        public const int Version = 4;       // shown in the Console, so everybody can see which one is running
 
         [Header("Desktop pieces")]
         public GameObject mainPanels;
@@ -235,7 +235,8 @@ namespace LLASO.Orders
             return row;
         }
 
-        // The price, or how many are in the truck. In the list of a day: how many of that day's are ordered or in the truck.
+        // The price, or how many are in the truck. In the list of a day: how many of that day's are ordered. What only lies in the
+        // truck doesn't count before PURCHASE, the big number next to + and - shows that.
         void RefreshRow(Supply s)
         {
             ShopItemButton row;
@@ -243,7 +244,7 @@ namespace LLASO.Orders
             int n = InCart(s);
             if (day > 0)
             {
-                int have = Ordered(s, true)[day];
+                int have = Ordered(s)[day];
                 row.priceText.text = have + "/" + s.days[day];
                 row.priceText.color = have >= s.days[day] ? totalText.color : row.nameText.color;
                 return;

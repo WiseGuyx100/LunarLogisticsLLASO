@@ -28,9 +28,9 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 7;
+        public const int Version = 8;
 
-        [Header("LOADING VERSION 7 (December 29, 2026). Filled in by LLASO > Build Rolling Racks.")]
+        [Header("LOADING VERSION 8 (December 30, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
         [Tooltip("The team's old shelves in the container. They are switched off, not deleted.")]
         public GameObject oldRacks;
@@ -199,10 +199,17 @@ namespace LLASO.Loading
             return best;
         }
 
-        // The player wants another kind. Only an empty one next to the ramp can change.
+        // Only an empty one next to the ramp can change.
+        bool CanSwap(CargoRack r)
+        {
+            return r != null && r.Count == 0 && r.Spot >= 0 && r.Spot < BaySpot && r.At <= 0f && !r.Carried && r != gliding && r != pushed && r != rolling;
+        }
+
+        // The player wants another kind.
         public bool Swap(CargoRack r)
         {
-            if (r == null || r.Count > 0 || r.Spot < 0 || r.Spot >= BaySpot || r.At > 0f || r.Carried || r == gliding || r == leavingFrom) return false;
+            if (!CanSwap(r)) return false;
+            if (r == leavingFrom) StopLeaving();            // the box that was taken off last still lies close to it
             int spot = r.Spot, kind = (r.KindNumber + 1) % RackKind.All.Length;
             Drop(r);
             rack = NewRack(spot, kind);
@@ -245,10 +252,24 @@ namespace LLASO.Loading
         static bool IsParked(CargoRack r) { return r.Lane != null && r.Spot < 0; }
 
         // An empty one comes back as soon as the last one has its place, as long as there is room for it in the container.
+        // It waits while the player, a robot or another rack is in its place, and comes when that is gone.
         void Refill()
         {
             for (int i = 0; i < 2; i++)
-                if (AtSpot(i) == null && !kept[i] && MoreRacks) NewRack(i);
+                if (AtSpot(i) == null && !kept[i] && MoreRacks && SpotClear(i)) NewRack(i);
+        }
+
+        bool SpotClear(int spot)
+        {
+            Vector3 at;
+            Quaternion turn;
+            PlaceOf(spot, out at, out turn);
+            Camera cam = View();
+            if (cam != null && Mathf.Abs(cam.transform.position.y - at.y) < 3f && Gap(at, turn, cam.transform.position) < 0.35f) return false;
+            foreach (CargoRack r in racks) if (!IsParked(r) && Flat(r.transform.position - at) < CargoRack.Depth) return false;
+            foreach (Collider c in Physics.OverlapBox(at + Vector3.up * 0.95f, new Vector3(CargoRack.Width * 0.5f, 0.8f, CargoRack.Depth * 0.5f), turn))
+                if (!c.isTrigger && c.GetComponentInParent<CharacterController>() != null) return false;
+            return true;
         }
 
         // The best row on that side: one where nothing that is needed earlier gets stuck. Null when both are full.
@@ -283,6 +304,7 @@ namespace LLASO.Loading
             Glide();
             LeaveItToGolf();
             RollByThemselves();
+            Refill();
             RefillBay();
             if (waiting != Do.Nothing) return;
             if (pushed != null)
@@ -367,7 +389,7 @@ namespace LLASO.Loading
             if (rack.Count == 0)
             {
                 action = Do.Explain;
-                canSwap = rack.Spot < BaySpot && rack.At <= 0f;
+                canSwap = CanSwap(rack);
                 prompt = rack.Spot == BaySpot ? "Bob's rack is empty." : canSwap ? "Put a closed CTB in it, or press R for another kind of rack." : "Put a closed CTB on a shelf.";
                 return;
             }
@@ -520,10 +542,17 @@ namespace LLASO.Loading
             if (leavingFrom == null) return;
             if (leaving != null && leaving.transform.parent != leavingFrom.transform)
             {
-                Vector3 p = leavingFrom.transform.InverseTransformPoint(leaving.worldCenterOfMass);
-                if (p.z < CargoRack.Depth * 0.5f + 0.5f && Mathf.Abs(p.x) < 1.1f) return;
-                leavingFrom.LetPass(leaving, false);
+                // Still between the shelves? Next to the rack, behind it or in front of it, it is out.
+                Vector3 p = leavingFrom.transform.InverseTransformPoint(leaving.worldCenterOfMass), half = leaving.GetComponent<Collider>().bounds.extents;
+                float around = Mathf.Max(half.x, half.z) + 0.05f;
+                if (Mathf.Abs(p.z) < CargoRack.Depth * 0.5f + around && Mathf.Abs(p.x) < CargoRack.Width * 0.5f + around && p.y < CargoRack.Height + half.y) return;
             }
+            StopLeaving();
+        }
+
+        void StopLeaving()
+        {
+            if (leavingFrom != null && leaving != null) leavingFrom.LetPass(leaving, false);
             leavingFrom = null;
             leaving = null;
         }
@@ -603,8 +632,8 @@ namespace LLASO.Loading
         // A spot with nothing on it, or with an empty rack that can go.
         int FreeSpot()
         {
-            for (int i = 0; i < 2; i++) if (AtSpot(i) == null) return i;
-            for (int i = 0; i < 2; i++) if (AtSpot(i).Count == 0) return i;
+            for (int i = 0; i < 2; i++) if (AtSpot(i) == null && !kept[i]) return i;           // Echo comes with one to a kept place
+            for (int i = 0; i < 2; i++) if (AtSpot(i) != null && AtSpot(i).Count == 0 && !kept[i]) return i;
             return -1;
         }
 

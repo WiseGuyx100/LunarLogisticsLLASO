@@ -10,6 +10,7 @@ namespace LLASO.Warehouse
     //
     // December 2026: a smaller storage and cold store, so Bob the crane gets a bay of his own. "Build Warehouse" would make the whole
     // warehouse again. This only takes away, moves and adds what is different, and keeps everything else in the scene the way it is.
+    // It also takes away the electric tug that was parked in front of the docks, where the delivery trucks come.
     // It can be used twice without harm, and Ctrl+Z takes it back.
     public static partial class WarehouseBuilder
     {
@@ -111,6 +112,11 @@ namespace LLASO.Warehouse
                 Undo.DestroyObjectImmediate(t.gameObject);
                 gone++;
             }
+            foreach (Transform t in ParkedAtDocks(root.transform))
+            {
+                Undo.DestroyObjectImmediate(t.gameObject);          // only in the scene, its prefab stays in Assets/Vehicles
+                gone++;
+            }
             Undo.CollapseUndoOperations(undo);
 
             string what = gone + moved + added == 0 ? "The floor is up to date already." :
@@ -118,6 +124,19 @@ namespace LLASO.Warehouse
             if (gone + moved + added > 0) EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log("Warehouse floor updated. Taken away: " + gone + ", moved: " + moved + ", new: " + added + ".");
             EditorUtility.DisplayDialog(title, what, "OK");
+        }
+
+        // The electric tugs right outside the four docks. One that stands anywhere else stays.
+        static List<Transform> ParkedAtDocks(Transform warehouse)
+        {
+            var found = new List<Transform>();
+            foreach (MonoBehaviour m in Object.FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (m == null || m.GetType().Name != "ElectricTugController" || found.Contains(m.transform)) continue;
+                Vector3 p = warehouse.InverseTransformPoint(m.transform.position);
+                if (Mathf.Abs(p.x) < 13f && p.z < -28f && p.z > -50f) found.Add(m.transform);
+            }
+            return found;
         }
 
         // Something with that name at that place. A name that is there only once may have been moved a bit by hand.
