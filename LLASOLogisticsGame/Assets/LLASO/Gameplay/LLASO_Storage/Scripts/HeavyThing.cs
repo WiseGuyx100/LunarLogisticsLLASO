@@ -65,7 +65,7 @@ namespace LLASO.Storage
             get
             {
                 if (body == null) return false;
-                if (robot != null) return robot.Broken && robot.Where == Stands.OnTheFloor;
+                if (robot != null) return robot.CanMend && robot.Where == Stands.OnTheFloor && !robot.mending;
                 if (cart != null) return CartStation.Instance != null && cart != CartStation.Instance.Pushed && cart != CartStation.Instance.RobotHas && cart.Items().Contains(supply);
                 if (belt != null) return belt.Has(ctb);
                 if (rack != null) return rack.Holds(body) && LoadingStation.Instance != null && LoadingStation.Instance.BayRack == rack;

@@ -61,10 +61,11 @@ namespace LLASO.Robots
         public RobotPower LendsTo { get; private set; }         // right now
         public Breakable LooksAt { get; private set; }
         public float Lent { get; private set; }                 // since the game started, in full batteries
-        bool Off { get { return Power.Steered; } }
+        public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
+        bool Off { get { return Power.Steered || Health.Broken; } }       // it can't work now
 
         // Is it there for the others? Also while the player steers it.
-        public bool Helps { get { return robot != null && robot.gameObject.activeInHierarchy && (!onBreak || Off) && Power.Level > 0.02f && !RobotDriver.Halted; } }
+        public bool Helps { get { return robot != null && robot.gameObject.activeInHierarchy && !Health.Broken && (!onBreak || Power.Steered) && Power.Level > 0.02f && !RobotDriver.Halted; } }
 
         // How fast a robot works that stands there: 1.5 when Charlie is close, else 1. Every robot asks this.
         public static float Boost(Vector3 at) { return Instance != null && Instance.Helps && Flat(at - Instance.robot.position) < Near ? Faster : 1f; }
@@ -100,6 +101,7 @@ namespace LLASO.Robots
             Power.keep = s => s.onBreak = onBreak;
             Power.back = s => onBreak = s.onBreak;
             Power.lowAt = Keep;
+            Health = Breakdowns.Add(new Breakable(Name, bot, body, null, size.center, size.size, () => !onBreak && !Off));
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             Material plain = cube.GetComponent<MeshRenderer>().sharedMaterial;
             sign = new RobotSign(robot, Name, SignHeight(size), 0, plain, font, transform, true);
@@ -188,10 +190,7 @@ namespace LLASO.Robots
             brokenFor += Time.deltaTime;
             if (brokenFor < CallAfter) return;
             b.Alert();
-            bool bob = BobCrane.Instance != null && BobCrane.Instance.KnowsRescue;
-            bool foxtrot = RescueRobot.Instance != null && RescueRobot.Instance.Here;
-            string who = bob && foxtrot ? BobCrane.Name + " and " + RescueRobot.Name : bob ? BobCrane.Name : foxtrot ? RescueRobot.Name : "";
-            if (b.Where == Stands.OnTheFloor) station.Tell(b.name + " broke down! " + (bob || who != "" ? "Help is coming." : "") + (bob ? "" : " Lift it with " + BobCrane.Name + "."), 6f);
+            if (b.Where == Stands.OnTheFloor) station.Tell(b.name + " broke down! " + Breakdowns.Instance.Help(b), 6f);
             AIHelper.Report("The robot " + Name + " called for help, because " + b.name + " broke down");
         }
 
@@ -688,8 +687,8 @@ namespace LLASO.Robots
         void LateUpdate()
         {
             if (robot == null) return;
-            sign.Hide(Off);
-            if (!Off) sign.Show(Words(), 0, Power);
+            sign.Hide(Power.Steered);
+            if (!Power.Steered) sign.Show(Words(), 0, Power);
             bool somebody = Helps && !Power.Charging && Watching() != "";
             ring.Show(robot.position, Helps && (Off || somebody || LendsTo != null || LooksAt != null), RobotDriver.Halted ? 0f : Time.deltaTime);
             Vector3 head = robot.position + Vector3.up * (size.max.y * 0.8f);
@@ -699,6 +698,7 @@ namespace LLASO.Robots
 
         string Words()
         {
+            if (Health.Broken) return Health.Words;
             if (RobotDriver.Halted) return "HALTED";
             if (driver != null)
             {
@@ -745,7 +745,7 @@ namespace LLASO.Robots
 
         void OnGUI()
         {
-            if (robot == null || Event.current.type != EventType.Repaint || !(Off || (Reporting && !onBreak))) return;
+            if (robot == null || Event.current.type != EventType.Repaint || !(Power.Steered || (Reporting && !onBreak && !Health.Broken))) return;
             float u = Screen.height / 1080f, line = 46f * u, wide = 640f * u, x = 40f * u, y = Screen.height * 0.3f;
             var all = RobotPower.All;
             bool bob = BobCrane.Instance != null, golf = GolfRobot.Instance != null;

@@ -39,8 +39,21 @@ when an earlier day got stuck behind it, or when everything is loaded and one si
 The numbers to change are at the top of the script. `GolfRig.cs` moves the arm. Its model is the team's own, cut at its joints
 (Resources/GolfParts). The Golf that hangs outside is switched off in Play. It is powered by its rail, so it has no battery.
 
+## Repair games (LLASO_RobotRepairs_v1)
+Stand in front of a broken robot and press E, or click on it. Esc closes the screen, the robot stays broken. A robot you repair has a full battery and goes back to work.
+
+| Robot | What is broken | Game |
+|---|---|---|
+| Delta | A wheel | Five nuts: hold Space, let go in the green. The green part gets smaller |
+| Hotel | A cable | Turn the cables until both arms and the camera have power |
+| Echo | The lift | Keep it level with A and D for 8 seconds |
+| Charlie | The antenna | Lay your wave on the purple one, three times. The later ones move |
+| Foxtrot | The oil hoses | Close the leaks with 1 to 9 or the mouse until the pressure is back |
+
+`RepairGames.cs` has the games, with their numbers at the top of each one. `RepairStation.cs` is the screen. `Breakdowns.Risk` is the chance per second of work.
+
 ## Breakdowns and Foxtrot (comes with LLASO_BobRescue_v1)
-Delta and Hotel can break down, and Foxtrot brings them home. How it works is in the README of LLASO_Storage.
+Delta, Hotel, Echo and Charlie can break down, and Foxtrot brings them home. It can break down too. How it works is in the README of LLASO_Storage.
 
 ## New in version 5 (comes with LLASO_Save_v1)
 - What Delta has learned survives stopping Play. A delivery truck that stands there when the game loads no longer counts as a wall of the building.

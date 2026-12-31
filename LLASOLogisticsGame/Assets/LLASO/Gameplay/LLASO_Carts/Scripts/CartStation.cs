@@ -373,6 +373,9 @@ namespace LLASO.Carts
             return View() != null && (focus == null || !focus.InUse) && RobotControlHub.Controlled == null && !AIHelper.IsChatOpen && LoadingStation.Pushed == null;
         }
 
+        // Does the prompt on the screen belong to that robot now? For the mouse button.
+        public bool LooksAt(ITalkingRobot r) { return action == Do.Robot && cart == null && robot == r && CanUse(); }
+
         // How far away the cart is that the player looks at, so the other stations know whose E it is. Infinite when it is none.
         public static float Distance(Ray view)
         {

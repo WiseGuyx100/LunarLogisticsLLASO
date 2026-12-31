@@ -616,7 +616,7 @@ namespace LLASO.Storage
             get
             {
                 Breakable b = Breakdowns.Broken;
-                return b != null && b.Alerted && b.Where == Stands.OnTheFloor && !driven && hoisted == null && KnowsRescue && b.Handle != null && !later.ContainsKey(b.Handle) && CanReach(warehouse, b.Middle) && Breakdowns.Instance.PadFree;
+                return b != null && b.Alerted && !b.Lame && !b.taken && !b.mending && b.Where == Stands.OnTheFloor && !driven && hoisted == null && KnowsRescue && b.Handle != null && !later.ContainsKey(b.Handle) && CanReach(warehouse, b.Middle) && Breakdowns.Instance.PadFree;
             }
         }
 
@@ -624,7 +624,7 @@ namespace LLASO.Storage
         HeavyThing BrokenOne()
         {
             Breakable b = Breakdowns.Broken;
-            if (b == null || b.Where != Stands.OnTheFloor) return null;
+            if (b == null || b.Lame || b.taken || b.mending || b.Where != Stands.OnTheFloor) return null;
             HeavyThing t = new HeavyThing(b);
             return CanReach(warehouse, t.Middle) ? t : null;
         }

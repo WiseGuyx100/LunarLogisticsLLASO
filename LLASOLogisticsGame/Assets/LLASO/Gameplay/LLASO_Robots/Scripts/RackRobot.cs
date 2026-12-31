@@ -86,8 +86,9 @@ namespace LLASO.Robots
         public int Trips { get { return trips; } }              // since the game started, and the racks it brought on them
         public int Carried { get { return carried; } }
         public float Plate { get { return plate; } }
-        public bool Works { get { return Lesson.known && !onBreak && !bot.IsControlled; } }
-        bool Off { get { return bot.IsControlled; } }
+        public bool Works { get { return Lesson.known && !onBreak && !Off; } }
+        public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
+        bool Off { get { return bot.IsControlled || Health.Broken; } }       // it can't work now
 
         // How full a rack is when the player rolls it away, from 0 to 1. Echo copies that.
         public float GoesAt
@@ -131,6 +132,7 @@ namespace LLASO.Robots
             Power.keep = s => s.onBreak = onBreak;
             Power.back = s => onBreak = s.onBreak;
             home = Power.Station;
+            Health = Breakdowns.Add(new Breakable(Name, bot, body, null, size.center, size.size, () => Works, () => loads.Count > 0 || standing.Count > 0 || Lifting));
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sign = new RobotSign(bot.transform, Name, SignHeight(size), GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform, true);
             cube.SetActive(false);
@@ -179,7 +181,7 @@ namespace LLASO.Robots
         public void StartFresh()
         {
             StopAllCoroutines();
-            if ((loads.Count > 0 || standing.Count > 0) && !Off)
+            if ((loads.Count > 0 || standing.Count > 0) && !bot.IsControlled)
                 Place(home, bot.transform.position.y);          // racks may come where it stands now
             loads.Clear();
             counted.Clear();
@@ -205,7 +207,7 @@ namespace LLASO.Robots
         {
             place = place > 0 ? 1 : -1;
             turned = turned > 0 ? 1 : -1;
-            if (Off || loads.Exists(l => l.place == place)) return;
+            if (bot.IsControlled || loads.Exists(l => l.place == place)) return;
             Pose2 p = Pose2.Of(r.transform);
             p.turn += 90f * turned;
             p = p.Moved(0f, -place * Slot);
@@ -268,7 +270,7 @@ namespace LLASO.Robots
         void Update()
         {
             loads.RemoveAll(l => l.rack == null);
-            Slim(!Off);
+            Slim(!bot.IsControlled);
             if (Time.time > nextRoll) { nextRoll = Time.time + 1f; MakeSpots(); }
             if (low == null) return;
             low.pace = Power.Pace(false);
@@ -318,7 +320,7 @@ namespace LLASO.Robots
 
         void LateUpdate()
         {
-            bool steered = Off;
+            bool steered = bot.IsControlled;
             foreach (Load l in loads) Ride(l);
             if (steered && bot.hideBodyWhileControlled) { if (model != null) model.gameObject.SetActive(false); }        // its own camera doesn't see it
             else ShowParts(plate > 0.001f);
@@ -359,6 +361,7 @@ namespace LLASO.Robots
 
         string Words()
         {
+            if (Health.Broken) return Health.Words;
             if (RobotDriver.Halted) return "HALTED";
             if (Time.time < oopsUntil) return "Not like that...";
             if (Time.time < gladUntil) return "Got it!";
@@ -411,6 +414,9 @@ namespace LLASO.Robots
 
         CargoRack without;                                      // it thinks about the way without this one
         readonly bool[] clearing = new bool[2];                 // the empty racks there will be gone when it comes
+
+        // A rack stands on its long legs for it, but isn't on its back yet.
+        bool Lifting { get { foreach (CargoRack r in racks.Racks) if (r != null && r.Carried) return true; return false; } }
 
         // The floor plans are only measured when it needs them.
         IEnumerator Prepare()

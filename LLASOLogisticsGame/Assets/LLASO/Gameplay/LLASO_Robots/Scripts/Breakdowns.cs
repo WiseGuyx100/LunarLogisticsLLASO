@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LLASO.Carts;
+using LLASO.OpenArea;
 using LLASO.PlayMode;
 using LLASO.Saving;
 using LLASO.Storage;
@@ -17,13 +18,19 @@ namespace LLASO.Robots
         public readonly string name;
         public readonly Transform robot;
         public readonly CharacterController body;
-        public readonly RobotDriver driver;
         public readonly Vector3 middle, size;                   // its box in metres, seen from the robot
         public readonly Pose2 home;
         readonly float ground;
         readonly MonoBehaviour control;                         // the team's remote control
-        readonly Func<bool> works;
-        public float waited;                                    // seconds since it had something to do
+        readonly Func<bool> works, loaded;
+        readonly RobotDriver first;
+        // Some robots make their driver when they need it first, so this asks for it every time.
+        public RobotDriver driver { get { RobotPower p = RobotPower.Of(name); return p != null && p.Driver != null ? p.Driver : first; } }
+        public bool due;                                        // its luck has run out: it breaks down at the next good place
+        public float dueFor;                                    // seconds since then
+        public bool mending;                                    // the player is repairing it by hand, so nobody takes it away
+        public bool taken;                                      // Foxtrot's forks are under it
+        public bool Lame { get { return name == RescueRobot.Name; } }          // nobody can carry Foxtrot. It limps to its station
         readonly List<Collider> off = new List<Collider>();
 
         public bool Broken { get; private set; }
@@ -35,35 +42,47 @@ namespace LLASO.Robots
         public bool Alerted { get; private set; }               // Charlie called for help: Foxtrot comes to the pad right away, and Bob turns around
         public Rigidbody Handle { get; private set; }           // stands for the robot while Bob lifts it. It has no colliders
 
-        public Breakable(string name, MonoBehaviour control, CharacterController body, RobotDriver driver, Vector3 middle, Vector3 size, Func<bool> works)
+        public Breakable(string name, MonoBehaviour control, CharacterController body, RobotDriver driver, Vector3 middle, Vector3 size, Func<bool> works, Func<bool> loaded = null)
         {
             this.name = name;
             this.control = control;
             this.body = body;
-            this.driver = driver;
+            first = driver;
             this.middle = middle;
             this.size = size;
             this.works = works;
+            this.loaded = loaded;
             robot = control.transform;
-            home = Pose2.Of(robot);
+            RobotPower p = RobotPower.Of(name);
+            home = p != null ? p.Station : Pose2.Of(robot);
             ground = robot.position.y;
         }
 
-        public bool Works { get { return robot != null && !Broken && works(); } }
+        public bool Works { get { return robot != null && !Broken && !Loaded && works(); } }
+        public bool Loaded { get { return loaded != null && loaded(); } }       // it carries something, and doesn't break down with that
+        public bool CanMend { get { return Broken && !taken && (Where == Stands.OnTheFloor || Where == Stands.OnThePad); } }
         public bool Steered { get { return control is IComputerLinkRobot && ((IComputerLinkRobot)control).IsControlled; } }
         public Vector3 Middle { get { return robot.position + robot.rotation * middle; } }
         public float FromFeet { get { return middle.y - size.y * 0.5f; } }      // from its own zero to the floor it stands on
         public float Front { get { return middle.z + size.z * 0.5f; } }
 
-        // The hangar repairs Delta with a wheel, and Hotel with cable.
-        static readonly string[] Wheels = { "a worn wheel", "a stuck wheel", "a loose wheel" }, Cables = { "a loose cable", "a worn cable", "a pinched cable" };
+        // The hangar repairs Delta with a wheel, Hotel with cable, and the others with the toolbox. The faults go with the games in RepairGames.
+        static readonly Dictionary<string, string[]> Faults = new Dictionary<string, string[]>
+        {
+            { CartRobot.Name, new[] { "a worn wheel", "a stuck wheel", "a loose wheel" } },
+            { PackRobot.Name, new[] { "a loose cable", "a worn cable", "a pinched cable" } },
+            { RackRobot.Name, new[] { "a crooked lift", "a shaky lift", "a stuck lift" } },
+            { SupportRobot.Name, new[] { "a weak signal", "a noisy signal", "a bent antenna" } },
+            { RescueRobot.Name, new[] { "a leaking hose", "a loose hose", "a worn hose" } },
+        };
 
         void NewFault()
         {
             Known = Alerted = false;
-            bool wheel = name != PackRobot.Name;
-            Fault = (wheel ? Wheels : Cables)[UnityEngine.Random.Range(0, 3)];
-            Part = wheel ? "spare wheel" : "roll of cable";
+            string[] mine;
+            if (!Faults.TryGetValue(name, out mine)) mine = Faults[CartRobot.Name];
+            Fault = mine[UnityEngine.Random.Range(0, mine.Length)];
+            Part = name == CartRobot.Name ? "spare wheel" : name == PackRobot.Name ? "roll of cable" : "toolbox";
         }
 
         public void Alert() { Alerted = Broken; }
@@ -73,6 +92,7 @@ namespace LLASO.Robots
         {
             get
             {
+                if (mending) return "You are fixing it";
                 if (Known && Where == Stands.OnTheFloor) return "Broken: " + Fault;
                 if (Known && Where == Stands.AtHome) return "Repairing " + Fault;
                 switch (Where)
@@ -90,6 +110,7 @@ namespace LLASO.Robots
         {
             if (Broken) return;
             Broken = true;
+            due = mending = taken = false;
             NewFault();
             control.enabled = false;                            // it doesn't listen to its keys, and doesn't fall off anything
             Handle = new GameObject("Broken " + name).AddComponent<Rigidbody>();
@@ -105,17 +126,30 @@ namespace LLASO.Robots
             Where = where;
             Since = Time.time;
             bool still = where == Stands.OnTheFloor || where == Stands.AtHome;
-            driver.away = !still;                               // on the pad too: the pad is in the way there already
-            Solid(where != Stands.OnTheHook && where != Stands.OnTheForks);
+            taken = false;
+            InTheWay(still, where != Stands.OnTheHook && where != Stands.OnTheForks);       // not on the pad: the pad is in the way there already
         }
+
+        void InTheWay(bool still, bool solid)
+        {
+            RobotDriver d = driver;
+            if (d != null) d.away = !still;
+            Solid(solid);
+        }
+
+        // Foxtrot's forks go under it, where it lies on the floor.
+        public void Take() { taken = true; InTheWay(false, false); }
 
         // Nobody bumps into it while it hangs or rides.
         void Solid(bool solid)
         {
             if (solid)
             {
+                if (off.Count == 0) return;
                 foreach (Collider c in off) if (c != null) c.enabled = true;
                 off.Clear();
+                RobotPower p = RobotPower.Of(name);
+                if (p != null && p.placed != null) p.placed();  // some must not bump into their own model, and Unity forgot that
                 return;
             }
             foreach (Collider c in robot.GetComponentsInChildren<Collider>()) if (c.enabled) { c.enabled = false; off.Add(c); }
@@ -156,7 +190,7 @@ namespace LLASO.Robots
         {
             if (!Broken) return;
             Is(Stands.AtHome);
-            Broken = Known = Alerted = false;
+            Broken = Known = Alerted = mending = due = false;
             if (Handle != null) UnityEngine.Object.Destroy(Handle.gameObject);
             Handle = null;
             control.enabled = true;
@@ -170,14 +204,21 @@ namespace LLASO.Robots
         }
     }
 
-    // Now and then one of the robots breaks down while it works under Bob. The player lifts it onto the rescue pad with him,
-    // Foxtrot brings it to the repair dock in the hangar, and there it is repaired. After two rescues Bob knows how to do it.
+    // The emptier its battery, the easier a robot breaks down while it works. Then it can't do anything until it is repaired:
+    //   the player goes to it and repairs it by hand, with a little game that is different for every robot (RepairStation)
+    //   or it is brought to the repair dock in the hangar, where that is quick. Under Bob, he lifts it onto the rescue pad and Foxtrot
+    //   fetches it there. Everywhere else Foxtrot takes it off the floor. The player shows Bob two rescues first
+    //   Foxtrot itself is too heavy for everybody. When nobody repairs it, it limps to its own station
+    // Never more than one at a time.
     [DefaultExecutionOrder(220)]            // after the robots and Bob
     public class Breakdowns : MonoBehaviour
     {
         // ---- the numbers to play with ----
-        const float Soonest = 6f, Latest = 12f;                 // minutes that the robots work before the next one breaks down
-        const float RepairTime = 20f;                           // seconds
+        const float Worst = 0.025f;                             // the chance in every second of work, when the battery is empty
+        const float Steep = 8f;                                 // how suddenly that grows. 8: at half a battery it is 250 times smaller, at 15% it is a quarter
+        const float Calm = 60f;                                 // seconds after a repair without a new breakdown
+        const float RepairTime = 6f;                            // seconds
+        const float BobLate = 40f;                              // seconds. Bob doesn't know how, and nobody helps him: then Foxtrot goes itself
         const float KnownFault = 0.5f;                          // times that, when Charlie found out what is wrong
         const float PadHalf = 1.2f;                             // from the middle of the rescue pad to the edge where Foxtrot comes
         const float PadDeck = 0.36f, Edge = 0.12f;
@@ -191,9 +232,8 @@ namespace LLASO.Robots
         Transform warehouse, pad;
         Smoke smoke;
         Material dark, purple;
-        float worked, next, told;
-        bool soon;                                              // somebody asked for it (the menu)
-        string turnOf = "";                                     // who breaks down next, so it isn't always the same one
+        float calmUntil, told;
+        OpenAreaDoor[] doors;
 
         public static Breakable Add(Breakable b)
         {
@@ -241,7 +281,8 @@ namespace LLASO.Robots
             b.Read(s);
             Stands where = (Stands)Mathf.Clamp(s.stands, 0, (int)Stands.AtHome);
             Pose2 at = new Pose2(s.at.x, s.at.z, s.turn);
-            if (where == Stands.OnTheForks || where == Stands.AtHome) { Pose2 dock; b.StandAt(DockFor(b, out dock) ? dock : b.home); b.Is(Stands.AtHome); }
+            if (b.Lame) { b.StandAt(at); b.Is(where == Stands.AtHome ? where : Stands.OnTheFloor); }
+            else if (where == Stands.OnTheForks || where == Stands.AtHome) { Pose2 dock; b.StandAt(DockFor(b, out dock) ? dock : b.home); b.Is(Stands.AtHome); }
             else if (where == Stands.OnThePad) { b.Stand(PadPlace(b).At(s.at.y), PadPlace(b).Rotation); b.Is(where); }
             else b.StandAt(at);
         }
@@ -258,9 +299,10 @@ namespace LLASO.Robots
             d.dark = Of(plain, new Color32(58, 54, 74, 255));
             d.purple = Of(plain, new Color32(141, 58, 219, 255));
             d.smoke = new Smoke(station.transform, d.dark, d.purple);
-            d.Later();
+            d.doors = FindObjectsByType<OpenAreaDoor>(FindObjectsSortMode.None);
             Instance = d;
             RescueRobot.StartUp(station, warehouse, plain, font);
+            RepairStation.StartUp(station, font);
         }
 
         static Material Of(Material plain, Color color)
@@ -281,9 +323,9 @@ namespace LLASO.Robots
 
         void Later()
         {
-            worked = 0f;
-            soon = finish = false;
-            next = Mathf.Lerp(Soonest, Latest, UnityEngine.Random.value) * 60f;
+            finish = false;
+            calmUntil = Time.time + Calm;
+            foreach (Breakable b in all) b.due = false;
         }
 
         // ---------------------------------------------------------------- the rescue pad
@@ -320,7 +362,7 @@ namespace LLASO.Robots
             if (b == null)
             {
                 smoke.Hide();
-                if (!RobotDriver.Halted) Wear();
+                if (!RobotDriver.Halted && Time.time >= calmUntil) Wear();
                 return;
             }
             if (b.Steered)
@@ -330,69 +372,119 @@ namespace LLASO.Robots
                 told = Time.time + 3f;
             }
             smoke.Show(b, Time.deltaTime);
-            if (b.Where == Stands.OnThePad && Time.time - b.Since > RepairTime && (RescueRobot.Instance == null || !RescueRobot.Instance.Here)) RepairHere(b);
+            if (!b.mending && (b.Where == Stands.OnThePad || ForFoxtrot(b)) && Time.time - b.Since > 20f && (RescueRobot.Instance == null || !RescueRobot.Instance.Here)) RepairHere(b);
             if (b.Where != Stands.AtHome || (!finish && (RobotDriver.Halted || Time.time - b.Since < TimeFor(b))) || RobotControlHub.Controlled != null) return;       // Bob switches Delta's keys off and on too
+            Works(b);
+            AIHelper.Report("The robot " + b.name + " was repaired and works again");
+        }
+
+        // It is as good as new, with a full battery.
+        void Works(Breakable b)
+        {
             b.Repair();
             RobotPower battery = RobotPower.Of(b.name);
             if (battery != null) battery.Refill();
             Later();
             station.Tell(b.name + " is fixed!", 4f);
-            AIHelper.Report("The robot " + b.name + " was repaired and works again");
         }
 
-        static string Help(Breakable b)
+        // The player repaired it, right where it is.
+        public void MendedByHand(Breakable b)
         {
-            return b.Where == Stands.OnTheFloor ? "Lift it with " + BobCrane.Name + "." : b.Where == Stands.OnThePad ? RescueRobot.Name + " fetches it." : "Help is coming.";
+            if (b != Broken || !b.CanMend) return;
+            if (b.Where == Stands.OnThePad) BesideThePad(b);
+            Works(b);
+            AIHelper.Report("Repaired the robot " + b.name + " by hand. It had " + b.Fault);
         }
 
-        // The robots wear out while they work, and one of them breaks down at a place where Bob can reach it.
+        // Does Foxtrot take it off the floor? Not where Bob can lift it, unless Bob doesn't know how and nobody drives him.
+        public bool ForFoxtrot(Breakable b)
+        {
+            if (b == null || !b.Broken || b.Lame || b.Where != Stands.OnTheFloor) return false;
+            BobCrane bob = BobCrane.Instance;
+            return !Reachable(b) || bob == null || (!bob.KnowsRescue && !bob.IsControlled && Time.time - b.Since > BobLate);
+        }
+
+        // Who comes, for the message on the screen.
+        public string Help(Breakable b)
+        {
+            if (b.Lame) return "Fix it, or it limps home.";
+            if (b.Where != Stands.OnTheFloor) return b.Where == Stands.OnThePad ? RescueRobot.Name + " fetches it." : "Help is coming.";
+            if (ForFoxtrot(b)) return "Fix it, or " + RescueRobot.Name + " fetches it.";
+            return "Fix it, or " + (BobCrane.Instance != null && BobCrane.Instance.KnowsRescue ? BobCrane.Name + " takes it." : "lift it with " + BobCrane.Name + ".");
+        }
+
+        // The chance that it breaks down in one second of work. "level" is its battery, "sturdy" its upgrades.
+        public static float Risk(float level, float sturdy = 1f) { return Worst * Mathf.Pow(1f - Mathf.Clamp01(level), Steep) / Mathf.Max(0.1f, sturdy); }
+
+        // Every robot that works takes its chance. Then it breaks down at the next place where it can be helped.
         void Wear()
         {
-            float wear = 0f;                                    // upgraded robots last longer
-            int busy = 0;
+            float dt = Time.deltaTime;
             foreach (Breakable x in all)
             {
                 RobotPower p = RobotPower.Of(x.name);
-                x.waited = p == null || p.Working ? 0f : x.waited + Time.deltaTime;
-                if (!x.Works || !Reachable(x) || x.waited > 60f) continue;                  // only standing at its post isn't work
-                wear += 1f / Mathf.Max(0.1f, p != null ? p.Sturdy : 1f);
-                busy++;
+                if (x.robot == null || p == null || p.Charging || p.Level > 0.9f) { x.due = false; continue; }      // it made it to its charger
+                if (!x.due)
+                {
+                    if (!x.Works || !p.Busy || UnityEngine.Random.value >= Risk(p.Level, p.Sturdy) * dt) continue;
+                    x.due = true;
+                    x.dueFor = 0f;
+                }
+                x.dueFor += dt;
+                if (!x.Works || !p.Busy || !CanBreak(x, x.dueFor < 20f)) continue;
+                BreakDown(x);
+                return;
             }
-            if (busy > 0) worked += Time.deltaTime * wear / busy;
-            if (worked < next) return;
-            var ready = all.FindAll(CanBreak);
-            Breakable b = ready.Find(x => x.name == turnOf);
-            if (b == null && worked > next + 90f && ready.Count > 0) b = ready[0];
-            if (b == null && (turnOf == "" || soon) && ready.Count > 0) b = ready[UnityEngine.Random.Range(0, ready.Count)];
-            if (b != null) BreakDown(b);
         }
 
         bool Reachable(Breakable b) { return BobCrane.CanReach(warehouse, b.Middle); }
 
-        bool CanBreak(Breakable b)
+        // "well": there is also room for Foxtrot, where Bob can't reach it.
+        bool CanBreak(Breakable b, bool well = true)
         {
-            if (!b.Works || !Reachable(b)) return false;
-            // not with a cart: its handle hangs over the robot, so nobody could lift it out
-            if (Flat(b.robot.position - pad.position) < 2.6f) return false;
-            // free all the way up
-            float top = b.Middle.y + b.size.y * 0.5f + 0.1f;
-            Vector3 half = new Vector3(b.size.x * 0.5f, (warehouse.position.y + 6f - top) * 0.5f, b.size.z * 0.5f), at = b.Middle;
-            at.y = top + half.y;
-            foreach (Collider c in Physics.OverlapBox(at, half, b.robot.rotation)) if (!c.isTrigger && !c.transform.IsChildOf(b.robot)) return false;
-            return true;
+            if (!b.Works) return false;
+            return Good(b, well);
         }
 
-        // For the menu LLASO > Break Down a Robot (test): right away, if one is under Bob.
-        public string BreakDownNow()
+        bool Good(Breakable b, bool well)
+        {
+            RobotDriver d = b.driver;
+            if (d == null || !d.Map.Ready || d.away || b.Loaded) return false;
+            if (Flat(b.robot.position - pad.position) < 2.6f) return false;
+            // the others still have to get through the doors, and to the stations
+            foreach (OpenAreaDoor door in doors) if (door != null && Flat(door.transform.position - b.robot.position) < 3f) return false;
+            if (Flat(b.robot.position - b.home.At(0f)) < 2.5f) return false;
+            Pose2 dock;
+            if (DockFor(b, out dock) && Flat(b.robot.position - dock.At(0f)) < 4f) return false;
+            bool bob = !b.Lame && Reachable(b);
+            // Under Bob free all the way up, and nowhere under something. Not with a cart: its handle hangs over the robot
+            float top = b.Middle.y + b.size.y * 0.5f + 0.1f, high = bob ? warehouse.position.y + 6f - top : 0.8f;
+            Vector3 half = new Vector3(b.size.x * 0.5f, high * 0.5f, b.size.z * 0.5f), at = b.Middle;
+            at.y = top + half.y;
+            foreach (Collider c in Physics.OverlapBox(at, half, b.robot.rotation)) if (!c.isTrigger && !c.transform.IsChildOf(b.robot)) return false;
+            return bob || b.Lame || !well || RescueRobot.Instance == null || RescueRobot.Instance.HasRoom(b);
+        }
+
+        // For the menu LLASO > Break Down a Robot (test): right away, whatever its battery says. With a name it doesn't have to work.
+        public string BreakDownNow(string name = null)
         {
             if (Broken != null) return Broken.name + " is broken down already.";
-            Breakable b = all.Find(CanBreak);
+            if (name != null)
+            {
+                Breakable one = Find(name);
+                if (one == null) return name + " isn't there.";
+                if (one.Steered || !Good(one, false)) return name + " can't break down right now. Try again when it is out in the open, without a load.";
+                BreakDown(one);
+                return name + " broke down.";
+            }
+            Breakable b = all.Find(x => CanBreak(x));
             if (b == null)
             {
-                if (!all.Exists(x => x.Works)) return CartRobot.Name + " and " + PackRobot.Name + " don't work by themselves yet. Only a working robot breaks down.";
-                soon = true;
-                worked = next;
-                return "The next robot that is under " + BobCrane.Name + " without a load breaks down.";
+                foreach (Breakable x in all) if (x.robot != null) { x.due = true; x.dueFor = 0f; }
+                foreach (RobotPower p in RobotPower.All) if (p.Level > 0.5f) p.Has(0.5f);       // or a full battery would save it
+                calmUntil = 0f;
+                return "The next robot that works without a load breaks down.";
             }
             BreakDown(b);
             return b.name + " broke down.";
@@ -403,27 +495,31 @@ namespace LLASO.Robots
             b.Break();
             GameObject dock = GameObject.Find("Point_Repair");  // nobody else stands in the repair dock now
             foreach (RobotPower p in RobotPower.All) if (dock != null && p.Visiting && p.Place.Distance(Pose2.Of(dock.transform)) < 1.5f) p.EndVisit();
-            Breakable other = all.Find(x => x != b);
-            turnOf = other != null ? other.name : "";
-            bool knows = BobCrane.Instance != null && BobCrane.Instance.KnowsRescue;
-            station.Tell(b.name + " broke down! " + (knows ? BobCrane.Name + "'s on it." : "Lift it with " + BobCrane.Name + "."), 6f);
-            AIHelper.Report("The robot " + b.name + " broke down in the warehouse");
+            station.Tell(b.name + " broke down! " + Help(b), 6f);
+            AIHelper.Report("The robot " + b.name + " broke down");
         }
 
-        // Foxtrot isn't there, or can't get through: it is repaired in the warehouse.
+        // Foxtrot isn't there, or can't get through: it is repaired in the warehouse, or where it lies.
         public void RepairHere(Breakable b)
+        {
+            if (b.Where != Stands.OnTheFloor) BesideThePad(b);
+            b.Is(Stands.AtHome);
+        }
+
+        void BesideThePad(Breakable b)
         {
             Vector3 at;
             b.Is(Stands.OnTheHook);                             // so it isn't in its own way
             float far = Mathf.Max(b.size.x, b.size.z) + 0.3f;
             if (BobCrane.Instance != null && BobCrane.Instance.FreeFloor(PadEdge.Moved(0f, 2f).At(0f), new Vector3(far, 1f, far), out at)) b.StandAt(new Pose2(at.x, at.z, PadEdge.turn));
             else b.StandAt(b.home);
-            b.Is(Stands.AtHome);
+            b.Is(Stands.OnTheFloor);
         }
 
         // A saved game is about to be loaded: every robot is fine again, and at home.
         public void StartFresh()
         {
+            if (RepairStation.Instance != null) RepairStation.Instance.Close();
             if (RescueRobot.Instance != null) RescueRobot.Instance.StartFresh();
             foreach (Breakable b in all)
             {

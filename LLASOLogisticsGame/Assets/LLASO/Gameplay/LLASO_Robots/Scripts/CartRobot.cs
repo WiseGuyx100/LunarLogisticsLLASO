@@ -186,7 +186,7 @@ namespace LLASO.Robots
             station.PlayerLeft += PlayerLeft;
             Instance = this;
             RobotTalk.All.Add(this);
-            Health = Breakdowns.Add(new Breakable(Name, bot, body, driver, new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length), () => Works && loads.Count == 0));
+            Health = Breakdowns.Add(new Breakable(Name, bot, body, driver, new Vector3(0f, high * 0.5f, front - length * 0.5f), new Vector3(wide, high, length), () => Works, () => loads.Count > 0));
             StartCoroutine(Life());
             Debug.Log("Delta: cart lessons version " + Version + " are running. It learns after " + lesson.need + " good carts in a row.");
         }

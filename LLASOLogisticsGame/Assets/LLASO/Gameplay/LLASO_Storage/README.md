@@ -50,13 +50,18 @@ You can drive him from two places: his control post, between his bay and the red
 - To see it without waiting: in Play, use **LLASO > Run the Robots' Batteries Down (test)**.
 
 ## Rescue
-- Now and then Delta or Hotel breaks down while it works alone in the part of the warehouse that Bob reaches. This happens after 6 to 12 minutes of work, and only one robot is broken at a time. It smokes, and its sign says "Broken down".
+- The emptier a robot's battery, the more likely it breaks down while it works. With a full battery it never happens. A robot that works from full until it has to charge breaks down about one time in four. Only one robot is broken at a time.
+- Delta, Hotel, Echo, Charlie and Foxtrot can break down. Bob, Alpha, Bravo and Golf have no battery, so they can't. A broken robot smokes, its sign says "Broken down", and it does no work at all.
+- **You can repair it yourself:** stand in front of it and press E or click on it. Every robot has its own repair game, see the README of LLASO_Robots.
+- Or the other robots do it. Where Bob reaches it, he lifts it to the rescue pad. Everywhere else Foxtrot takes it off the floor by itself. Nobody comes to take it while you are repairing it.
+- Foxtrot can't carry itself: it waits 25 seconds for you, then it limps home and is repaired there.
 - Drive Bob over it and press E to lift it. Over the rescue pad, press E again.
-- Foxtrot drives over from the hangar, takes it from the pad and brings it to the repair dock in the hangar. There it is repaired for 20 seconds, gets a full battery and goes back to work.
+- Foxtrot drives over from the hangar, takes it from the pad and brings it to the repair dock in the hangar. There it is repaired in 6 seconds, gets a full battery and goes back to work.
   When the way to the dock is blocked, it is repaired in its own bay.
 - After 2 rescues Bob knows how to do it and rescues robots by himself.
 - Foxtrot does its part alone from the start. If the way is blocked, it tries five times, and then the robot is repaired in the warehouse.
 - To see it without waiting: in Play, use **LLASO > Break Down a Robot (test)**. The robot has to know its job already. A robot that pushes a cart breaks down as soon as it has let go of it.
+  **LLASO > Break One Down (test)** breaks the robot you pick, to try its repair game.
 - A robot that is broken can't be steered from the computer.
 
 ## The rolling rack
