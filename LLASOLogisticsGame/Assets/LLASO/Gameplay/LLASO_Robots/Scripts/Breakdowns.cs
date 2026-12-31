@@ -85,6 +85,17 @@ namespace LLASO.Robots
             Part = name == CartRobot.Name ? "spare wheel" : name == PackRobot.Name ? "roll of cable" : "toolbox";
         }
 
+        // The player picked it up (Charlie's "Machine Love"), or puts it down again.
+        public bool Lifted { get; private set; }
+        public void Lift(bool up)
+        {
+            if (Lifted == up || robot == null) return;
+            Lifted = up;
+            if (Broken) taken = up;                             // nobody else comes for it
+            else control.enabled = !up;
+            InTheWay(!up, !up);
+        }
+
         public void Alert() { Alerted = Broken; }
         public void FoundOut() { Known = Broken; }
 
@@ -389,12 +400,12 @@ namespace LLASO.Robots
         }
 
         // The player repaired it, right where it is.
-        public void MendedByHand(Breakable b)
+        public void MendedByHand(Breakable b, string by = null)
         {
             if (b != Broken || !b.CanMend) return;
             if (b.Where == Stands.OnThePad) BesideThePad(b);
             Works(b);
-            AIHelper.Report("Repaired the robot " + b.name + " by hand. It had " + b.Fault);
+            AIHelper.Report(by != null ? by + " repaired the robot " + b.name + " where it stood. It had " + b.Fault : "Repaired the robot " + b.name + " by hand. It had " + b.Fault);
         }
 
         // Does Foxtrot take it off the floor? Not where Bob can lift it, unless Bob doesn't know how and nobody drives him.
@@ -424,7 +435,7 @@ namespace LLASO.Robots
             foreach (Breakable x in all)
             {
                 RobotPower p = RobotPower.Of(x.name);
-                if (x.robot == null || p == null || p.Charging || p.Level > 0.9f) { x.due = false; continue; }      // it made it to its charger
+                if (x.robot == null || p == null || p.Charging || p.Level > 0.9f || SupportRobot.Protects(x.robot.position)) { x.due = false; continue; }      // it made it to its charger
                 if (!x.due)
                 {
                     if (!x.Works || !p.Busy || UnityEngine.Random.value >= Risk(p.Level, p.Sturdy) * dt) continue;

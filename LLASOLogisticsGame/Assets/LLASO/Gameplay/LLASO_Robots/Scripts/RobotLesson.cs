@@ -19,12 +19,13 @@ namespace LLASO.Robots
         public bool Good(bool wise = false)
         {
             if (known) return false;
+            wise |= PlayerBuffs.Teaches;                        // "Machine Love": the player shows it perfectly
             inARow = wise ? Mathf.Max(need, inARow + 1) : inARow + 1;
             return known = inARow >= need;
         }
 
         // The start of the message when a robot has learned something.
-        public static string By(bool wise) { return wise ? "Alpha's wisdom! " : ""; }
+        public static string By(bool wise) { return wise ? "Alpha's wisdom! " : PlayerBuffs.Teaches ? "Machine Love! " : ""; }
 
         public void Mistake() { if (!known) inARow = 0; }
     }

@@ -88,7 +88,7 @@ namespace LLASO.Robots
         public float Plate { get { return plate; } }
         public bool Works { get { return Lesson.known && !onBreak && !Off; } }
         public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
-        bool Off { get { return bot.IsControlled || Health.Broken; } }       // it can't work now
+        bool Off { get { return bot.IsControlled || Health.Broken || Health.Lifted; } }       // it can't work now
 
         // How full a rack is when the player rolls it away, from 0 to 1. Echo copies that.
         public float GoesAt

@@ -9,7 +9,7 @@ namespace LLASO.Robots
     public class RobotSign
     {
         static readonly Color Purple = new Color32(141, 58, 219, 255), Green = new Color32(10, 214, 0, 255), Black = new Color32(14, 12, 24, 255),
-            Dark = new Color32(70, 62, 96, 255), Red = new Color32(255, 92, 92, 255), White = Color.white;
+            Dark = new Color32(70, 62, 96, 255), Red = new Color32(255, 92, 92, 255), Gold = new Color32(255, 210, 60, 255), White = Color.white;
 
         const float Wide = 1.1f;
         const int Blocks = 10;                                  // of the battery
@@ -21,7 +21,7 @@ namespace LLASO.Robots
         readonly MeshRenderer[] lights, battery;
         readonly MeshRenderer frame;
         readonly bool helped;                                   // it is one of those that Charlie makes faster
-        readonly Material purple, green, black, dark, red;
+        readonly Material purple, green, gold, black, dark, red;
         float bump;
         int lit = -1;
         string shown;
@@ -35,6 +35,7 @@ namespace LLASO.Robots
             purple = Of(source, Purple, 0.3f);
             green = Of(source, Green, 0.9f);
             black = Of(source, Black, 0f);
+            gold = Of(source, Gold, 0.9f);
             dark = Of(source, Dark, 0f);
             red = Of(source, Red, 0.6f);
             float High = hasBattery ? 0.48f : 0.4f, up = hasBattery ? 0.04f : 0f;
@@ -122,7 +123,7 @@ namespace LLASO.Robots
         {
             if (power != null && battery.Length > 0) Show(power);
             Says[name_.text] = text;
-            Material around = helped && SupportRobot.Boost(where != null ? where() : robot.position) > 1f ? green : purple;       // green while Charlie is close
+            Material around = helped && SupportRobot.Covers(where != null ? where() : robot.position) ? green : purple;       // green while Charlie is close
             if (frame.sharedMaterial != around) frame.sharedMaterial = around;
             string now = text + good;
             if (now != shown)
@@ -139,10 +140,10 @@ namespace LLASO.Robots
         // Red when it is low. Without a change nothing is touched.
         void Show(RobotPower power)
         {
-            int now = RobotPower.BlocksOf(power.Level), key = power.Low && !power.Charging ? -10 - now : now;
+            int now = RobotPower.BlocksOf(power.Level), key = power.Low && !power.Charging ? -10 - now : power.Level > 1.005f ? 100 : now;     // gold: more than fits in
             if (key == lit) return;
             lit = key;
-            for (int i = 0; i < battery.Length; i++) battery[i].sharedMaterial = i >= now ? dark : key < 0 ? red : green;
+            for (int i = 0; i < battery.Length; i++) battery[i].sharedMaterial = i >= now ? dark : key < 0 ? red : key == 100 ? gold : green;
         }
 
         // Higher, when the robot carries something.
@@ -161,6 +162,6 @@ namespace LLASO.Robots
             if (away.sqrMagnitude > 0.01f) root.rotation = Quaternion.LookRotation(away);
         }
 
-        public void Remove() { foreach (Material m in new[] { purple, green, black, dark, red }) PlayLook.Discard(m); }
+        public void Remove() { foreach (Material m in new[] { purple, green, gold, black, dark, red }) PlayLook.Discard(m); }
     }
 }

@@ -57,7 +57,7 @@ namespace LLASO.Robots
         public RobotDriver Driver { get { return driver; } }
         public float Forks { get { return forks; } }
         public Breakable Health { get; private set; }           // it breaks down too (Breakdowns)
-        bool Off { get { return bot.IsControlled || Health.Broken; } }       // it can't work now
+        bool Off { get { return bot.IsControlled || Health.Broken || Health.Lifted; } }       // it can't work now
         public bool GaveUp { get { return failed >= Tries; } }
 
         public static void StartUp(CartStation station, Transform warehouse, Material plain, TMP_FontAsset font)

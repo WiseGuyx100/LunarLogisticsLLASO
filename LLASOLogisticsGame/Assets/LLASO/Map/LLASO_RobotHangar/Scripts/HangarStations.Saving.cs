@@ -48,6 +48,7 @@ namespace LLASO.RobotHangar
         {
             Prompt = "";
             act = null;
+            if (tabletPage && !PlayerBuffs.Loved) { ClosePanel(); return; }
             Keyboard k = Keyboard.current;
             if (k != null && (k.escapeKey.wasPressedThisFrame || (k.eKey.wasPressedThisFrame && Time.unscaledTime > openedAt + 0.25f))) { ClosePanel(); return; }
             bool tree = research != null && research.IsOpen;
@@ -60,7 +61,7 @@ namespace LLASO.RobotHangar
         public void ClosePanel()
         {
             if (!PanelOpen) return;
-            PanelOpen = false;
+            PanelOpen = tabletPage = false;
             closedFrame = Time.frameCount;
             if (panel != null) panel.Hide();
             if (research != null && research.IsOpen)
@@ -87,11 +88,11 @@ namespace LLASO.RobotHangar
         // ---------------------------------------------------------------- the saved game (kept with the robots' training)
 
         [Serializable] class Kept { public string name, purple = "", hull = "", hat = "", bow = ""; }
-        [Serializable] class Saved { public int best, bonus, inspected, gift; public bool unlimited; public List<string> research = new List<string>(); public List<Kept> robots = new List<Kept>(); }
+        [Serializable] class Saved { public int best, bonus, inspected, gift; public bool unlimited; public List<string> research = new List<string>(), off = new List<string>(); public List<Kept> robots = new List<Kept>(); }
 
         string Write()
         {
-            var s = new Saved { best = best, bonus = bonus, inspected = inspected, gift = gift, unlimited = unlimited, research = new List<string>(known) };
+            var s = new Saved { best = best, bonus = bonus, inspected = inspected, gift = gift, unlimited = unlimited, research = new List<string>(known), off = new List<string>(off) };
             foreach (HangarRobot r in Robots)
                 s.robots.Add(new Kept { name = r.Name, purple = r.Purple, hull = r.Hull, hat = r.Hat != null ? r.Hat.Key : "", bow = r.Bow != null ? r.Bow.Key : "" });
             return JsonUtility.ToJson(s);
@@ -114,7 +115,7 @@ namespace LLASO.RobotHangar
                 if (other) StartCoroutine(r.Paint.Apply(ColorOf(r.Purple), ColorOf(r.Hull)));
             }
             unlimited = s.unlimited;
-            SetResearch(s.best, s.bonus, s.inspected, s.gift, s.research);
+            SetResearch(s.best, s.bonus, s.inspected, s.gift, s.research, s.off);
         }
     }
 }

@@ -48,6 +48,7 @@ namespace LLASO.Storage
         {
             if (driven || rig == null) return;
             if (RobotControlHub.Controlled != null) return;
+            if (StationPower.Empty(Name)) { station.Tell(Name + " is out of power. Bring a battery from the hangar.", 4f); return; }
             driven = true;
             leave = false;
             tookAt = Time.frameCount;

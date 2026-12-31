@@ -181,14 +181,14 @@ namespace LLASO.Robots
 
         // ---------------------------------------------------------------- the racks at the ramp
 
-        static bool AtRamp(CargoRack r)
+        public static bool AtRamp(CargoRack r)
         {
             LoadingStation l = LoadingStation.Instance;
             return r != null && (r.Spot == 0 || r.Spot == 1) && r.At <= 0f && !r.Carried && !r.Parked && !l.RollsIn(r) && r != LoadingStation.Pushed && r.transform.localScale.y > 0.99f;
         }
 
         // One that has something on it already goes first. A new one only when the other spot stays free: Echo and the player need that.
-        CargoRack RackFor(CtbBag b)
+        public static CargoRack RackFor(CtbBag b)
         {
             LoadingStation l = LoadingStation.Instance;
             CargoRack best = null;
@@ -201,7 +201,7 @@ namespace LLASO.Robots
             return best;
         }
 
-        static bool ShelfFor(CargoRack r, CtbBag b, out int shelf)
+        public static bool ShelfFor(CargoRack r, CtbBag b, out int shelf)
         {
             for (shelf = 0; shelf < r.Cells; shelf++)
             {

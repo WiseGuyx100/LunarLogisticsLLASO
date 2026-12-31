@@ -34,7 +34,7 @@ namespace LLASO.Carts
 
         public string Prompt { get { return prompt; } }
 
-        public static bool Is(Rigidbody body) { return Instance != null && body != null && body.mass > Limit && body.mass * CtbUpgrades.Share(body.GetComponent<CtbBag>()) > Limit; }
+        public static bool Is(Rigidbody body) { return Instance != null && !PlayerBuffs.Works && body != null && body.mass > Limit && body.mass * CtbUpgrades.Share(body.GetComponent<CtbBag>()) > Limit; }
 
         void Awake() { Instance = this; }
         void OnDestroy() { if (Instance == this) Instance = null; }

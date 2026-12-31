@@ -541,7 +541,7 @@ namespace LLASO.Robots
                 follows = careful;
                 piece = i;
                 covered = along;
-                float haste = SupportRobot.Boost(robot.position), real = Time.deltaTime, dt = real * haste;      // next to Charlie everything goes faster, and it looks farther ahead
+                float haste = SupportRobot.Haste(robot), real = Time.deltaTime, dt = real * haste;      // some of Charlie's upgrades make it faster, and then it looks farther ahead
                 float braking = Going * Going / (2f * Brake);
                 int then = i;
                 soon = PlaceAt(ref then, Mathf.Min(end, along + braking + Going * 0.35f * haste));

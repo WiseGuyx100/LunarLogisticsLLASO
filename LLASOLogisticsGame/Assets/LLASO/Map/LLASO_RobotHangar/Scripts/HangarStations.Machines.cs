@@ -130,23 +130,27 @@ namespace LLASO.RobotHangar
 
         void OpenDesk()
         {
-            OpenPanel("CONTROL DESK", () => RobotLink.Batteries ? "A robot that was checked breaks down half as often for 15 minutes." : "Steer a robot with the arrow keys or WASD.", () =>
-            {
-                var rows = new List<HangarPanel.Row>();
-                foreach (HangarRobot r in Robots)
-                {
-                    HangarRobot one = r;
-                    HangarPanel.Row row = RowOf(r, () => "Battery " + Percent(one.Level) + ". " + State(one) + (Time.time < one.CheckedUntil ? ". Checked." : "."));
-                    if (!r.Broken)                          // on its way to a station or at one, it can still be steered
-                    {
-                        if (RobotLink.Batteries && JobOf(r) == null) row.Add("Charge", LLASO.Sorting.Look.Blue, () => { SendToCharge(one); shown(); }).Add("Check it", LLASO.Sorting.Look.Blue, () => { SendForCheck(one); shown(); });
-                        row.Add("Steer", LLASO.Sorting.Look.Purple, () => { ClosePanel(); steer = one; });
-                    }
-                    rows.Add(row);
-                }
-                return rows;
-            });
+            OpenPanel("CONTROL DESK", () => RobotLink.Batteries ? "A robot that was checked breaks down half as often for 15 minutes." : "Steer a robot with the arrow keys or WASD.", () => DeskRows(false));
         }
+
+        List<HangarPanel.Row> DeskRows(bool tablet)
+        {
+            var rows = new List<HangarPanel.Row>();
+            foreach (HangarRobot r in Robots)
+            {
+                HangarRobot one = r;
+                HangarPanel.Row row = RowOf(r, () => "Battery " + Percent(one.Level) + ". " + State(one) + (Time.time < one.CheckedUntil ? ". Checked." : "."));
+                if (!r.Broken)                              // on its way to a station or at one, it can still be steered
+                {
+                    if (RobotLink.Batteries && JobOf(r) == null) row.Add("Charge", LLASO.Sorting.Look.Blue, () => { SendToCharge(one); shown(); }).Add("Check it", LLASO.Sorting.Look.Blue, () => { SendForCheck(one); shown(); });
+                    row.Add("Steer", LLASO.Sorting.Look.Purple, () => { ClosePanel(); steer = one; remote = false; steerFar = tablet; });
+                }
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        bool steerFar;
 
         HangarRobot steer;                                  // as soon as the keys are back
 
@@ -227,11 +231,19 @@ namespace LLASO.RobotHangar
 
         void WorkJobs(float dt)
         {
+            CheckCharge();
+            if (afterwards != null && !PanelOpen && closedFrame < 0)
+            {
+                Action then = afterwards;
+                afterwards = null;
+                then();
+            }
             if (steer != null && !PanelOpen && closedFrame < 0)
             {
                 HangarRobot r = steer;
                 steer = null;
-                ((IComputerLinkRobot)r.Control).TakeControl();
+                if (!r.Broken) ((IComputerLinkRobot)r.Control).TakeControl();
+                remote = steerFar;
             }
             foreach (Machine m in machines)
             {

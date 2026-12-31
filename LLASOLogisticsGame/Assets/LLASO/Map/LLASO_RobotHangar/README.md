@@ -36,8 +36,8 @@ Q puts back what you carry. Foxtrot is too long for the booth, so it is painted 
 | Hidden | One small easter egg |
 
 ## The research tree
-- All upgrades are entries in `Scripts/ResearchTree.cs`: robot, name, text, picture, cost and what they need. The columns, lines and sizes on the screen follow from that. Alpha has its real eight upgrades, the other robots have test upgrades that change nothing.
-- `needs` = all of these first, `needsOne` = one of these is enough, `shuts` = locks these out, `max` = a golden Max Upgrade, `quote` = a red line above the text.
+- All upgrades are entries in `Scripts/ResearchTree.cs`: robot, name, text, picture, cost and what they need. The columns, lines and sizes on the screen follow from that. Alpha, Bravo and Charlie have their real upgrades, the other robots have test upgrades that change nothing.
+- `needs` = all of these first, `needsOne` = one of these is enough, `shuts` = locks these out, `max` = a golden Max Upgrade, `quote` = a red line above the text. `clashes` = can't work at the same time as these: whoever has both (after Charlie's "Perkaholic") switches between them. `always` = its locks stay, also with Perkaholic.
 - Pictures: `Resources/Research/<picture>.png`, 16 x 16 pixels.
 - An upgrade can already change speed, work, battery, power use, breakdowns, repairs, view, a headlight and an antenna for the five robots that drive. Any other script asks `RobotUpgrades.Has("id")` (LLASO_Robots).
 - One point for each item, from the most items that were ever in the container together. Taking one out and loading it again gives nothing. A part that Alpha fixed gives one more.

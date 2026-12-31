@@ -1,4 +1,5 @@
 using LLASO.Manifest;
+using LLASO.Robots;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -29,12 +30,27 @@ namespace LLASO.RobotHangar
         void TabletKeys()
         {
             Keyboard k = Keyboard.current;
-            if (appTile < 0 || k == null || !TabletToggle.IsOut || AIHelper.IsChatOpen || (manifest != null && manifest.IsReading)) return;
+            if (k == null || !TabletToggle.IsOut || AIHelper.IsChatOpen || (manifest != null && manifest.IsReading)) return;
+            HintWords();
+            if (PlayerBuffs.Loved && (k.digit5Key.wasPressedThisFrame || k.numpad5Key.wasPressedThisFrame))
+            {
+                if (CanUse()) OpenBuffs(); else Tell("Free your hands first, then open Charlie's buffs.", 4f);
+                return;
+            }
+            if (appTile < 0) return;
             bool number = k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame;
             bool picked = tabletHome.HoverIndex == appTile && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
             if (!number && !picked) return;
             if (CanUse()) OpenResearch();
             else Tell("Free your hands first, then open the research.", 4f);
+        }
+
+        readonly System.Collections.Generic.List<TextMeshProUGUI> hints = new System.Collections.Generic.List<TextMeshProUGUI>();
+
+        void HintWords()
+        {
+            string words = "Press 4 for " + AppName + (PlayerBuffs.Loved ? ", 5 for Charlie's Buffs" : "") + ", 2 to put the tablet away";
+            foreach (TextMeshProUGUI t in hints) if (t != null && t.text != words) t.text = words;
         }
 
         // The last button of one of the tablet's two screens.
@@ -49,7 +65,8 @@ namespace LLASO.RobotHangar
             }
             Transform hint = tile.transform.parent.Find("Hint");
             TextMeshProUGUI words = hint != null ? hint.GetComponent<TextMeshProUGUI>() : null;
-            if (words != null) words.text = "Press 4 for " + AppName + ", 2 to put the tablet away";
+            if (words != null) hints.Add(words);
+            HintWords();
 
             Transform icon = tile.iconHolder;
             if (icon == null) return;

@@ -64,7 +64,7 @@ namespace LLASO.Robots
         public string Doing { get { return doing; } }
         public GolfRig Rig { get { return rig; } }
         public Vector3 Place { get { return station.Container.TransformPoint(new Vector3(rig.Now.x, 0f, rig.Now.z)); } }
-        float Boost { get { return SupportRobot.Boost(Place); } }      // Charlie is close to the container
+        float Boost { get { return SupportRobot.Boost(Place) * StationPower.Factor(Name); } }      // Charlie is close to the container
         public int Installed { get { return installed; } }      // since the game started
         public int Moved { get { return moved; } }
 
@@ -209,6 +209,7 @@ namespace LLASO.Robots
             if (Time.time < oopsUntil) return "Not like that...";
             if (Time.time < gladUntil) return "Got it!";
             if (person) return "After you!";
+            if (StationPower.Empty(Name)) return StationPower.Words;
             if (doing != "") return doing;
             if (!Lesson.known) return "Watching: " + Lesson.inARow + " of " + Lesson.need;
             return onBreak ? "On a break" : "Ready";

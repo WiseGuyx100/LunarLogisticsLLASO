@@ -146,6 +146,7 @@ namespace LLASO.Robots
             wantsOpen = -1;
             Breakable b = Breakdowns.Broken;
             if (open || b == null || !b.CanMend) return;        // somebody was faster
+            if (PlayerBuffs.Fixes) { Breakdowns.Instance.MendedByHand(b); return; }        // "Machine Love" with Major: no game needed
             try
             {
                 robot = b;

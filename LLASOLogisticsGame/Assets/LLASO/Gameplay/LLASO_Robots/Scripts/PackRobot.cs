@@ -16,7 +16,7 @@ namespace LLASO.Robots
     // CartStation adds this when the game starts, so there is nothing to set up in the scene. HotelBotRemoteControl stays as it is.
     // While somebody steers Hotel from the computer, this script keeps its hands off.
     [DefaultExecutionOrder(210)]
-    public class PackRobot : MonoBehaviour, ITalkingRobot
+    public partial class PackRobot : MonoBehaviour, ITalkingRobot
     {
         public const int Version = 7;
         public const string Name = "Hotel";
@@ -59,7 +59,7 @@ namespace LLASO.Robots
         public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
         public RobotPower Power { get; private set; }           // its battery
         bool errand;                                            // it goes to charge, or to a station in the hangar
-        bool Off { get { return bot.IsControlled || (Health != null && Health.Broken); } }       // it can't work now
+        bool Off { get { return bot.IsControlled || (Health != null && (Health.Broken || Health.Lifted)); } }       // it can't work now
 
         static RobotLesson NewLesson() { return new RobotLesson { robot = Name, job = "Pack CTBs", need = GoodOnes }; }
 
@@ -560,7 +560,7 @@ namespace LLASO.Robots
         CtbBag Begun()
         {
             foreach (CtbBag b in packing.Bags)
-                if (b != null && b.ByRobot && !b.Scanned && b.Count > 0 && !b.Busy && !belt.Has(b) && b.Body.useGravity && packing.BenchOf(b) >= 0) return b;
+                if (b != null && b != charlies && b.ByRobot && !b.Scanned && b.Count > 0 && !b.Busy && !belt.Has(b) && b.Body.useGravity && packing.BenchOf(b) >= 0) return b;
             return null;
         }
 
@@ -671,12 +671,13 @@ namespace LLASO.Robots
         bool SomethingNew()
         {
             int n = 0;
-            foreach (Group g in Groups()) n += g.picks.Count;
+            foreach (Group g in Groups(charlies)) n += g.picks.Count;
             return n > lastCount;
         }
 
         // Everything in the carts by the benches that a CTB still needs, for the first day from day 14 down that needs it.
-        List<Group> Groups()
+        // "other" is a CTB that somebody else packs right now: what goes in there is taken care of.
+        List<Group> Groups(CtbBag other)
         {
             var all = new List<Group>();
             var left = new Dictionary<string, int[]>();
@@ -697,6 +698,7 @@ namespace LLASO.Robots
                     if (day < 1) continue;                      // there are enough of these
                     days[day]--;
                     CargoKind kind = CargoKind.Of(i.Supply);
+                    if (other != null && other.IsOpen && other.Day == day && other.Cargo == kind) continue;
                     Group g = all.Find(x => x.day == day && x.kind == kind);
                     if (g == null) all.Add(g = new Group { day = day, kind = kind });
                     g.picks.Add(new Pick { cart = c, item = i });
@@ -710,7 +712,7 @@ namespace LLASO.Robots
         IEnumerator Think()
         {
             waitsForMore = false;
-            List<Group> groups = Groups();
+            List<Group> groups = Groups(charlies);
             int count = 0;
             foreach (Group g in groups) count += g.picks.Count;
             if (count != lastCount) { lastCount = count; lastChange = Time.time; }

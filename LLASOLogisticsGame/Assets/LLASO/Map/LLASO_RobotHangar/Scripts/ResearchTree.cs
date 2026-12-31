@@ -15,6 +15,8 @@ namespace LLASO.RobotHangar
         public string[] needsOne = new string[0];       // the same, but one of these is enough
         public string[] shuts = new string[0];          // buying this one locks these for good, and everything that needs them
         public bool max;                                // a Max Upgrade: golden, and bigger
+        public string[] clashes = new string[0];        // it can't work at the same time as these. Whoever has both switches between them
+        public bool always;                             // what it locks stays locked, also with Charlie's "Perkaholic"
         public string quote = "";                       // a line in red above the words
 
         // What it does. These work for the five robots that drive (Charlie, Delta, Echo, Foxtrot, Hotel). Anything else, and the
@@ -56,6 +58,7 @@ namespace LLASO.RobotHangar
         {
             List<Upgrade> all = Alpha();
             all.AddRange(Bravo());
+            all.AddRange(Charlie());
             all.AddRange(Test());                       // for the robots that have no real upgrades yet
             return all;
         }
@@ -121,6 +124,56 @@ namespace LLASO.RobotHangar
             };
         }
 
+        // What these do is in CharlieUpgrades.cs, CharlieHands.cs and PlayerBuffs.cs (LLASO_Robots), under the same ids. Perkaholic is in here.
+        static List<Upgrade> Charlie()
+        {
+            return new List<Upgrade>
+            {
+                new Upgrade { id = "charlie-nullscape", robot = "Charlie", name = "Nullscape", picture = "null_battery", cost = 3,
+                    shuts = new[] { "charlie-lieutenant" }, clashes = new[] { "charlie-lieutenant", "charlie-retirement" },
+                    words = White("Robots near Charlie now " + Yellow("work at 2x speed") + ", but " + Red("Charlie no longer lends power") + ".") },
+                new Upgrade { id = "charlie-lieutenant", robot = "Charlie", name = "Lieutenant", picture = "rank_lieutenant", cost = 3,
+                    shuts = new[] { "charlie-nullscape" }, clashes = new[] { "charlie-company" },
+                    words = White("Robots near Charlie " + Yellow("slowly recharge their power") + " over time, but " + Red("Charlie no longer speeds up nearby robots") + ".") },
+                new Upgrade { id = "charlie-company", robot = "Charlie", name = "LLASO Company", picture = "llaso_badge", cost = 15,
+                    needs = new[] { "charlie-nullscape" },
+                    words = "Robots near Charlie work an additional 100% faster for every robot near Charlie. Charlie's Range increased and is now visible." },
+                new Upgrade { id = "charlie-major", robot = "Charlie", name = "Major", picture = "rank_major", cost = 15,
+                    needs = new[] { "charlie-lieutenant" },
+                    words = "Motivated by their newfound leader, robots near Charlie will not break down. Charlie's Range increased." },
+                new Upgrade { id = "charlie-kill", robot = "Charlie", name = "What doesn't kill you...", picture = "tools_up", cost = 32,
+                    needs = new[] { "charlie-company" },
+                    words = White("Robots near Charlie " + Yellow("move even faster") + " the closer they are to powering out. " + Red("All robots now require power to function") + ".") },
+                new Upgrade { id = "charlie-retirement", robot = "Charlie", name = "Retirement", picture = "battery_storm", cost = 32,
+                    needs = new[] { "charlie-major" }, shuts = new[] { "charlie-colonel" },
+                    words = "Charlie now overcharges nearby robots once they are past their maximum, <i>indefinitely.</i>" },
+                new Upgrade { id = "charlie-colonel", robot = "Charlie", name = "Colonel", picture = "rank_colonel", cost = 32,
+                    needs = new[] { "charlie-major" }, shuts = new[] { "charlie-retirement" },
+                    words = "Charlie's range is now map-wide." },
+                new Upgrade { id = "charlie-one", robot = "Charlie", name = "One for All", picture = "hands", cost = 45,
+                    needsOne = new[] { "charlie-kill", "charlie-retirement", "charlie-colonel" },
+                    words = "Charlie can now do the tasks of robots in his range." },
+                new Upgrade { id = Perkaholic, robot = "Charlie", name = "Perkaholic", picture = "perk_ball", cost = 65, max = true, always = true,
+                    needs = new[] { "charlie-one" }, shuts = new[] { "charlie-love" },
+                    words = "Research branches no longer lock each other out. Conflicting branches must be activated/de-activated." },
+                new Upgrade { id = "charlie-love", robot = "Charlie", name = "Machine Love", picture = "computer_smile", cost = 65, max = true, always = true,
+                    needs = new[] { "charlie-one" }, shuts = new[] { Perkaholic },
+                    words = "All buffs Charlie applies to robots now apply to you, too." },
+            };
+        }
+
+        // After this one the locks are gone, for every robot. Upgrades that can't work together say so in "clashes": then only one of
+        // them is on, and the player chooses which. A new tree that should keep its locks sets "always".
+        public const string Perkaholic = "charlie-perk";
+
+        // Can't these two work at the same time? It doesn't matter which of them says so.
+        public static bool Clash(Upgrade a, Upgrade b) { return a != b && (Array.IndexOf(a.clashes, b.id) >= 0 || Array.IndexOf(b.clashes, a.id) >= 0); }
+
+        // Does buying "u" lock things now?
+        public static bool Locks(Upgrade u, Func<string, bool> knows) { return u.always || !knows(Perkaholic); }
+
+        // The other words on the screen are a little purple. Next to red and yellow they are white.
+        static string White(string words) { return "<color=#FFFFFF>" + words + "</color>"; }
         static string Red(string words) { return "<color=#FF5C5C>" + words + "</color>"; }
         static string Yellow(string words) { return "<color=#FFD23C>" + words + "</color>"; }
 
@@ -161,7 +214,7 @@ namespace LLASO.RobotHangar
             var all = new List<Upgrade>();
             for (int i = 0; i < Branches.Length; i++)
             {
-                if (Branches[i].robot == "Alpha" || Branches[i].robot == "Bravo") continue;
+                if (Branches[i].robot == "Alpha" || Branches[i].robot == "Bravo" || Branches[i].robot == "Charlie") continue;
                 string robot = Branches[i].robot, start = "test-" + robot.ToLowerInvariant() + "-";
                 Action<int, string, string, int, int[]> add = (number, name, picture, cost, needs) => all.Add(new Upgrade
                 {
@@ -250,7 +303,7 @@ namespace LLASO.RobotHangar
         static Upgrade ShutBy(Upgrade u, Func<string, bool> knows, int deep)
         {
             if (knows(u.id) || deep > All.Count) return null;
-            foreach (Upgrade other in All) if (knows(other.id) && Array.IndexOf(other.shuts, u.id) >= 0) return other;
+            foreach (Upgrade other in All) if (knows(other.id) && Locks(other, knows) && Array.IndexOf(other.shuts, u.id) >= 0) return other;
             foreach (string n in u.needs)
             {
                 Upgrade before = Of(n), by = before != null ? ShutBy(before, knows, deep + 1) : null;

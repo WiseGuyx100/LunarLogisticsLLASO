@@ -139,7 +139,7 @@ namespace LLASO.Sorting
                 }
             }
             if (!open && closedFrame >= 0 && Time.frameCount > closedFrame + 1) GiveKeysBack();
-            body.Animate(step == Step.Scanning || Time.time < flashUntil, AlphaUpgrades.ThreeAtOnce);
+            body.Animate((step == Step.Scanning && says != StationPower.Words) || Time.time < flashUntil, AlphaUpgrades.ThreeAtOnce);
         }
 
         void OnDisable()
@@ -161,6 +161,32 @@ namespace LLASO.Sorting
         float flashUntil;
 
         float Boost { get { return SupportRobot.Boost(deliveries.InspectionPoint) * AlphaUpgrades.Speed; } }      // Charlie is close, and the research tree
+
+        // One for All: Charlie is close, and knows them all.
+        bool Charlie { get { return CharlieHands.Covers(deliveries.InspectionPoint); } }
+        bool Can(string group, bool damaged) { return lessons.Knows(group, damaged) || Charlie; }
+        bool Can(Lesson lesson) { return lessons.Knows(lesson) || Charlie; }
+
+        // How far away Alpha is when the player looks at it, for a battery.
+        public float Distance(Ray view, float far) { float d; return ready && !open && body.Bounds.IntersectRay(view, out d) && d <= far ? Mathf.Max(0f, d) : float.PositiveInfinity; }
+
+        // The player's own scanner did it (Charlie's "Machine Love"). It counts like one of Alpha's. False: no room in its cart now.
+        public bool Approve(SupplyItem one)
+        {
+            if (!ready || one == null || one.Packed) return false;
+            if (one.damaged) one.Fix(AlphaUpgrades.Boss && AlphaUpgrades.OrdersBroken);
+            if (AlphaUpgrades.KnowsAll) one.wise = true;
+            if (one.Approved) return true;
+            if (!deliveries.InFrontOfAlpha(1000f).Contains(one)) { one.inspected = true; return true; }      // in the player's hands
+            if (!MayGo(one)) return false;
+            Finish(one);
+            if (one != item) return true;
+            item = null;
+            step = Step.Empty;
+            if (stage != null) stage.Show(null);
+            Say("Next one, please.", Tone.Normal);
+            return true;
+        }
 
         float Seconds(float time, bool known) { return AlphaUpgrades.Boss ? 0f : time * (known ? knownTakes : 1f) / Boost; }
 
@@ -187,7 +213,7 @@ namespace LLASO.Sorting
             {
                 bool wasBroken = next.damaged;
                 Fix(next);
-                if (!lessons.Knows(next.Supply.group, next.damaged) || !MayGo(next)) return;
+                if (!Can(next.Supply.group, next.damaged) || !MayGo(next)) return;
                 Finish(next);
                 flashUntil = Time.time + 0.3f;
                 if (next == item) { item = null; step = Step.Empty; }
@@ -201,7 +227,7 @@ namespace LLASO.Sorting
             int more = 0;
             foreach (SupplyItem next in deliveries.InFrontOfAlpha(AllOfThem))
             {
-                if (more == 2 || !lessons.Knows(next.Supply.group, next.damaged) || !MayGo(next)) return;
+                if (more == 2 || !Can(next.Supply.group, next.damaged) || !MayGo(next)) return;
                 Finish(next);
                 more++;
             }
@@ -215,6 +241,13 @@ namespace LLASO.Sorting
                 lessons.fixes = AlphaUpgrades.Boss;
                 Draw();
             }
+            if (StationPower.Empty("Alpha") && !Charlie)
+            {
+                if (says != StationPower.Words) Say(StationPower.Words, Tone.Bad);
+                until = Mathf.Max(until, Time.time + 0.5f);     // it goes on with that one when it has a battery
+                return;
+            }
+            if (says == StationPower.Words) Say(step == Step.Asking ? "What is this?" : "Ready.", step == Step.Asking ? Tone.Question : Tone.Normal);
             if (AlphaUpgrades.Boss) Rush();
             SupplyItem now = deliveries.UnderAlpha();
             if (now != item || (now == null && step != Step.Empty))      // next one, or the player took it
@@ -226,7 +259,7 @@ namespace LLASO.Sorting
                     bool wasBroken = now.damaged;
                     Fix(now);
                     if (wasBroken && !now.damaged) flashUntil = Time.time + 0.3f;
-                    until = Time.time + Seconds(scanTime, lessons.Knows(now.Supply.group, now.damaged));
+                    until = Time.time + Seconds(scanTime, Can(now.Supply.group, now.damaged));
                 }
                 if (stage != null) stage.Show(open ? item : null);
                 if (now != null) lessons.Ask(now.Supply.group, now.damaged);
@@ -234,7 +267,7 @@ namespace LLASO.Sorting
                 return;
             }
             if (item == null) return;
-            if (step == Step.Asking && lessons.Knows(lessons.Current))       // researched while the question was open
+            if (step == Step.Asking && Can(lessons.Current))                  // researched while the question was open, or Charlie came
             {
                 step = Step.Scanning;
                 until = Time.time;
@@ -244,12 +277,12 @@ namespace LLASO.Sorting
             if (step == Step.Scanning)
             {
                 Lesson lesson = lessons.Current;
-                alone = lessons.Knows(lesson);
+                alone = Can(lesson);
                 if (alone)
                 {
                     step = Step.Answered;
                     until = Time.time + Seconds(aloneTime, true);
-                    Say(item.damaged ? "Damaged. I'm sending it back." : lesson.name + ". I know this one.", Tone.Good);
+                    Say(item.damaged ? "Damaged. I'm sending it back." : lesson.name + (lessons.Knows(lesson) ? ". I know this one." : ". Thanks, Charlie!"), Tone.Good);
                 }
                 else
                 {
@@ -279,7 +312,7 @@ namespace LLASO.Sorting
         // The buttons on the screen, and the keys 1 to 5. Can also be called from other scripts.
         public void Pick(string choice)
         {
-            if (step != Step.Asking || lessons.tried.Contains(choice)) return;
+            if (step != Step.Asking || says == StationPower.Words || lessons.tried.Contains(choice)) return;
             Lesson lesson = lessons.Current;
             bool learned;
             Answer answer = lessons.Try(choice, out learned);

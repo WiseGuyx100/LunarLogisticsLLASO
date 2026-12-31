@@ -64,7 +64,7 @@ namespace LLASO.Robots
         public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
         public RobotPower Power { get; private set; }           // its battery
         bool errand;                                            // it goes to charge, or to a station in the hangar
-        bool Off { get { return bot.IsControlled || (Health != null && Health.Broken); } }       // it can't work now
+        bool Off { get { return bot.IsControlled || (Health != null && (Health.Broken || Health.Lifted)); } }       // it can't work now
 
         // For saved games (LLASO_Save): everything Delta has learned, as text. Load with an empty text makes it forget everything.
         [System.Serializable] class Memory { public RobotLesson lesson; public CartHabits habits; }

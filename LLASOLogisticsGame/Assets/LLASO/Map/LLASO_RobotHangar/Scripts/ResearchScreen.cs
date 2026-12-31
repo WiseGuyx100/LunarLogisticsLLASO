@@ -210,7 +210,7 @@ namespace LLASO.RobotHangar
                 foreach (string other in u.shuts)
                 {
                     Upgrade o = ResearchTree.Of(other);
-                    if (o == null || !places.ContainsKey(o) || places[o].y <= places[u].y || Array.IndexOf(o.shuts, u.id) < 0) continue;
+                    if (o == null || !ResearchTree.Locks(u, hangar.Knows) || !places.ContainsKey(o) || places[o].y <= places[u].y || Array.IndexOf(o.shuts, u.id) < 0) continue;
                     float x = places[u].center.x, y = (places[u].yMax + NameHigh + places[o].y) * 0.5f + 2f;
                     float room = places[o].y - places[u].yMax - NameHigh;           // three above each other leave less for it
                     Look.Text("Or", f, font, x - 40f, y - 16f, 80f, 32f, "or", Mathf.Clamp(room + 6f, 22f, 34f), Look.Soft, TextAlignmentOptions.Center);
@@ -249,7 +249,7 @@ namespace LLASO.RobotHangar
                 edge = Picture("Edge", t, 0f, 0f, s, s, "ui_edge", has || can ? color : open ? Color.Lerp(Off, color, 0.45f) : Off);
             }
             float p = Mathf.Max(16f, Mathf.Round(s * 0.62f / 16f) * 16f), q = Mathf.Round((s - p) * 0.5f), k = Mathf.Min(1f, s / 80f);       // whole pixels stay sharp
-            Picture("Picture", t, q, has ? q : q - 5f * k, p, p, u.picture, shut ? new Color(0.2f, 0.2f, 0.27f) : has || can ? Color.white : u.max ? new Color(0.8f, 0.8f, 0.84f) : open ? new Color(0.72f, 0.72f, 0.8f) : new Color(0.45f, 0.45f, 0.55f));
+            Picture("Picture", t, q, has ? q : q - 5f * k, p, p, u.picture, shut || (has && !hangar.Active(u.id)) ? new Color(0.2f, 0.2f, 0.27f) : has || can ? Color.white : u.max ? new Color(0.8f, 0.8f, 0.84f) : open ? new Color(0.72f, 0.72f, 0.8f) : new Color(0.45f, 0.45f, 0.55f));
             Clickable(edge, () => { chosen = u; chosenRobot = null; Choose(); });
             if (u.max && !shut)
                 for (int i = 0; i < 4; i++)
@@ -258,6 +258,13 @@ namespace LLASO.RobotHangar
                     RawImage star = Picture("Twinkle", t, 0f, 0f, z, z, "ui_star", new Color(1f, 0.95f, 0.7f));
                     twinkles.Add(new Twinkle { on = Middle(star.gameObject, new Vector2(i % 2 == 0 ? s * 0.06f : s * 0.94f, i < 2 ? s * (0.1f + 0.2f * i) : s * (1.2f - 0.15f * i))), shift = i * 0.27f + at.y * 0.01f });
                 }
+            bool choice = hangar.Switchable(u), on = hangar.Active(u.id);
+            if (choice)                                              // it clashes with another one: is it on?
+            {
+                float w = 64f * k, h = 34f * k;
+                Look.Box("Switch", t, (s - w) * 0.5f, s - 19f * k, w, h, on ? Look.Green : Look.Dim);
+                Look.Text("On", t, font, (s - w) * 0.5f, s - 20f * k, w, h, on ? "ON" : "OFF", 36f * k, on ? Look.Black : Look.Soft, TextAlignmentOptions.Center);
+            }
             if (has) Picture("Check", t, s - 30f * k, -10f * k, 40f * k, 40f * k, "ui_check", Color.white);
             else if (shut) Picture("Shut", t, s - 30f * k, -10f * k, 40f * k, 40f * k, "ui_shut", Color.white);
             else
@@ -354,9 +361,18 @@ namespace LLASO.RobotHangar
             string more = one.robot + (one.max ? "   Max Upgrade" : "");
             if (by != null) more += "   Locked out by " + by.name;
             else if (!open && !has) more += "   Needs: " + string.Join(", ", Array.ConvertAll(one.needs, NameOf)) + string.Join(" or ", Array.ConvertAll(one.needsOne, NameOf));
-            else if (!has && one.shuts.Length > 0) more += "   Locks out " + string.Join(", ", ShutWith(one));
+            else if (hangar.Switchable(one)) more += "   Can't work together with " + string.Join(", ", hangar.ClashesWith(one).ConvertAll(o => o.name));
+            else if (!has && one.shuts.Length > 0 && ResearchTree.Locks(one, hangar.Knows)) more += "   Locks out " + string.Join(", ", ShutWith(one));
             Look.Text("More", t, font, textX, 208f, wide - textX - 24f, 38f, more, 36f, (open || has) && by == null ? color : Look.Warning);
             float x = right;
+            if (has && hangar.Switchable(one))
+            {
+                bool on = hangar.Active(one.id);
+                Picture("Check", t, x + 24f, 42f, 64f, 64f, "ui_check", on ? Color.white : new Color(0.35f, 0.33f, 0.38f));
+                Look.Text("Done", t, font, x + 100f, 42f, 320f, 64f, on ? "Is ON" : "Is OFF", 56f, on ? Look.Green : Look.Soft);
+                HangarPanel.Press(t, font, x, 128f, 408f, 80f, on ? Look.Dim : Look.Purple, on ? "Turn it off" : "Turn it on", 52f, () => { hangar.Toggle(one); Draw(); });
+                return;
+            }
             if (has)
             {
                 Picture("Check", t, x + 24f, 94f, 64f, 64f, "ui_check", Color.white);
@@ -412,7 +428,7 @@ namespace LLASO.RobotHangar
 
         // ---------------------------------------------------------------- while it is open
 
-        string State() { return hangar.Points + " " + hangar.BestLoad + " " + hangar.Unlimited; }        // a new one draws everything again
+        string State() { return hangar.Points + " " + hangar.BestLoad + " " + hangar.Unlimited + " " + hangar.Offs; }        // a new one draws everything again
 
         // A few times each second. Robots go on loading while the player looks at the tree.
         public void Refresh()

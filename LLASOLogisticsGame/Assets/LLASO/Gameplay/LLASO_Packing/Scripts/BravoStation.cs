@@ -108,7 +108,9 @@ namespace LLASO.Packing
         [NonSerialized] public float faster = 1f;               // 1.5 scans 50% faster
 
         // How fast the scanner works. Charlie makes it faster when it is close.
-        public float Speed { get { return faster * (place != null ? SupportRobot.Boost(place.position) : 1f); } }
+        public float Speed { get { return faster * (place != null ? SupportRobot.Boost(place.position) : 1f) * (CharlieDoesIt ? 1f : StationPower.Factor(Name)); } }
+        // One for All: Charlie is close, and checks every size.
+        bool CharlieDoesIt { get { return place != null && CharlieHands.Covers(place.position); } }
 
         // It knows that size. That it inspects it alone is another question: AlwaysAsks.
         public bool Knows(CtbKind kind) { return knowsAll || LessonOf(kind).known; }
@@ -205,7 +207,7 @@ namespace LLASO.Packing
         public bool Passes(CtbBag b)
         {
             if (b == bag && step == Step.Done) return Time.time >= until;
-            if (!AlwaysAsks && Knows(b.Kind)) return true;
+            if (!AlwaysAsks && (Knows(b.Kind) || CharlieDoesIt)) return true;
             if (b != bag) Ask(b);
             return false;
         }
@@ -397,6 +399,7 @@ namespace LLASO.Packing
         {
             if (step == Step.Done || Time.time < glad) return "Approved!";
             if (bag != null) return "Check this CTB, please!";
+            if (StationPower.Empty(Name) && !CharlieDoesIt) return StationPower.Words;
             if (belt.Blocked) return "Take that CTB away, please!";
             return belt.Scanning ? "Scanning..." : AlwaysAsks ? "You do your own thing" : Knowledge(Known);
         }
@@ -411,6 +414,9 @@ namespace LLASO.Packing
             if (bag == null || open || place == null) return float.PositiveInfinity;
             return RobotTalk.Distance(place, new Vector3(0f, Size.y * 0.5f, 0f), Size, view, reach);
         }
+
+        // For a battery: also when it doesn't need the player.
+        public float Away(Ray view, float reach) { return open || place == null ? float.PositiveInfinity : RobotTalk.Distance(place, new Vector3(0f, Size.y * 0.5f, 0f), Size, view, reach); }
 
         public bool Answers { get { return true; } }
         public string Prompt { get { return "Check it with " + Name; } }

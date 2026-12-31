@@ -38,11 +38,12 @@ namespace LLASO.Robots
         public string Name { get; private set; }
         public Transform Robot { get; private set; }
         public Pose2 Station { get; private set; }              // where it stands to charge
-        public float Level { get; private set; }                // 0 is empty, 1 is full
+        public float Level { get; private set; }                // 0 is empty, 1 is full. More than 1 after Charlie's "Retirement"
         public bool Low { get { return Level <= lowAt; } }
         public bool Charging { get; private set; }
         public float ChargeProgress { get { return Charging ? Level : 0f; } }
-        public bool Steered { get { return control.IsControlled; } }
+        public bool Steered { get { return control.IsControlled || Lifted; } }
+        public bool Lifted { get { Breakable b = Breakdowns.Find(Name); return b != null && b.Lifted; } }        // the player carries it (PlayerHands)
 
         // For upgrades: driving, the pace with a load, the size of the battery, how fast it runs down, how rarely it breaks down, how quickly it is repaired.
         public float Speed = 1f, Work = 1f, Size = 1f, Drain = 1f, Sturdy = 1f, Mend = 1f;
@@ -56,7 +57,9 @@ namespace LLASO.Robots
         public bool Working { get { return Busy && works != null && works(); } }       // with a load, not only on its way
         public bool Driving { get { return moving > 0f; } }
         public bool Fetching { get; private set; }              // it is on its way to its station because it is low
-        public void Give(float amount) { if (Unlimited) before = Mathf.Clamp01(before + amount); else Level = Mathf.Clamp01(Level + amount); }
+        // "over": also more than fits in. Without that it never gets less, when it has too much already.
+        public void Give(float amount, bool over = false) { if (Unlimited) before = Added(before, amount, over); else Level = Added(Level, amount, over); }
+        static float Added(float level, float amount, bool over) { return Mathf.Max(0f, over || amount < 0f ? level + amount : Mathf.Max(level, Mathf.Min(1f, level + amount))); }
         // Charlie is on the way, so it can go on working. Call it again and again while that is true.
         public void HelpComes() { helpUntil = Time.time + 0.5f; }
         float helpUntil;
@@ -120,7 +123,7 @@ namespace LLASO.Robots
             {
                 Charging = Level < (Charging ? 1f : 0.98f);
                 if (Charging) Level = Mathf.Min(1f, Level + dt / ChargeSeconds);
-                if (Unlimited) before = Mathf.Min(1f, before + dt / ChargeSeconds);
+                if (Unlimited) before = Added(before, dt / ChargeSeconds, false);
                 return;
             }
             Charging = false;
@@ -129,7 +132,7 @@ namespace LLASO.Robots
             Level = Mathf.Max(0f, Level - dt * use * Mathf.Max(0f, Drain) / (WorkMinutes * 60f * Holds));
         }
 
-        public void Refill() { Level = 1f; if (Unlimited) before = 1f; }
+        public void Refill() { Level = Mathf.Max(1f, Level); if (Unlimited) before = Mathf.Max(1f, before); }
         public void RunDown() { if (Unlimited) before = Mathf.Min(before, 0.08f); else Level = Mathf.Min(Level, 0.08f); }          // for the test menu
 
         // Bravo's Nanomachines: as long as it holds an inspected CTB its battery is full, and nothing is used. When it lets go it has
@@ -145,7 +148,7 @@ namespace LLASO.Robots
         {
             bool now = Time.time < holdsUntil && CtbUpgrades.Nanomachines;
             if (now == Unlimited) return;
-            if (now) { before = Level; Level = 1f; }
+            if (now) { before = Level; Level = Mathf.Max(1f, Level); }
             else { Level = before; before = -1f; }
         }
 
@@ -336,7 +339,7 @@ namespace LLASO.Robots
         // ---------------------------------------------------------------- saved games (RobotStates)
 
         public Action<RobotState> keep, back;
-        public void Has(float level) { before = -1f; Level = Mathf.Clamp01(level); }
+        public void Has(float level) { before = -1f; Level = Mathf.Max(0f, level); }
 
         // To its station. When that is a narrow place: first to where it is free, and then straight back into it.
         public IEnumerator Park(RobotDriver driver)
@@ -364,8 +367,9 @@ namespace LLASO.Robots
             Box(new Rect(x - 14f * u, y - 14f * u, wide + 28f * u, 54f * u), Purple);
             Box(new Rect(x - 10f * u, y - 10f * u, wide + 20f * u, 46f * u), Dark);
             int lit = BlocksOf(Level);
-            for (int i = 0; i < Blocks; i++) Box(new Rect(x + i * (w + gap), y, w, 26f * u), i >= lit ? Off : Low ? Red : Unlimited ? Gold : Green);
+            for (int i = 0; i < Blocks; i++) Box(new Rect(x + i * (w + gap), y, w, 26f * u), i >= lit ? Off : Low ? Red : Unlimited || Level > 1.005f ? Gold : Green);
             string words = Unlimited ? "Nanomachines: unlimited energy" : Charging ? "Charging" : Low ? "Battery low. Charge it in the hangar." : "";
+            if (words == "" && Level > 1.005f) words = Mathf.RoundToInt(Level * 100f) + "%";
             if (words != "") CartStation.Line(words, null, y - 70f * u, 26f * u, 50f * u);
         }
 

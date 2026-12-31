@@ -23,7 +23,7 @@ namespace LLASO.RobotHangar
     [DefaultExecutionOrder(-198)]           // before CartStation and the player's own hands
     public partial class HangarStations : MonoBehaviour
     {
-        public const int Version = 11;
+        public const int Version = 12;
         const string RootName = "LLASO_RobotHangar";
         const float Reach = 2.6f;
 
@@ -236,17 +236,20 @@ namespace LLASO.RobotHangar
             HangarRobot robot = null;
             HangarItem item = null;
             float near = float.PositiveInfinity;
+            StationPower.Cell cell = null;
+            if (Carried != null && Carried.Kind == Thing.Battery) cell = StationPower.LookedAt(view, Mathf.Max(reach, 3.5f), out near);        // these don't drive to a charger
             if (Carried != null)
                 foreach (HangarRobot r in Robots)
                 {
                     float d = r.Distance(view, reach);
-                    if (d < near) { near = d; robot = r; }
+                    if (d < near) { near = d; robot = r; cell = null; }
                 }
             foreach (HangarItem i in Items)
             {
                 float d = i.Distance(view, reach);
-                if (d < near) { near = d; item = i; robot = null; }
+                if (d < near) { near = d; item = i; robot = null; cell = null; }
             }
+            if (cell != null) { WithStation(cell); return; }
             if (robot != null) { WithRobot(robot); return; }
             if (item != null) { AtShelf(item); return; }
             AtMachine(view, reach);
@@ -308,6 +311,21 @@ namespace LLASO.RobotHangar
                     else Say("Repair " + r.Name + " with the " + i.Name, () => Repair(r));
                     break;
             }
+        }
+
+        // Alpha, Bravo, Golf and Bob need batteries after "What doesn't kill you...".
+        void WithStation(StationPower.Cell c)
+        {
+            if (c.level > 0.97f) { Say(c.name + "'s battery is full.", null); return; }
+            Say("Give " + c.name + " the battery, it has " + Percent(c.level), () =>
+            {
+                HangarItem battery = Carried;
+                c.Fill();
+                PutBack();
+                battery.Charge = 0f;
+                Sparkle(c.at(), "glow_green");
+                Tell(c.name + " is full of power again.", 3f);
+            });
         }
 
         void GiveBattery(HangarRobot r)

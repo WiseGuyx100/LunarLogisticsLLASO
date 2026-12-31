@@ -12,7 +12,7 @@ namespace LLASO.Orders
     // What is for sale comes from the item catalog (CSV), the texts next to the picture from Resources/SupplyDescriptions.txt.
     public class SupplyShop : MonoBehaviour
     {
-        public const int Version = 5;       // shown in the Console, so everybody can see which one is running
+        public const int Version = 6;       // shown in the Console, so everybody can see which one is running
 
         [Header("Desktop pieces")]
         public GameObject mainPanels;
@@ -167,6 +167,7 @@ namespace LLASO.Orders
             ClearList("DAY " + which);
             CountPacked();
             AddRow("< ALL SUPPLIES", Empty, "", ShowGroups);
+            if (Robots.PlayerBuffs.Works && Missing(which).Count > 0) AddRow("ORDER ALL OF DAY " + which, WholeDay, "x" + Missing(which).Count, () => OrderDay(which));
             foreach (Supply s in supplies)
             {
                 if (s.days[which] == 0) continue;
@@ -175,6 +176,31 @@ namespace LLASO.Orders
                 RefreshRow(supply);
             }
             Select(null);
+        }
+
+        // ---- the whole day at once (Charlie's "Machine Love")
+
+        static readonly Color WholeDay = new Color32(255, 210, 60, 255);
+
+        List<Supply> Missing(int which)
+        {
+            var list = new List<Supply>();
+            foreach (Supply s in supplies) for (int i = Ordered(s)[which]; i < s.days[which]; i++) list.Add(s);
+            return list;
+        }
+
+        // It doesn't matter how many trucks that takes: they come one after the other, like the ones Alpha orders.
+        public void OrderDay(int which)
+        {
+            DeliveryManager deliveries = DeliveryManager.Instance;
+            if (!Robots.PlayerBuffs.Works || deliveries == null || !deliveries.Ready) return;
+            List<Supply> list = Missing(which), paid = new List<Supply>();
+            foreach (Supply s in list) if (Pay(s.price)) paid.Add(s);
+            int first = which;                                  // the day that is packed first gets them, as always
+            foreach (int d in MissionDays.InOrder) if (Missing(d).Exists(s => s.days[which] > 0)) { first = d; break; }
+            if (paid.Count > 0) deliveries.OrderForAlpha(paid);
+            ShowDay(which);
+            statusText.text = paid.Count == 0 ? "INSUFFICIENT FUNDS" : "ORDER PLACED: " + paid.Count + (paid.Count == 1 ? " ITEM" : " ITEMS") + " FOR DAY " + which + (first != which ? ". DAY " + first + " GETS THEM FIRST" : "") + (paid.Count < list.Count ? ". NO MONEY FOR THE REST" : "");
         }
 
         // How many are ordered for each day. What is in the truck now counts too when "withTruck" is on.

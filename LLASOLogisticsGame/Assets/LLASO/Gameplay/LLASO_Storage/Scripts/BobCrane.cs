@@ -608,7 +608,7 @@ namespace LLASO.Storage
         float Haul { get { return hoisted != null && hoisted.ctb != null ? CtbUpgrades.Pace(new[] { hoisted.ctb }, CtbUpgrades.BobHalf) : 1f; } }
 
         // Charlie stands under him: faster, as long as nobody drives him.
-        float Boost { get { return driven ? 1f : SupportRobot.Boost(tip); } }
+        float Boost { get { return StationPower.Factor(Name) * (driven ? 1f : SupportRobot.Boost(tip)); } }
 
         // Charlie called him to a broken robot. He doesn't go home first.
         bool Called
@@ -634,6 +634,7 @@ namespace LLASO.Storage
             if (RobotDriver.Halted) return "HALTED";
             if (waitsForPerson) return "Step aside, please";
             if (Time.time < gladUntil) return "Got it!";
+            if (StationPower.Empty(Name)) return StationPower.Words;
             if (driven) return "You drive";
             if (BrokenOne() != null && !rescue.known) return Breakdowns.Broken.name + " needs help";
             if (!lesson.known && doing == "") return "Watching: " + lesson.inARow + " of " + lesson.need;

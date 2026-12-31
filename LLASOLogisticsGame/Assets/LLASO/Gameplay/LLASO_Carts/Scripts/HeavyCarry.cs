@@ -24,6 +24,7 @@ namespace LLASO.Carts
         const float NoWeight = 4f;              // kg that nobody feels
         const float HalfSpeedAt = 32f;          // this many kg more, and the player walks half as fast
         const float Slowest = 0.24f;            // of the normal speed
+        const float Robotic = 0.2f;             // of the weight, with Charlie's "Machine Love"
         const float NoRunning = 15f;            // kg from which running is walking
         const float CartEmpty = 0.9f, CartFull = 0.5f, RackFull = 0.42f;
         const float SeeThrough = 0.35f;         // how solid a big thing still looks, 1 = not see-through
@@ -118,7 +119,7 @@ namespace LLASO.Carts
             else if (body != null)
             {
                 CtbBag ctb = body.GetComponent<CtbBag>();
-                float kg = CtbUpgrades.Felt(body), slow = PaceWith(ctb != null ? kg + NoWeight : kg);       // every CTB is felt, even a 1U
+                float kg = CtbUpgrades.Felt(body) * (Robots.PlayerBuffs.Works ? Robotic : 1f), slow = PaceWith(ctb != null ? kg + NoWeight : kg);       // every CTB is felt, even a 1U
                 if (CtbUpgrades.Lifts(ctb)) SetPace(CtbUpgrades.Quick, true, 1f);
                 else SetPace(slow, kg < NoRunning, Mathf.Lerp(0.4f, 1f, slow));
             }
@@ -265,6 +266,8 @@ namespace LLASO.Carts
         void SetPace(float part, bool running, float jumping)
         {
             if (walker == null) return;
+            bool free = part == 1f;
+            part *= Robots.PlayerBuffs.Speed;                   // "Machine Love"
             if (pace == 1f)
             {
                 if (part == 1f) return;
@@ -274,7 +277,7 @@ namespace LLASO.Carts
                 jump0 = jump != null ? (float)jump.GetValue(walker) : 0f;
             }
             pace = part;
-            if (part == 1f) { running = true; jumping = 1f; }
+            if (free) { running = true; jumping = 1f; }
             walk.SetValue(walker, walk0 * part);
             run.SetValue(walker, (running ? run0 : walk0) * part);
             if (crouch != null) crouch.SetValue(walker, crouch0 * part);

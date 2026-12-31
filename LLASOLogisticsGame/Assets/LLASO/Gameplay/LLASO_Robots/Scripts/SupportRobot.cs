@@ -14,9 +14,10 @@ using UnityEngine;
 namespace LLASO.Robots
 {
     // Charlie looks after the other robots:
-    //   robots near it work 1.5 times as fast. A ring on the floor shows how far that reaches
+    //   robots near it work 1.5 times as fast (they don't drive faster). A ring on the floor shows how far that reaches
     //   a robot whose battery is running out gets some of Charlie's own power
     //   its camera finds out what is wrong with a broken robot, which makes the repair twice as fast
+    // Its branch of the research tree changes a lot of that: CharlieUpgrades has the numbers.
     // When a robot breaks down, it calls Bob and Foxtrot from anywhere. So Foxtrot already waits at the rescue pad when Bob gets there.
     //
     // By itself it drives to where it is needed most, and stands where nobody has to drive around it. It also helps while
@@ -24,14 +25,13 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(218)]
     public class SupportRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 3;
+        public const int Version = 4;
         public const string Name = "Charlie";
         public static SupportRobot Instance { get; private set; }
 
         // ---- the numbers to play with ----
-        public const float Near = 9f;                           // metres around it where the others work faster
+        public const float Near = CharlieUpgrades.Near;         // metres around it where the others work faster, without upgrades
         public const float Close = 6f;                          // metres: from here it lends power, and its camera sees what is wrong
-        public const float Faster = 1.5f;                       // how fast robots work there
         const float LendBelow = 0.3f, LendUpTo = 0.8f;          // a battery that low gets power, until it is that full
         const float LendSpeed = 0.25f;                          // of a normal battery, each second
         const float Battery = 2f;                               // its own battery holds twice as much
@@ -67,8 +67,34 @@ namespace LLASO.Robots
         // Is it there for the others? Also while the player steers it.
         public bool Helps { get { return robot != null && robot.gameObject.activeInHierarchy && !Health.Broken && (!onBreak || Power.Steered) && Power.Level > 0.02f && !RobotDriver.Halted; } }
 
-        // How fast a robot works that stands there: 1.5 when Charlie is close, else 1. Every robot asks this.
-        public static float Boost(Vector3 at) { return Instance != null && Instance.Helps && Flat(at - Instance.robot.position) < Near ? Faster : 1f; }
+        // Is that place close enough to Charlie, and does it help right now?
+        public static bool Covers(Vector3 at) { return Instance != null && Instance.Helps && Flat(at - Instance.robot.position) < CharlieUpgrades.Reach; }
+
+        // How fast a robot works that stands there. Every robot asks this. It is about work only, nobody drives faster because of it.
+        public static float Boost(Vector3 at) { return Instance == null ? 1f : CharlieUpgrades.Alone * (Covers(at) ? CharlieUpgrades.Work(Instance.Crew) : 1f); }
+
+        // How fast a robot drives, times its usual speed. "What doesn't kill you...": the emptier its battery, the faster.
+        public static float Haste(Transform who)
+        {
+            if (!CharlieUpgrades.Kill || Instance == null || who == Instance.robot || !Covers(who.position)) return 1f;
+            foreach (RobotPower p in RobotPower.All) if (p.Robot == who) return 1f + CharlieUpgrades.Desperate * (1f - Mathf.Clamp01(p.Own));
+            return 1f;
+        }
+
+        // Major: nobody breaks down next to it.
+        public static bool Protects(Vector3 at) { return CharlieUpgrades.Major && Covers(at); }
+
+        // How many robots are near it, busy or not. For LLASO Company.
+        public int Crew { get; private set; }
+        float nextCount;
+
+        void CountCrew()
+        {
+            if (Time.time < nextCount || workers == null) return;
+            nextCount = Time.time + 0.25f;
+            Crew = 0;
+            foreach (Worker w in workers) if (w.there() && Covers(w.at())) Crew++;
+        }
 
         static float Flat(Vector3 v) { return new Vector2(v.x, v.z).magnitude; }
 
@@ -89,7 +115,7 @@ namespace LLASO.Robots
             r.body = body;
             r.SetUp(bot, font);
             Instance = r;
-            Debug.Log("Charlie: support version " + Version + " is running. Robots within " + Near + " m of it work " + Faster + " times as fast.");
+            Debug.Log("Charlie: support version " + Version + " is running. Robots within " + Near + " m of it work " + CharlieUpgrades.Faster + " times as fast.");
             return true;
         }
 
@@ -106,12 +132,21 @@ namespace LLASO.Robots
             Material plain = cube.GetComponent<MeshRenderer>().sharedMaterial;
             sign = new RobotSign(robot, Name, SignHeight(size), 0, plain, font, transform, true);
             ring = new Ring(transform, plain, new Color32(141, 58, 219, 255), Near);
+            gameObject.AddComponent<StationPower>();
+            gameObject.AddComponent<PlayerBuffs>();
+            Hands = gameObject.AddComponent<CharlieHands>();
+            Hands.charlie = robot;
+            Hands.head = size.max.y * 0.8f;
+            Hands.stream = new Stream(transform, plain, new Color32(255, 210, 60, 255));
+            Hands.second = new Stream(transform, plain, new Color32(255, 210, 60, 255));
             power = new Stream(transform, plain, new Color32(10, 214, 0, 255));
             look = new Stream(transform, plain, new Color32(27, 81, 223, 255));
             cube.SetActive(false);
             Destroy(cube);
             RobotTalk.All.Add(this);
         }
+
+        public CharlieHands Hands { get; private set; }         // One for All
 
         static float SignHeight(Bounds size) { return size.max.y + 0.4f; }
 
@@ -137,6 +172,9 @@ namespace LLASO.Robots
             StopAllCoroutines();
             LendsTo = null;
             LooksAt = null;
+            Crew = 0;
+            if (Hands != null) Hands.StartFresh();
+            if (PlayerHands.Instance != null) PlayerHands.Instance.StartFresh();
             workers = null;                                     // they are found again in the next frame
             second = 0;
             nextSecond = 0f;
@@ -157,6 +195,7 @@ namespace LLASO.Robots
         {
             if (sign != null) sign.Remove();
             if (ring != null) ring.Remove();
+            if (Hands != null) { Hands.stream.Remove(); Hands.second.Remove(); }
             if (power != null) power.Remove();
             if (look != null) look.Remove();
             RobotTalk.All.Remove(this);
@@ -169,11 +208,13 @@ namespace LLASO.Robots
         {
             if (robot == null) return;
             Watch();
+            CountCrew();
             if (Helps)
             {
                 Call();
                 Examine();
                 Lend();
+                Recharge();
                 LookForStuck();
             }
             else { LendsTo = null; LooksAt = null; }
@@ -222,10 +263,22 @@ namespace LLASO.Robots
             Lent += give;
         }
 
+        // Lieutenant: everybody near it slowly gets more power. Retirement: faster, and more than fits in.
+        void Recharge()
+        {
+            float each = CharlieUpgrades.RechargeSpeed * Time.deltaTime;
+            if (each <= 0f) return;
+            foreach (RobotPower p in RobotPower.All)
+                if (p != Power && p.Robot.gameObject.activeInHierarchy && !p.Broken && Covers(p.Robot.position)) p.Give(each / p.Holds, CharlieUpgrades.Retirement);
+            if (!StationPower.On) return;
+            foreach (StationPower.Cell c in StationPower.Instance.cells)
+                if (c.there() && Covers(c.at()) && (CharlieUpgrades.Retirement || c.level < 1f)) c.level = CharlieUpgrades.Retirement ? c.level + each : Mathf.Min(1f, c.level + each);
+        }
+
         // Not one that stands at its station anyway, or is nearly there.
         bool CanLend(RobotPower p, float below)
         {
-            return p != null && p != Power && p.Robot != null && p.Robot.gameObject.activeInHierarchy && p.Level < below && !p.Charging && !p.Broken && Power.Level > Keep + 0.005f &&
+            return CharlieUpgrades.Lends && p != null && p != Power && p.Robot != null && p.Robot.gameObject.activeInHierarchy && p.Level < below && !p.Charging && !p.Broken && Power.Level > Keep + 0.005f &&
                    Pose2.Of(p.Robot).Distance(p.Station) > (p.Fetching ? 8f : 1f);
         }
 
@@ -257,7 +310,7 @@ namespace LLASO.Robots
         {
             public string name;
             public Func<Vector3> at;
-            public Func<bool> busy;
+            public Func<bool> busy, there;
             public readonly Vector3[] was = new Vector3[Memory];
             public readonly bool[] worked = new bool[Memory];
         }
@@ -275,11 +328,12 @@ namespace LLASO.Robots
             {
                 if (p == Power) continue;
                 RobotPower one = p;
-                all.Add(new Worker { name = p.Name, at = () => one.Robot.position, busy = () => one.Robot.gameObject.activeInHierarchy && one.Working && !one.Fetching && !one.Visiting });
+                all.Add(new Worker { name = p.Name, at = () => one.Robot.position, there = () => one.Robot != null && one.Robot.gameObject.activeInHierarchy, busy = () => one.Robot.gameObject.activeInHierarchy && one.Working && !one.Fetching && !one.Visiting });
             }
-            if (BobCrane.Instance != null) all.Add(new Worker { name = BobCrane.Name, at = () => BobCrane.Instance.Hook, busy = () => BobCrane.Instance != null && !BobCrane.Instance.IsControlled && !BobCrane.Instance.NothingToDo });
-            if (GolfRobot.Instance != null) all.Add(new Worker { name = GolfRobot.Name, at = () => GolfRobot.Instance.Place, busy = () => GolfRobot.Instance != null && GolfRobot.Instance.Works && GolfRobot.Instance.Doing != "" });
-            if (AlphaStation.Instance != null && DeliveryManager.Instance != null) all.Add(new Worker { name = "Alpha", at = () => DeliveryManager.Instance.InspectionPoint, busy = () => DeliveryManager.Instance != null && DeliveryManager.Instance.UnderAlpha() != null && !AlphaStation.Instance.IsAsking });
+            if (BobCrane.Instance != null) all.Add(new Worker { name = BobCrane.Name, at = () => BobCrane.Instance.Hook, there = () => BobCrane.Instance != null, busy = () => BobCrane.Instance != null && !BobCrane.Instance.IsControlled && !BobCrane.Instance.NothingToDo });
+            if (GolfRobot.Instance != null) all.Add(new Worker { name = GolfRobot.Name, at = () => GolfRobot.Instance.Place, there = () => GolfRobot.Instance != null, busy = () => GolfRobot.Instance != null && GolfRobot.Instance.Works && GolfRobot.Instance.Doing != "" });
+            if (AlphaStation.Instance != null && DeliveryManager.Instance != null) all.Add(new Worker { name = "Alpha", at = () => DeliveryManager.Instance.InspectionPoint, there = () => DeliveryManager.Instance != null, busy = () => DeliveryManager.Instance != null && DeliveryManager.Instance.UnderAlpha() != null && !AlphaStation.Instance.IsAsking });
+            if (BravoStation.Instance != null && PackingBelt.Instance != null && PackingBelt.Instance.Machine != null) all.Add(new Worker { name = BravoStation.Name, at = () => PackingBelt.Instance.Machine.position, there = () => PackingBelt.Instance != null && PackingBelt.Instance.Machine != null, busy = () => PackingBelt.Instance != null && PackingBelt.Instance.Machine != null && PackingBelt.Instance.Scanning && !BravoStation.Instance.IsAsking });
             return all;
         }
 
@@ -309,7 +363,7 @@ namespace LLASO.Robots
         // How much of the others' work in the last minute was close enough to this place. One robot that worked all the time there is 1.
         float Worth(float x, float z)
         {
-            const float close = Near - 0.6f;
+            float close = CharlieUpgrades.Reach - 0.6f;
             int n = 0;
             if (workers == null) return 0f;
             foreach (Worker w in workers)
@@ -550,7 +604,7 @@ namespace LLASO.Robots
         string Watching()
         {
             names.Clear();
-            if (workers != null) foreach (Worker w in workers) if (w.busy() && Flat(w.at() - robot.position) < Near) names.Add(w.name);
+            if (workers != null) foreach (Worker w in workers) if (w.busy() && Flat(w.at() - robot.position) < CharlieUpgrades.Reach) names.Add(w.name);
             if (names.Count == 0) return Time.time - lastAt < 3f ? lastWords : "";       // they only stop for a moment
             lastAt = Time.time;
             return lastWords = names.Count > 2 ? "Helping " + names.Count + " robots" : "Helping " + string.Join(" and ", names);
@@ -604,7 +658,7 @@ namespace LLASO.Robots
             yield return driver.Look();
             avoid.RemoveAll(a => a.w < Time.time);
             RobotMap map = driver.Map;
-            float need = driver.Alone.Reach + 0.1f, far = best ? Near : Close - 1.2f;
+            float need = driver.Alone.Reach + 0.1f, far = best ? Mathf.Min(CharlieUpgrades.Reach, CharlieUpgrades.Far) : Close - 1.2f;
             Bounds around = new Bounds(at, new Vector3(far * 2f, 0f, far * 2f));
             if (best)
             {
@@ -666,7 +720,7 @@ namespace LLASO.Robots
         {
             Vector3 sum = Vector3.zero;
             int n = 0;
-            foreach (Worker w in workers) for (int i = 0; i < Memory; i++) if (w.worked[i] && Flat(w.was[i] - p.At(0f)) < Near) { sum += w.was[i]; n++; }
+            foreach (Worker w in workers) for (int i = 0; i < Memory; i++) if (w.worked[i] && Flat(w.was[i] - p.At(0f)) < CharlieUpgrades.Reach) { sum += w.was[i]; n++; }
             return n > 0 ? sum / n : robot.position;
         }
 
@@ -690,7 +744,7 @@ namespace LLASO.Robots
             sign.Hide(Power.Steered);
             if (!Power.Steered) sign.Show(Words(), 0, Power);
             bool somebody = Helps && !Power.Charging && Watching() != "";
-            ring.Show(robot.position, Helps && (Off || somebody || LendsTo != null || LooksAt != null), RobotDriver.Halted ? 0f : Time.deltaTime);
+            ring.Show(robot.position, Helps && !CharlieUpgrades.Colonel && (CharlieUpgrades.ShowsReach || Off || somebody || LendsTo != null || LooksAt != null), RobotDriver.Halted ? 0f : Time.deltaTime, CharlieUpgrades.Reach / Near);
             Vector3 head = robot.position + Vector3.up * (size.max.y * 0.8f);
             power.Show(LendsTo != null, head, LendsTo != null ? LendsTo.Robot.position + Vector3.up * 0.7f : head);
             look.Show(LooksAt != null, LooksAt != null ? LooksAt.Middle : head, head);
@@ -708,6 +762,7 @@ namespace LLASO.Robots
             }
             if (LooksAt != null) return "Checking " + LooksAt.name;
             if (LendsTo != null) return "Lending power to " + LendsTo.Name;
+            if (Hands != null && Hands.Says != "") return Hands.Says;
             if (doing != "") return doing;
             if (onBreak) return "On a break";
             if (Power.Charging) return "Charging";
@@ -740,7 +795,7 @@ namespace LLASO.Robots
             return says == "" ? "Ready" : says;
         }
 
-        static readonly Color Green = new Color32(10, 214, 0, 255), Red = new Color32(255, 92, 92, 255), Dark = new Color32(14, 12, 24, 225), Purple = new Color32(141, 58, 219, 255), Grey = new Color32(70, 62, 96, 255);
+        static readonly Color Gold = new Color32(255, 210, 60, 255), Green = new Color32(10, 214, 0, 255), Red = new Color32(255, 92, 92, 255), Dark = new Color32(14, 12, 24, 225), Purple = new Color32(141, 58, 219, 255), Grey = new Color32(70, 62, 96, 255);
         static GUIStyle style;
 
         void OnGUI()
@@ -748,19 +803,29 @@ namespace LLASO.Robots
             if (robot == null || Event.current.type != EventType.Repaint || !(Power.Steered || (Reporting && !onBreak && !Health.Broken))) return;
             float u = Screen.height / 1080f, line = 46f * u, wide = 640f * u, x = 40f * u, y = Screen.height * 0.3f;
             var all = RobotPower.All;
-            bool bob = BobCrane.Instance != null, golf = GolfRobot.Instance != null;
-            int n = all.Count + (bob ? 1 : 0) + (golf ? 1 : 0);
+            bool bob = BobCrane.Instance != null, golf = GolfRobot.Instance != null, cells = StationPower.On;
+            int n = all.Count + (bob ? 1 : 0) + (golf ? 1 : 0) + (cells ? 2 : 0);
             Fill(new Rect(x - 4f * u, y - 4f * u, wide + 8f * u, n * line + 28f * u), Purple);
             Fill(new Rect(x, y, wide, n * line + 20f * u), Dark);
             if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, clipping = TextClipping.Clip };
             style.fontSize = Mathf.Max(10, Mathf.RoundToInt(24f * u));
             y += 10f * u;
             foreach (RobotPower p in all) { Row(ref y, x, u, line, p.Name, p.Level, p.Low, StateOf(p)); }
-            if (bob) Row(ref y, x, u, line, BobCrane.Name, -1f, false, SaysOf(BobCrane.Name));
-            if (golf) Row(ref y, x, u, line, GolfRobot.Name, -1f, false, SaysOf(GolfRobot.Name));
+            if (bob) Cell(ref y, x, u, line, BobCrane.Name);
+            if (golf) Cell(ref y, x, u, line, GolfRobot.Name);
+            if (!cells) return;
+            Cell(ref y, x, u, line, BravoStation.Name);
+            Cell(ref y, x, u, line, "Alpha");
         }
 
-        // Name, battery, and what is going on. Bob and Golf have no battery.
+        static void Cell(ref float y, float x, float u, float line, string name)
+        {
+            StationPower.Cell c = StationPower.On ? StationPower.Of(name) : null;
+            string says = SaysOf(name);
+            Row(ref y, x, u, line, name, c != null ? c.level : -1f, c != null && c.Low, c != null && c.Empty ? StationPower.Words : says == "" ? "Ready" : says);
+        }
+
+        // Name, battery, and what is going on. Alpha, Bravo, Bob and Golf only have a battery with "What doesn't kill you...".
         static void Row(ref float y, float x, float u, float line, string name, float level, bool low, string says)
         {
             style.normal.textColor = Green;
@@ -768,10 +833,10 @@ namespace LLASO.Robots
             if (level >= 0f)
             {
                 Fill(new Rect(x + 150f * u, y + line * 0.3f, 110f * u, line * 0.4f), Grey);
-                Fill(new Rect(x + 150f * u, y + line * 0.3f, 110f * u * level, line * 0.4f), low ? Red : Green);
+                Fill(new Rect(x + 150f * u, y + line * 0.3f, 110f * u * Mathf.Clamp01(level), line * 0.4f), low ? Red : level > 1.005f ? Gold : Green);
             }
             style.normal.textColor = says.StartsWith("Broken") ? Red : Color.white;
-            GUI.Label(new Rect(x + 278f * u, y, 350f * u, line), says, style);
+            GUI.Label(new Rect(x + 278f * u, y, 350f * u, line), level > 1.005f ? Mathf.RoundToInt(level * 100f) + "%  " + says : says, style);
             y += line;
         }
 
@@ -837,9 +902,9 @@ namespace LLASO.Robots
                 root.gameObject.SetActive(false);
             }
 
-            public void Show(Vector3 at, bool on, float dt)
+            public void Show(Vector3 at, bool on, float dt, float wide)
             {
-                open = Mathf.MoveTowards(open, on ? 1f : 0f, Time.deltaTime * 3f);
+                open = Mathf.MoveTowards(open, on ? wide : 0f, Time.deltaTime * 3f);
                 if (root.gameObject.activeSelf != open > 0f) root.gameObject.SetActive(open > 0f);
                 if (open <= 0f) return;
                 turn += dt * 12f;
@@ -852,7 +917,7 @@ namespace LLASO.Robots
         }
 
         // Small cubes from one robot to the other: green ones carry power, blue ones are its camera looking.
-        class Stream
+        public class Stream
         {
             const int Count = 8;
             const float Life = 0.9f;
