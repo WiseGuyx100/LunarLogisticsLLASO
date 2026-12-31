@@ -305,6 +305,7 @@ namespace LLASO.Carts
                     b.localRotation = Quaternion.Slerp(t.fromTurn, turn, done);
                     continue;
                 }
+                if (BagSpace.Lies(b, place, turn)) continue;
                 b.localPosition = Vector3.Lerp(b.localPosition, place, k);
                 b.localRotation = Quaternion.Slerp(b.localRotation, turn, k);
             }

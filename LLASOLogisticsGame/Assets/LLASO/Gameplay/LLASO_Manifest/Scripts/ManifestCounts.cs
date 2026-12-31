@@ -53,14 +53,14 @@ namespace LLASO.Manifest
             public Supply supply;
             public readonly ManifestLine[] lines = new ManifestLine[MissionDays.Count + 1];
             public int arrived, sorted, allLoaded;
-            public int[] packed, open, loaded;
+            public readonly int[] packed = new int[MissionDays.Count + 1], open = new int[MissionDays.Count + 1], loaded = new int[MissionDays.Count + 1];
 
             public void Clear()
             {
                 arrived = sorted = allLoaded = 0;
-                packed = new int[MissionDays.Count + 1];
-                open = new int[MissionDays.Count + 1];
-                loaded = new int[MissionDays.Count + 1];
+                System.Array.Clear(packed, 0, packed.Length);
+                System.Array.Clear(open, 0, open.Length);
+                System.Array.Clear(loaded, 0, loaded.Length);
             }
         }
 

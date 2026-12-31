@@ -52,10 +52,28 @@ namespace LLASO.OpenArea
 
         public static void ClearZones() { zones.Clear(); }
 
+        // The numbers are counted again all the time. Only when one of them is another one do the screens redraw.
         public static void Notify()
         {
+            int now = Numbers();
+            if (Version > 0 && now == told) return;
+            told = now;
             Version++;
             if (Changed != null) Changed();
+        }
+
+        static int told;
+
+        static int Numbers()
+        {
+            unchecked
+            {
+                int n = 17;
+                foreach (int i in new[] { boxesStored, boxesTotal, unitsStored, unitsTotal, day, totalDays, emergencyLeft, hasData ? 1 : 0 }) n = n * 31 + i;
+                n = (n * 31 + (status ?? "").GetHashCode()) * 31 + (lastItem ?? "").GetHashCode();
+                foreach (Zone z in zones) n = ((n * 31 + (z.name ?? "").GetHashCode()) * 31 + z.stored) * 31 + z.total;
+                return n;
+            }
         }
 
         public static void ResetAll()

@@ -383,6 +383,7 @@ namespace LLASO.Loading
             Vector3 place = Corner(t.shelf) + t.box.Middle;
             if (t.supply != null) place -= turn * new Vector3(0f, t.supply.size.y * 0.5f, 0f);       // its pivot is on its floor
             Transform b = t.body.transform;
+            if (BagSpace.Lies(b, place, turn)) return;
             b.localPosition = Vector3.Lerp(b.localPosition, place, k);
             b.localRotation = Quaternion.Slerp(b.localRotation, turn, k);
         }

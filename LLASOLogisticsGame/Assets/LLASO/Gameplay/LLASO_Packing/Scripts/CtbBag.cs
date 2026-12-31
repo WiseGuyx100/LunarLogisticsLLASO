@@ -364,7 +364,9 @@ namespace LLASO.Packing
         {
             Quaternion turn = BagSpace.Turns[c.spot.turn];
             Transform t = c.item.transform;
-            t.localPosition = Vector3.Lerp(t.localPosition, PlaceOf(c), k);
+            Vector3 place = PlaceOf(c);
+            if (BagSpace.Lies(t, place, turn)) return;
+            t.localPosition = Vector3.Lerp(t.localPosition, place, k);
             t.localRotation = Quaternion.Slerp(t.localRotation, turn, k);
         }
 

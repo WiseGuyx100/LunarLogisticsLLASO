@@ -18,6 +18,12 @@ namespace LLASO.Packing
         const float Slack = 0.0005f;        // half a millimetre, so rounding never keeps something out
 
         // The six ways to lay a box down. The first two keep it upright.
+        // It lies where it belongs. Then nothing is moved any more, because Unity works on everything that a script moves.
+        public static bool Lies(Transform t, Vector3 place, Quaternion turn)
+        {
+            return (t.localPosition - place).sqrMagnitude < 1e-9f && Mathf.Abs(Quaternion.Dot(t.localRotation, turn)) > 0.999999f;
+        }
+
         public static readonly Quaternion[] Turns =
         {
             Quaternion.identity, Quaternion.Euler(0f, 90f, 0f), Quaternion.Euler(90f, 0f, 0f),

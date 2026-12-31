@@ -198,6 +198,7 @@ namespace LLASO.Storage
             Quaternion turn = BagSpace.Turns[t.box.turn];
             Vector3 at = Corner + t.box.Middle - turn * new Vector3(0f, t.item.size.y * 0.5f, 0f);          // its pivot is on its floor
             Transform b = t.item.transform;
+            if (BagSpace.Lies(b, at, turn)) return;
             b.localPosition = Vector3.Lerp(b.localPosition, at, k);
             b.localRotation = Quaternion.Slerp(b.localRotation, turn, k);
         }
