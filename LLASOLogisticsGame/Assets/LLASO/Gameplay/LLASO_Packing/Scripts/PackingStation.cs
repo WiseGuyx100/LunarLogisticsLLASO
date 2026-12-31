@@ -23,7 +23,7 @@ namespace LLASO.Packing
     {
         public static PackingStation Instance { get; private set; }
 
-        public const int Version = 13;
+        public const int Version = 14;
 
         [Header("PACKING VERSION 8 (December 28, 2026). Filled in by LLASO > Build Packing Station.")]
         public TMP_FontAsset font;
@@ -85,6 +85,7 @@ namespace LLASO.Packing
         {
             Instance = this;
             ManifestCounts.Packing = true;
+            ManifestCounts.IsInspected = i => i.Carrier != null && i.Carrier.GetComponent<CtbBag>() is CtbBag b && b.Scanned;
             if (GetComponent<HeavyCarry>() == null) gameObject.AddComponent<HeavyCarry>();
         }
 
@@ -167,6 +168,7 @@ namespace LLASO.Packing
             if (Instance != this) return;
             Instance = null;
             ManifestCounts.Packing = false;
+            ManifestCounts.IsInspected = null;
         }
 
         // ---------------------------------------------------------------- what is in front of the player
@@ -485,7 +487,7 @@ namespace LLASO.Packing
 
         CtbBag NewBag(Bench best, int size, CargoKind cargo, int day)
         {
-            CtbBag made = CtbBag.Create(CtbKinds.All[size], cargo, day, look, transform);
+            CtbBag made = CtbBag.Create(CtbKinds.At(size), cargo, day, look, transform);
             made.transform.SetPositionAndRotation(StandOn(best, made.Kind), best.place.rotation);
             best.bag = made;
             bags.Add(made);
@@ -579,6 +581,11 @@ namespace LLASO.Packing
                 all.Add(null);
                 CtbKind size = CtbKinds.ById(state.kind);
                 bool known = size != null;
+                if (known && size.adaptive && state.size.x > 0.1f && state.size.y > 0.1f && state.size.z > 0.1f)
+                {
+                    size.size = state.size;
+                    size.empty *= size.Volume / CtbKinds.All[0].Volume;
+                }
                 bool open = state.open && state.bench >= 0 && state.bench < benches.Count && benches[state.bench].bag == null;
                 if (open && state.robot && state.things.Count == 0) continue;           // Hotel was on its way for the first supply. It gets a new one, this one would block the bench
                 if (!known || (!open && !state.things.Exists(p => GameSave.At(items, p.item) != null))) continue;       // nobody can close an empty one
@@ -604,6 +611,7 @@ namespace LLASO.Packing
         {
             try
             {
+                if (screen != null && screen.HasAdaptive != CtbUpgrades.Adaptive) { screen.Remove(); screen = null; }        // it was just researched
                 if (screen == null) screen = new PackingScreen(transform, font, this);
                 screen.Show(true);
                 int next = NextDay();                       // stay on the same day until it is packed
@@ -673,6 +681,8 @@ namespace LLASO.Packing
             else if (k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame) screen.PickSize(3);
             else if (k.digit5Key.wasPressedThisFrame || k.numpad5Key.wasPressedThisFrame) screen.PickSize(4);
             else if (k.digit6Key.wasPressedThisFrame || k.numpad6Key.wasPressedThisFrame) screen.PickSize(5);
+            else if (k.digit7Key.wasPressedThisFrame || k.numpad7Key.wasPressedThisFrame) screen.PickSize(6);
+            if (k.hKey.wasPressedThisFrame) screen.SwitchHotel();
             if (k.upArrowKey.wasPressedThisFrame) screen.PickDay(screen.PickedDay % MissionDays.Count + 1);
             else if (k.downArrowKey.wasPressedThisFrame) screen.PickDay((screen.PickedDay + MissionDays.Count - 2) % MissionDays.Count + 1);
             if (k.rightArrowKey.wasPressedThisFrame) screen.StepCargo(1);
@@ -747,7 +757,8 @@ namespace LLASO.Packing
             style.normal.textColor = Color.white;
             style.fontSize = Mathf.RoundToInt(size * 0.62f);
             Meter(new Rect(panel.x + pad, y, half - pad * 1.5f, h), Mathf.RoundToInt(bag.Filled * 100f) + "% full", bag.Filled);
-            Meter(new Rect(panel.x + half + pad * 0.5f, y, half - pad * 1.5f, h),
+            if (bag.Kind.adaptive) Meter(new Rect(panel.x + half + pad * 0.5f, y, half - pad * 1.5f, h), bag.Load.ToString("0.#") + " kg, now like a " + bag.Kind.Units + "U", 0f);
+            else Meter(new Rect(panel.x + half + pad * 0.5f, y, half - pad * 1.5f, h),
                 bag.Load.ToString("0.#") + " of " + bag.Kind.limit.ToString("0.#") + " kg", bag.Load / bag.Kind.limit);
         }
 

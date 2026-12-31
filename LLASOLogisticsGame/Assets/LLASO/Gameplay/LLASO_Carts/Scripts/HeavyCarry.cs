@@ -9,7 +9,7 @@ using UnityEngine;
 namespace LLASO.Carts
 {
     // Makes carrying feel like carrying. The heavier the thing in the player's hands, the slower they walk, and it stays right in
-    // front of them. Big things are held low and turn see-through, so they don't block the view. A cart slows the player down too,
+    // front of them. (Bravo's upgrades make CTBs lighter: CtbUpgrades.) Big things are held low and turn see-through, so they don't block the view. A cart slows the player down too,
     // but far less than carrying the same weight. What is too heavy to lift (TooHeavy) stays on the floor and slides.
     //
     // FirstPersonPickup still does the picking up and the putting down, and FPSMovement the walking. Neither script is changed:
@@ -114,8 +114,14 @@ namespace LLASO.Carts
             }
             SupplyCart cart = CartStation.Instance != null ? CartStation.Instance.Pushed : null;
             if (cart != null) SetPace(Mathf.Lerp(CartEmpty, CartFull, cart.Load / cart.Made.limit), false, 0f);
-            else if (rack != null) SetPace(Mathf.Lerp(CartEmpty, RackFull, rack.Load / CargoRack.Limit), false, 0f);
-            else if (body != null) SetPace(PaceWith(body.mass), body.mass < NoRunning, Mathf.Lerp(0.4f, 1f, PaceWith(body.mass)));
+            else if (rack != null) SetPace(Mathf.Lerp(Mathf.Lerp(CartEmpty, RackFull, rack.Felt / CargoRack.Limit), CtbUpgrades.Quick, rack.Lifted), false, 0f);
+            else if (body != null)
+            {
+                CtbBag ctb = body.GetComponent<CtbBag>();
+                float kg = CtbUpgrades.Felt(body), slow = PaceWith(ctb != null ? kg + NoWeight : kg);       // every CTB is felt, even a 1U
+                if (CtbUpgrades.Lifts(ctb)) SetPace(CtbUpgrades.Quick, true, 1f);
+                else SetPace(slow, kg < NoRunning, Mathf.Lerp(0.4f, 1f, slow));
+            }
             else SetPace(1f, true, 1f);
 
             if (body == null) return;
@@ -259,16 +265,16 @@ namespace LLASO.Carts
         void SetPace(float part, bool running, float jumping)
         {
             if (walker == null) return;
-            if (pace >= 1f)
+            if (pace == 1f)
             {
-                if (part >= 1f) return;
+                if (part == 1f) return;
                 walk0 = (float)walk.GetValue(walker);               // whatever the team has set there
                 run0 = (float)run.GetValue(walker);
                 crouch0 = crouch != null ? (float)crouch.GetValue(walker) : 0f;
                 jump0 = jump != null ? (float)jump.GetValue(walker) : 0f;
             }
             pace = part;
-            if (part >= 1f) { running = true; jumping = 1f; }
+            if (part == 1f) { running = true; jumping = 1f; }
             walk.SetValue(walker, walk0 * part);
             run.SetValue(walker, (running ? run0 : walk0) * part);
             if (crouch != null) crouch.SetValue(walker, crouch0 * part);

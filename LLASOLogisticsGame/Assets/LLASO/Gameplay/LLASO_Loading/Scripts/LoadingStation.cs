@@ -659,7 +659,7 @@ namespace LLASO.Loading
         // One step along the rails. True when it is there.
         bool Move(CargoRack r, float goal, float way)
         {
-            float top = Mathf.Lerp(emptySpeed, fullSpeed, r.Load / CargoRack.Limit);
+            float top = Mathf.Lerp(Mathf.Lerp(emptySpeed, fullSpeed, r.Felt / CargoRack.Limit), emptySpeed * CtbUpgrades.Quick, r.Lifted);
             r.Speed = Mathf.MoveTowards(r.Speed, top, Time.deltaTime * 2f);
             float next = Mathf.MoveTowards(r.At, goal, r.Speed * Time.deltaTime);
             string why = BecauseOfGolf(r, next) ?? InTheWay(r, Rails.Place(r.Spot, r.Lane, next));
@@ -717,6 +717,7 @@ namespace LLASO.Loading
         public bool Ready { get { return ready; } }
         public int Loaded { get { return counts != null ? counts.Loaded : 0; } }
         public int BonusLoaded { get { return counts != null ? counts.Bonus : 0; } }       // the ones that Alpha fixed
+        public int InspectedLoaded { get { return counts != null ? counts.Inspected : 0; } }        // the points in CTBs that Bravo inspected
         public int Needed { get { return counts != null ? counts.Needed : 0; } }
 
         public void Write(Mission m, System.Func<SupplyItem, int> number, List<CtbBag> ctbs)

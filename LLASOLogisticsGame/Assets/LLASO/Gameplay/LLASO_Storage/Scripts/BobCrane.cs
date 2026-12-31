@@ -291,7 +291,7 @@ namespace LLASO.Storage
             while (true)
             {
                 Vector3 way = to - tip;
-                float dt = Time.deltaTime * Boost, far = way.magnitude;
+                float dt = Time.deltaTime * Boost * Haul, far = way.magnitude;
                 if (far < 0.004f) break;
                 if (RobotDriver.Halted) { speed = Vector3.zero; yield return null; continue; }
                 if (homing && Called) { speed = Vector3.zero; yield return null; yield break; }
@@ -604,6 +604,9 @@ namespace LLASO.Storage
             }
         }
 
+        // A CTB weighs him down a little, he is very strong.
+        float Haul { get { return hoisted != null && hoisted.ctb != null ? CtbUpgrades.Pace(new[] { hoisted.ctb }, CtbUpgrades.BobHalf) : 1f; } }
+
         // Charlie stands under him: faster, as long as nobody drives him.
         float Boost { get { return driven ? 1f : SupportRobot.Boost(tip); } }
 
@@ -811,7 +814,7 @@ namespace LLASO.Storage
             CartRobot delta = CartRobot.Instance;
             PackingBelt belt = PackingBelt.Instance;
             if (belt != null && delta != null)
-                foreach (CtbBag b in belt.Waiting)
+                foreach (CtbBag b in CtbUpgrades.InOrder(belt.Waiting))
                 {
                     Vector3 at;
                     float turn;
@@ -825,7 +828,11 @@ namespace LLASO.Storage
             bool left = false;
             var things = Things();
             WaitOnTheRollers(belt);
-            things.Sort((a, b) => b.body.mass.CompareTo(a.body.mass));
+            things.Sort((a, b) =>
+            {
+                if (a.ctb != null && b.ctb != null && a.belt != null && b.belt != null && a.ctb.Day == b.ctb.Day && a.ctb.Kind.adaptive != b.ctb.Kind.adaptive) return a.ctb.Kind.adaptive ? -1 : 1;
+                return b.body.mass.CompareTo(a.body.mass);
+            });
             var tried = new HashSet<string>();
             foreach (HeavyThing t in things)
             {

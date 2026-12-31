@@ -78,6 +78,11 @@ namespace LLASO.Loading
         public void LetThrough(Collider robot) { foreach (Collider c in own) if (c.enabled && robot.enabled) Physics.IgnoreCollision(c, robot, true); }
 
         public float Load { get; private set; }                        // kg of cargo
+        // What of that is felt by whoever moves it, and the part of it that lifts instead of weighing, 0 to 1 (Bravo's upgrades).
+        public float Felt { get { float kg = 0f; foreach (Thing t in things) if (t.body != null) kg += t.body.mass * CtbUpgrades.Share(t.ctb); return kg; } }
+        public float Lifted { get { float kg = 0f; foreach (Thing t in things) if (t.body != null && CtbUpgrades.Lifts(t.ctb)) kg += t.body.mass; return Load > 0f ? Mathf.Clamp01(kg / Load) : 0f; } }
+        public bool HasInspected { get { return things.Exists(t => t.ctb != null && t.ctb.Scanned); } }
+        public bool HasAdaptive { get { return things.Exists(t => t.ctb != null && t.ctb.Kind.adaptive); } }
         public int Count { get { return things.Count; } }
         public float Used { get; private set; }                         // the room that its cargo takes, counted in 1U CTBs
         public int Ctbs { get; private set; }

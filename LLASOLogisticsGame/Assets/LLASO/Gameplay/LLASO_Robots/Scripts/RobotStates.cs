@@ -18,7 +18,7 @@ namespace LLASO.Robots
             foreach (RobotPower p in RobotPower.All)
             {
                 if (p.Robot == null) continue;
-                RobotState s = new RobotState { name = p.Name, at = p.Robot.position, turn = p.Robot.eulerAngles.y, level = p.Level };
+                RobotState s = new RobotState { name = p.Name, at = p.Robot.position, turn = p.Robot.eulerAngles.y, level = p.Own };
                 Breakable b = Breakdowns.Broken;
                 if (b != null && b.robot == p.Robot) b.Write(s);
                 if (p.keep != null) p.keep(s);

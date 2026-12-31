@@ -39,6 +39,7 @@ namespace LLASO.Packing
         readonly Tile[] tiles = new Tile[6];
         readonly Image[] locks = new Image[4];
         readonly TextMeshProUGUI[] lockTexts = new TextMeshProUGUI[4];
+        readonly GameObject own;                                // over the list, with the upgrade "nah, imma do my own thing"
         readonly Row[] rows = new Row[CtbKinds.All.Length];
 
         public BravoScreen(Transform parent, TMP_FontAsset font, BravoStation station)
@@ -125,6 +126,20 @@ namespace LLASO.Packing
                 float each = inner / r.steps.Length;
                 for (int k = 0; k < r.steps.Length; k++) r.steps[k] = Look.Box("Step", r.back.transform, 16f + k * each, h - 26f, each - 8f, 14f, Look.Dim);
             }
+            own = Look.Box("Own Thing", panel, 1240f, 112f, 424f, 800f, Look.Black).gameObject;
+            Look.Box("Edge", own.transform, 16f, 10f, 392f, 780f, Look.Purple);
+            Look.Box("Back", own.transform, 22f, 16f, 380f, 768f, Look.Panel);
+            Texture2D gear = Resources.Load<Texture2D>("Research/gear_points");
+            if (gear != null)
+            {
+                RawImage icon = Look.Place("Picture", own.transform, 116f, 60f, 192f, 192f).AddComponent<RawImage>();
+                icon.texture = gear;
+                icon.raycastTarget = false;
+            }
+            Look.Text("Title", own.transform, font, 40f, 280f, 344f, 130f, "\"nah, imma do my own thing\"", 54f, Color.white, TextAlignmentOptions.Center, true);
+            Look.Text("Off", own.transform, font, 40f, 440f, 344f, 130f, "Automatic inspection is off", 48f, new Color32(255, 92, 92, 255), TextAlignmentOptions.Center, true);
+            Look.Text("Points", own.transform, font, 40f, 590f, 344f, 130f, "1.5x research points when loaded", 48f, new Color32(255, 210, 60, 255), TextAlignmentOptions.Center, true);
+            own.SetActive(false);
             root.SetActive(false);
         }
 
@@ -279,6 +294,7 @@ namespace LLASO.Packing
                 MoveLight(station.Light);
             }
 
+            if (own.activeSelf != station.AlwaysAsks) own.SetActive(station.AlwaysAsks);
             known.text = station.Known + " of " + rows.Length;
             for (int i = 0; i < rows.Length; i++)
             {

@@ -78,11 +78,13 @@ namespace LLASO.Packing
         }
 
         // Only the pictures are taken from the prefab. Its ItemInfo and collider stay out of the game.
-        public GameObject Closed(CtbKind kind, CargoKind cargo, int day, Transform parent)
+        // "inside" is only for an Adaptive one: its shape follows what is in it.
+        public GameObject Closed(CtbKind kind, CargoKind cargo, int day, Transform parent, List<Spot> inside = null)
         {
             GameObject g = new GameObject("Closed");
             g.transform.SetParent(parent, false);
             AddLabels(g.transform, kind.size, cargo, day);
+            if (kind.adaptive) { Shape(g.transform, kind.size, cargo, inside); return g; }
             GameObject model = models[kind.id];
             Transform holder = g.transform;
             CtbKind like = model == null && kind.like != null ? CtbKinds.Named(kind.like) : null;
@@ -116,6 +118,39 @@ namespace LLASO.Packing
                 part.AddComponent<MeshRenderer>().sharedMaterial = IsRim(r) ? Rim(cargo) : r.sharedMaterial;
             }
             return g;
+        }
+
+        // An Adaptive one has no model. It is a body with a thick pad on every side, where the labels and latches are, and a bump
+        // wherever something in it sticks out into a corner. So no two of them look the same.
+        const float Pad = 0.8f;
+
+        void Shape(Transform t, Vector3 s, CargoKind cargo, List<Spot> inside)
+        {
+            Box(t, "Body", Vector3.zero, new Vector3(s.x, s.y * Pad, s.z * Pad) - Vector3.one * 0.008f, body);
+            Box(t, "Body", Vector3.zero, new Vector3(s.x * Pad, s.y, s.z * Pad) - Vector3.one * 0.008f, body);
+            Box(t, "Body", Vector3.zero, new Vector3(s.x * Pad, s.y * Pad, s.z) - Vector3.one * 0.008f, body);
+            foreach (int side in new[] { -1, 1 })
+            {
+                Box(t, "Rim", new Vector3(side * s.x * 0.36f, 0f, 0f), new Vector3(0.028f, s.y, s.z * Pad + 0.004f), Rim(cargo));
+                Box(t, "Rim", new Vector3(side * s.x * 0.36f, 0f, 0f), new Vector3(0.028f, s.y * Pad + 0.004f, s.z), Rim(cargo));
+            }
+            if (inside == null) return;
+            const float skin = 0.022f;
+            Vector3 h = s * 0.5f, edge = h * Pad;
+            for (int corner = 0; corner < 12; corner++)                 // the twelve edges between two pads
+            {
+                int along = corner / 4, a = (along + 1) % 3, b = (along + 2) % 3;
+                float sa = corner % 2 * 2 - 1, sb = corner / 2 % 2 * 2 - 1;
+                foreach (Spot spot in inside)
+                {
+                    Vector3 middle = spot.Middle - h, half = spot.size * 0.5f + Vector3.one * skin, low = middle - half, high = middle + half;
+                    if (sa > 0f ? high[a] <= edge[a] : low[a] >= -edge[a]) continue;
+                    if (sb > 0f ? high[b] <= edge[b] : low[b] >= -edge[b]) continue;
+                    low = Vector3.Max(low, -h + Vector3.one * 0.006f);
+                    high = Vector3.Min(high, h - Vector3.one * 0.006f);
+                    Box(t, "Bump", (low + high) * 0.5f, high - low, body);
+                }
+            }
         }
 
         const string Latch = "Latch ";

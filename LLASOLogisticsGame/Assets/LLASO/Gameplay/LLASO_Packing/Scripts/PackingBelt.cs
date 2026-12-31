@@ -8,7 +8,8 @@ using UnityEngine;
 namespace LLASO.Packing
 {
     // The belt behind the packing benches. A closed CTB rides through the inspection machine, Bravo, which looks at it from all sides.
-    // A size that Bravo doesn't know yet stays there until the player has checked it (BravoStation). Then it waits on the green rollers. "Waiting" has the CTBs that stand there, for whatever comes next.
+    // A size that Bravo doesn't know yet stays there until the player has checked it (BravoStation). Then it waits on the green rollers,
+    // and Bravo waits too, until somebody takes it. With the upgrade "Pizza Man" Bravo goes on, and the next one hops on top of it. "Waiting" has the CTBs that stand there, for whatever comes next.
     // PackingStation adds this when the game starts. The belt's line comes from the warehouse's own Path_Packing_To_Pickup.
     [DefaultExecutionOrder(50)]
     public class PackingBelt : MonoBehaviour
@@ -21,7 +22,12 @@ namespace LLASO.Packing
         const float BeforeStart = 0.35f;                        // there is this much belt before the line's first point
         const float Rollers = 0.6f;                             // half the length of the green end
         const float UnderIt = 0.4f;                             // the scanner sees a CTB that is this far from its middle
-        const float SlideTime = 0.45f;
+        const float SlideTime = 0.45f, HopTime = 0.8f;
+        const float StackHigh = 1.6f;                           // metres. Then the next stack starts, if there is room
+        const float Highest = 4f;                               // then Bravo has to wait after all
+        const float StackHalf = 0.51f;                          // half of the widest CTB: stacks keep that far apart
+        const float Sinks = 2.5f;                               // metres a second, when the one below is taken
+        const float ComesOn = 0.3f;                             // so far from the middle of a stack something still lies on top of it
 
         class Ride
         {
@@ -31,7 +37,9 @@ namespace LLASO.Packing
             public Vector3 from;
             public float joining = 1f;                          // 1 to 0 while it slides onto the belt
             public float scan;                                  // seconds under the scanner
-            public bool rolls;
+            public bool rolls, hops;
+            public Ride below;                                  // it lies on this one, null = on the belt
+            public float high;                                  // its floor above the belt
         }
 
         readonly List<Ride> rides = new List<Ride>();           // the front one first
@@ -53,13 +61,17 @@ namespace LLASO.Packing
         // The player made a mistake at the check: the red lamp.
         public void Wrong() { wrongUntil = Time.time + 1f; }
 
-        // Approved CTBs on the green rollers, the front one first.
+        // A checked one still waits in front of Bravo, so nothing new is inspected.
+        public bool QueueFull { get { return rides.Exists(r => r.bag != null && r.bag.Scanned); } }
+        public bool Blocked { get; private set; }               // one stands under it and has to wait for that
+
+        // Approved CTBs on the green rollers that nothing lies on, the front one first.
         public List<CtbBag> Waiting
         {
             get
             {
                 var all = new List<CtbBag>();
-                foreach (Ride r in rides) if (r.bag != null && r.bag.Scanned && r.joining <= 0f && r.s + r.half > end - 2f * Rollers) all.Add(r.bag);
+                foreach (Ride r in rides) if (r.bag != null && r.bag.Scanned && r.joining <= 0f && r.s + r.half > end - 2f * Rollers && On(r) == null) all.Add(r.bag);
                 return all;
             }
         }
@@ -127,7 +139,70 @@ namespace LLASO.Packing
 
         float Off(Vector3 p) { return Vector3.Dot(p - start, side); }
 
-        Vector3 Place(float s, CtbBag bag) { return start + along * s + Vector3.up * (bag.Kind.size.y * 0.5f + 0.004f); }
+        Vector3 Place(Ride r) { return start + along * r.s + Vector3.up * (r.high + r.bag.Kind.size.y * 0.5f + 0.004f); }
+
+        // ---------------------------------------------------------------- stacks
+
+        Ride On(Ride below) { return rides.Find(r => r.below == below); }
+
+        Ride Top(Ride bottom)
+        {
+            Ride top = bottom;
+            for (Ride next = On(top); next != null; next = On(top)) top = next;
+            return top;
+        }
+
+        // The height of the floor for something that lies on that one.
+        static float HighOn(Ride below) { return below == null ? 0f : HighOn(below.below) + below.bag.Kind.size.y + 0.004f; }
+
+        // The widest one in it.
+        float HalfOf(Ride bottom)
+        {
+            float half = CtbUpgrades.PizzaMan && bottom.bag != null && bottom.bag.Scanned ? Mathf.Max(StackHalf, bottom.half) : bottom.half;
+            for (Ride next = On(bottom); next != null; next = On(next)) half = Mathf.Max(half, next.half);
+            return half;
+        }
+
+        // Pizza Man: the front stack that isn't too high yet. The last one gets everything when there is no room for another one.
+        Ride StackFor(Ride r)
+        {
+            if (!CtbUpgrades.PizzaMan) return null;
+            Ride last = null;
+            foreach (Ride bottom in rides)
+            {
+                if (bottom == r || bottom.below != null || bottom.bag == null || !bottom.bag.Scanned || bottom.rolls || bottom.joining > 0f || bottom.s <= r.s) continue;
+                last = bottom;
+                if (HighOn(Top(bottom)) + r.bag.Kind.size.y <= StackHigh) return bottom;
+            }
+            bool nextFits = r.s - 2f * StackHalf - Gap > scanAt - UnderIt + 0.02f;               // under the scanner, behind a second stack
+            return last != null && !nextFits && HighOn(Top(last)) < Highest ? last : null;
+        }
+
+        void HopOn(Ride r, Ride bottom, float seconds)
+        {
+            r.below = Top(bottom);
+            r.s = bottom.s;
+            r.high = HighOn(r.below);
+            r.from = r.bag.transform.position;
+            r.fromTurn = r.bag.transform.rotation;
+            r.joining = 1f;
+            r.hops = seconds > 0f;
+            r.rolls = false;
+            Order();
+        }
+
+        // Stacks keep their order, from the belt up.
+        void Order()
+        {
+            rides.Sort((a, b) => { int c = b.s.CompareTo(a.s); return c != 0 ? c : HighOn(a.below).CompareTo(HighOn(b.below)); });
+        }
+
+        // What lay on it comes down.
+        void Remove(Ride r)
+        {
+            rides.Remove(r);
+            foreach (Ride o in rides) if (o.below == r) o.below = r.below;
+        }
 
         // Where the player looks: at the belt, or right over it. "s" is the place along it.
         public bool Aim(Ray view, float reach, out float s)
@@ -177,7 +252,7 @@ namespace LLASO.Packing
 
         bool Free(float s, float half)
         {
-            foreach (Ride r in rides) if (Mathf.Abs(r.s - s) < r.half + half + Gap * 0.5f) return false;
+            foreach (Ride r in rides) if (r.below == null && Mathf.Abs(r.s - s) < HalfOf(r) + half + Gap * 0.5f) return false;
             return true;
         }
 
@@ -194,10 +269,10 @@ namespace LLASO.Packing
         public bool Has(CtbBag bag) { return rides.Exists(r => r.bag == bag); }
 
         // It has rolled as far as it can.
-        public bool StandsStill(CtbBag bag) { return rides.Exists(r => r.bag == bag && !r.rolls && r.joining <= 0f); }
+        public bool StandsStill(CtbBag bag) { return rides.Exists(r => r.bag == bag && !r.rolls && r.joining <= 0f && Mathf.Abs(r.high - HighOn(r.below)) < 0.002f); }
 
         // Bob lifts it off.
-        public void Take(CtbBag bag) { rides.RemoveAll(r => r.bag == bag); }
+        public void Take(CtbBag bag) { Ride r = rides.Find(x => x.bag == bag); if (r != null) Remove(r); }
 
         // Can a closed CTB slide onto the belt from here? It lies on a bench next to it.
         public bool InReach(CtbBag bag, out float s)
@@ -215,7 +290,7 @@ namespace LLASO.Packing
             if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
             rides.Add(r);
-            rides.Sort((a, b) => b.s.CompareTo(a.s));
+            Order();
         }
 
         // A CTB that was just dropped on the belt, or that lay there when the game was saved.
@@ -223,12 +298,24 @@ namespace LLASO.Packing
         {
             nextLook = Time.time + 0.25f;
             if (PackingStation.Instance == null) return;
-            foreach (CtbBag b in PackingStation.Instance.Bags)
+            var some = new List<CtbBag>(PackingStation.Instance.Bags);
+            some.RemoveAll(b => b == null);
+            some.Sort((a, b) => a.transform.position.y.CompareTo(b.transform.position.y));      // a stack is built from the belt up
+            foreach (CtbBag b in some)
             {
                 if (b == null || b.IsOpen || b.Body.isKinematic || !b.Body.useGravity || Has(b)) continue;
                 Vector3 p = b.transform.position;
                 float s = At(p), half = b.Kind.size.x * 0.5f;
-                if (Mathf.Abs(Off(p)) > 0.5f || p.y < start.y || p.y > start.y + 0.65f || s < -BeforeStart || s > end) continue;
+                if (Mathf.Abs(Off(p)) > 0.5f || p.y < start.y || s < -BeforeStart || s > end) continue;
+                Ride under = b.Scanned ? rides.Find(r => r.below == null && r.bag != null && r.bag.Scanned && Mathf.Abs(r.s - s) < ComesOn) : null;
+                if (under != null && p.y - b.Kind.size.y * 0.5f > start.y + HighOn(Top(under)) - 0.1f)      // it lies on that one
+                {
+                    if (p.y - b.Kind.size.y * 0.5f > start.y + HighOn(Top(under)) + 0.3f) continue;
+                    Join(b, s);
+                    HopOn(rides.Find(r => r.bag == b), under, 0f);
+                    continue;
+                }
+                if (p.y > start.y + b.Kind.size.y * 0.5f + 0.35f) continue;
                 s = Mathf.Clamp(s, half - BeforeStart, end - half);
                 if (Free(s, half)) Join(b, s);
             }
@@ -250,26 +337,43 @@ namespace LLASO.Packing
             float limit = end;
             Ride under = null;
             BravoStation bravo = BravoStation.Instance;
+            Ride hop = null;
+            Blocked = false;
+            bool full = !CtbUpgrades.PizzaMan && QueueFull;
             foreach (Ride r in rides)
             {
                 if (r.bag == null) continue;
+                if (r.below != null)
+                {
+                    if (r.joining > 0f) r.joining = Mathf.Max(0f, r.joining - Time.deltaTime / (r.hops ? HopTime : SlideTime));
+                    r.rolls = false;
+                    Ride bottom = r.below;
+                    while (bottom.below != null) bottom = bottom.below;
+                    r.s = bottom.s;
+                    r.high = r.joining > 0f ? HighOn(r.below) : Mathf.MoveTowards(r.high, HighOn(r.below), Sinks * Time.deltaTime);
+                    Show(r);
+                    continue;
+                }
+                r.high = Mathf.MoveTowards(r.high, 0f, Sinks * Time.deltaTime);
                 bool past = r.bag.Scanned || r.s > scanAt + 0.01f;
-                float to = Mathf.Min(limit - r.half, past ? end : scanAt);
+                float to = Mathf.Min(limit - (r.bag.Scanned && limit < end ? HalfOf(r) : r.half), past ? end : scanAt);
                 if (r.joining > 0f) r.joining = Mathf.Max(0f, r.joining - Time.deltaTime / SlideTime);
                 else if (r.rolls = r.s < to) r.s = Mathf.Min(to, r.s + speed * Time.deltaTime);
                 else if (!past && r.s >= scanAt - UnderIt)       // right under it, or nearly when the ones in front of it wait
                 {
-                    under = r;
-                    r.scan += Time.deltaTime * (bravo != null ? bravo.Speed : 1f);
+                    if (full && (bravo == null || bravo.Bag != r.bag)) Blocked = true;          // somebody has to take the one in front of it first
+                    else
+                    {
+                        under = r;
+                        r.scan += Time.deltaTime * (bravo != null ? bravo.Speed : 1f);
+                    }
                 }
-                limit = r.s - r.half - Gap;
-
-                float k = Mathf.SmoothStep(0f, 1f, 1f - r.joining);
-                Vector3 p = Vector3.Lerp(r.from, Place(r.s, r.bag), k);
-                p.y += Mathf.Sin(k * Mathf.PI) * 0.06f;
-                r.bag.Body.position = r.bag.transform.position = p;
-                r.bag.Body.rotation = r.bag.transform.rotation = Quaternion.Slerp(r.fromTurn, r.turn, k);
+                else if (r.bag.Scanned && hop == null && StackFor(r) != null) hop = r;
+                limit = r.s - HalfOf(r) - Gap;
+                Show(r);
             }
+            if (hop != null) HopOn(hop, StackFor(hop), HopTime);
+
             Scanning = under != null;
             if (under != null && under.scan >= ScanTime && (bravo == null || bravo.Passes(under.bag)))
             {
@@ -281,6 +385,33 @@ namespace LLASO.Packing
                 if (Approved != null) Approved(b);
             }
             Light(under != null ? under.scan : -1f);
+            if (CtbUpgrades.Wings) LetFly();
+        }
+
+        // wha...what? The small ones that nothing lies on fly to the container.
+        void LetFly()
+        {
+            foreach (CtbBag b in Waiting)
+            {
+                if (!StandsStill(b) || !CtbFlight.Wants(b)) continue;
+                if (!CtbFlight.Start(b)) return;                // no room over there now
+                Take(b);
+                return;
+            }
+        }
+
+        void Show(Ride r)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, 1f - r.joining);
+            Vector3 to = Place(r), p = Vector3.Lerp(r.from, to, k);
+            if (r.hops && r.joining > 0f)                       // up first, and then over the others
+            {
+                p = Vector3.Lerp(r.from, to, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.35f, 0.9f, 1f - r.joining)));
+                p.y = Mathf.Lerp(r.from.y, Mathf.Max(r.from.y, to.y) + 0.1f, Mathf.SmoothStep(0f, 1f, (1f - r.joining) / 0.45f)) - 0.1f * Mathf.InverseLerp(0.85f, 1f, 1f - r.joining);
+            }
+            else p.y += Mathf.Sin(k * Mathf.PI) * 0.06f;
+            r.bag.Body.position = r.bag.transform.position = p;
+            r.bag.Body.rotation = r.bag.transform.rotation = Quaternion.Slerp(r.fromTurn, r.turn, k);
         }
 
         // Somebody took it: the player's hands, or a robot later on.
@@ -291,7 +422,7 @@ namespace LLASO.Packing
                 CtbBag b = rides[i].bag;
                 if (b != null && !b.IsOpen && b.Body.useGravity) continue;
                 if (b != null && !b.IsOpen) b.Body.isKinematic = false;
-                rides.RemoveAt(i);
+                Remove(rides[i]);
             }
         }
 

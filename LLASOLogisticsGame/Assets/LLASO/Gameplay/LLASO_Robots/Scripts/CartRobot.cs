@@ -377,7 +377,8 @@ namespace LLASO.Robots
             sign.Up(high + 0.75f + (loads.Count > 0 ? 0.45f : 0f));
             sign.Hide(steered);
             if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : lesson.inARow, Power);
-            driver.pace = Power.Pace(pushes || loads.Count > 0);
+            driver.pace = Power.Pace(pushes || loads.Count > 0) * CtbPace;
+            if (HasInspected) Power.Holding();
         }
 
         float thinks;

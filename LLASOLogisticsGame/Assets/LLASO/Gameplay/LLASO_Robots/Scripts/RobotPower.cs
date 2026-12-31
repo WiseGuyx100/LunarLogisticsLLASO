@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using LLASO.Carts;
+using LLASO.Packing;
 using LLASO.Saving;
 using UnityEngine;
 
@@ -55,7 +56,7 @@ namespace LLASO.Robots
         public bool Working { get { return Busy && works != null && works(); } }       // with a load, not only on its way
         public bool Driving { get { return moving > 0f; } }
         public bool Fetching { get; private set; }              // it is on its way to its station because it is low
-        public void Give(float amount) { Level = Mathf.Clamp01(Level + amount); }
+        public void Give(float amount) { if (Unlimited) before = Mathf.Clamp01(before + amount); else Level = Mathf.Clamp01(Level + amount); }
         // Charlie is on the way, so it can go on working. Call it again and again while that is true.
         public void HelpComes() { helpUntil = Time.time + 0.5f; }
         float helpUntil;
@@ -110,6 +111,7 @@ namespace LLASO.Robots
             Steering();
             float dt = Time.deltaTime;
             Vector3 at = Robot.position;
+            Nano();
             offFor = !Steered && !Broken && OffTheMap(at) ? offFor + dt : 0f;
             if (dt > 0f) moving = (at - was).magnitude / dt > 0.1f ? 0.5f : moving - dt;
             was = at;
@@ -118,16 +120,34 @@ namespace LLASO.Robots
             {
                 Charging = Level < (Charging ? 1f : 0.98f);
                 if (Charging) Level = Mathf.Min(1f, Level + dt / ChargeSeconds);
+                if (Unlimited) before = Mathf.Min(1f, before + dt / ChargeSeconds);
                 return;
             }
             Charging = false;
-            if (RobotDriver.Halted) return;
+            if (RobotDriver.Halted || Unlimited) return;
             float use = moving > 0f || (works != null && works()) ? 1f : Waiting;
             Level = Mathf.Max(0f, Level - dt * use * Mathf.Max(0f, Drain) / (WorkMinutes * 60f * Holds));
         }
 
-        public void Refill() { Level = 1f; }
-        public void RunDown() { Level = Mathf.Min(Level, 0.08f); }          // for the test menu
+        public void Refill() { Level = 1f; if (Unlimited) before = 1f; }
+        public void RunDown() { if (Unlimited) before = Mathf.Min(before, 0.08f); else Level = Mathf.Min(Level, 0.08f); }          // for the test menu
+
+        // Bravo's Nanomachines: as long as it holds an inspected CTB its battery is full, and nothing is used. When it lets go it has
+        // what it had before.
+        float before = -1f, holdsUntil;
+        public bool Unlimited { get { return before >= 0f; } }
+        public float Own { get { return Unlimited ? before : Level; } }        // what it has without the CTB
+
+        // The robot calls this in every frame in which it holds an inspected CTB.
+        public void Holding() { holdsUntil = Time.time + 0.3f; }
+
+        void Nano()
+        {
+            bool now = Time.time < holdsUntil && CtbUpgrades.Nanomachines;
+            if (now == Unlimited) return;
+            if (now) { before = Level; Level = 1f; }
+            else { Level = before; before = -1f; }
+        }
 
         // ---------------------------------------------------------------- a visit, to the turntable for example
 
@@ -316,7 +336,7 @@ namespace LLASO.Robots
         // ---------------------------------------------------------------- saved games (RobotStates)
 
         public Action<RobotState> keep, back;
-        public void Has(float level) { Level = Mathf.Clamp01(level); }
+        public void Has(float level) { before = -1f; Level = Mathf.Clamp01(level); }
 
         // To its station. When that is a narrow place: first to where it is free, and then straight back into it.
         public IEnumerator Park(RobotDriver driver)
@@ -332,7 +352,7 @@ namespace LLASO.Robots
 
         // ---------------------------------------------------------------- while the player steers it
 
-        static readonly Color Green = new Color32(10, 214, 0, 255), Red = new Color32(255, 92, 92, 255), Dark = new Color32(14, 12, 24, 220), Purple = new Color32(141, 58, 219, 255), Off = new Color32(70, 62, 96, 255);
+        static readonly Color Green = new Color32(10, 214, 0, 255), Red = new Color32(255, 92, 92, 255), Gold = new Color32(255, 210, 60, 255), Dark = new Color32(14, 12, 24, 220), Purple = new Color32(141, 58, 219, 255), Off = new Color32(70, 62, 96, 255);
         const int Blocks = 10;
 
         public static int BlocksOf(float level) { return level >= 1f ? Blocks : Mathf.Clamp(Mathf.CeilToInt(level * Blocks), 0, Blocks); }
@@ -344,8 +364,8 @@ namespace LLASO.Robots
             Box(new Rect(x - 14f * u, y - 14f * u, wide + 28f * u, 54f * u), Purple);
             Box(new Rect(x - 10f * u, y - 10f * u, wide + 20f * u, 46f * u), Dark);
             int lit = BlocksOf(Level);
-            for (int i = 0; i < Blocks; i++) Box(new Rect(x + i * (w + gap), y, w, 26f * u), i >= lit ? Off : Low ? Red : Green);
-            string words = Charging ? "Charging" : Low ? "Battery low. Charge it in the hangar." : "";
+            for (int i = 0; i < Blocks; i++) Box(new Rect(x + i * (w + gap), y, w, 26f * u), i >= lit ? Off : Low ? Red : Unlimited ? Gold : Green);
+            string words = Unlimited ? "Nanomachines: unlimited energy" : Charging ? "Charging" : Low ? "Battery low. Charge it in the hangar." : "";
             if (words != "") CartStation.Line(words, null, y - 70f * u, 26f * u, 50f * u);
         }
 

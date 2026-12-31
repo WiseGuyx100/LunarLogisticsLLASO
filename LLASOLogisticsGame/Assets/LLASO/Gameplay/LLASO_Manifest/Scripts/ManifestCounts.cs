@@ -44,6 +44,9 @@ namespace LLASO.Manifest
         // The rolling racks (LLASO_Loading) set this. With them only what stands on a rack counts as loaded.
         public static System.Func<SupplyItem, bool> OnRack;
 
+        // Is it in a CTB that Bravo inspected? The packing station sets this too.
+        public static System.Func<SupplyItem, bool> IsInspected;
+
         // The same item on all days together.
         class Kind
         {
@@ -65,6 +68,7 @@ namespace LLASO.Manifest
         public int Needed { get; private set; }
         public int Loaded { get; private set; }
         public int Bonus { get; private set; }          // loaded ones that Alpha fixed. Each is worth one more research point
+        public int Inspected { get; private set; }      // the points of all loaded ones in CTBs that Bravo inspected
 
         // Packing and loading both go from day 14 down, the order of "days". 0 = nothing left to do.
         public int DayToPack { get { ManifestDay d = days.Find(x => !x.Ready); return d != null ? d.day : 0; } }
@@ -95,7 +99,7 @@ namespace LLASO.Manifest
         public void Refresh()
         {
             foreach (Kind k in byId.Values) k.Clear();
-            Bonus = 0;
+            Bonus = Inspected = 0;
             List<Collider> trucks = Trucks();               // supplies in a closed CTB are switched off, so those are included
             foreach (SupplyItem item in UnityEngine.Object.FindObjectsByType<SupplyItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
@@ -106,6 +110,7 @@ namespace LLASO.Manifest
                 bool isLoaded = IsLoaded(item);
                 if (isLoaded) k.allLoaded++;
                 if (isLoaded && item.bonus) Bonus++;
+                if (isLoaded && IsInspected != null && IsInspected(item)) Inspected += item.bonus ? 2 : 1;
                 if (item.Day == 0) continue;
                 k.packed[item.Day]++;
                 if (item.Carrier == null) k.open[item.Day]++;
@@ -189,6 +194,6 @@ namespace LLASO.Manifest
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetOnPlay() { Packing = false; OnRack = null; }
+        static void ResetOnPlay() { Packing = false; OnRack = null; IsInspected = null; }
     }
 }

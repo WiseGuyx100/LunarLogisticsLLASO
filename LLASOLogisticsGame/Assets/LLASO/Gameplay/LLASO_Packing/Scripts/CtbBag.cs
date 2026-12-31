@@ -11,6 +11,7 @@ namespace LLASO.Packing
     // a normal cargo box that the player can carry, scan and load. The supplies stay real objects inside it all the time.
     public class CtbBag : MonoBehaviour
     {
+        public const string AdaptiveName = "Adaptive";
         const float Wall = 0.012f, LidOpen = -108f, FrontOpen = 174f, LidTime = 0.4f, MoveSpeed = 9f;
 
         static int made;
@@ -37,6 +38,7 @@ namespace LLASO.Packing
         }
         bool scanned;
         CtbLook look;
+        Vector3 stretch = Vector3.one;                          // an Adaptive one that just grew, still a little small
         public bool Grown { get { return grown >= 1f; } }
 
         readonly List<Content> contents = new List<Content>();
@@ -92,6 +94,7 @@ namespace LLASO.Packing
             if (!item.Supply.NeedsCtb) return Room.OwnCarrier;
             if (!Fits(item)) return Room.OtherKind;
             if (!ForThisDay(item)) return Room.OtherDay;
+            if (Kind.adaptive) return Find(item) ? Room.Yes : Room.Full;        // it grows
             if (!BagSpace.FitsEmpty(Kind.size, item.size)) return Room.TooBig;
             if (Load + item.Supply.mass > Kind.limit) return Room.TooHeavy;
             return Find(item) ? Room.Yes : Room.Full;
@@ -111,12 +114,16 @@ namespace LLASO.Packing
             return n;
         }
 
+        Vector3 next;                                           // the size that it needs for that one
+
         bool Find(SupplyItem item)
         {
             var now = new List<Spot>();
             var sizes = new List<Vector3>();
             foreach (Content c in contents) { now.Add(c.spot); sizes.Add(c.item.size); }
-            return BagSpace.Add(Kind.size, now, sizes, item.size, spots);
+            if (!Kind.adaptive) return BagSpace.Add(Kind.size, now, sizes, item.size, spots);
+            next = CtbGrowth.Add(Kind.size, now, sizes, item.size, Load + item.Supply.mass, spots);
+            return spots.Count > now.Count;
         }
 
         // Takes a loose supply out of the world and lays it in the bag. Also for the robots, later on.
@@ -127,6 +134,7 @@ namespace LLASO.Packing
             for (int i = 0; i < contents.Count; i++) contents[i].spot = spots[i];       // the others may move up a bit
             item.GoIntoBag(transform, Day);
             Changed();
+            if (Kind.adaptive) Become(next);
             return true;
         }
 
@@ -169,19 +177,56 @@ namespace LLASO.Packing
             contents.RemoveAll(c => c.item == item);
             item.ComeOut();
             Changed();
+            if (Kind.adaptive) Become(CtbGrowth.Around(contents.ConvertAll(c => c.spot), Load));
+        }
+
+        // An Adaptive one gets another size. It keeps standing on its floor, and what is in it stays where it is.
+        void Become(Vector3 size)
+        {
+            if ((size - Kind.size).sqrMagnitude < 0.000001f) return;
+            Vector3 was = Kind.size;
+            Kind.size = size;
+            Kind.empty = CtbKinds.All[0].empty * Kind.Volume / CtbKinds.All[0].Volume;
+            Vector3 low = (size - was) * 0.5f;
+            transform.position += Vector3.up * low.y;
+            foreach (Content c in contents) if (!c.carried && c.item != null) c.item.transform.localPosition -= low;
+            box.size = size;
+            DestroyNow(openLook);
+            openLook = look.Open(Kind, Cargo, transform, Wall, out lid, out front);
+            openLook.SetActive(IsOpen);
+            stretch = new Vector3(was.x / size.x, was.y / size.y, was.z / size.z);
+            Filled = VolumeOf(contents) / Kind.Volume;
+            askedCount = -1;
+            PoseLid();
+            ShowStretch();
+        }
+
+        static void DestroyNow(GameObject g)
+        {
+            g.SetActive(false);                                 // Destroy only happens at the end of the frame
+            Destroy(g);
+        }
+
+        // It is seen growing. Its floor stays on the bench.
+        void ShowStretch()
+        {
+            openLook.transform.localScale = stretch;
+            openLook.transform.localPosition = Vector3.down * (Kind.size.y * 0.5f * (1f - stretch.y));
+        }
+
+        static float VolumeOf(List<Content> of)
+        {
+            float volume = 0f;
+            foreach (Content c in of) volume += c.item.size.x * c.item.size.y * c.item.size.z;
+            return volume;
         }
 
         void Changed()
         {
             askedCount = -1;
             Load = 0f;
-            float volume = 0f;
-            foreach (Content c in contents)
-            {
-                Load += c.item.Supply.mass;
-                volume += c.item.size.x * c.item.size.y * c.item.size.z;
-            }
-            Filled = volume / Kind.Volume;
+            foreach (Content c in contents) Load += c.item.Supply.mass;
+            Filled = VolumeOf(contents) / Kind.Volume;
         }
 
         // ---------------------------------------------------------------- open and closed
@@ -241,6 +286,11 @@ namespace LLASO.Packing
                 grown = Mathf.Min(1f, grown + Time.deltaTime / 0.25f);
                 transform.localScale = Vector3.one * Mathf.SmoothStep(0.01f, 1f, grown);
             }
+            if (stretch != Vector3.one)
+            {
+                stretch = Vector3.MoveTowards(stretch, Vector3.one, Time.deltaTime * 1.5f);
+                ShowStretch();
+            }
             if (!IsOpen) return;
 
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
@@ -257,6 +307,13 @@ namespace LLASO.Packing
         {
             ReleaseAll();
             foreach (Content c in contents) Settle(c, 1f);
+            if (Kind.adaptive)                                  // what it looks like depends on what is in it
+            {
+                DestroyNow(closedLook);
+                closedLook = look.Closed(Kind, Cargo, Day, transform, contents.ConvertAll(c => c.spot));
+                hasLatches = false;
+                Scanned = Scanned;
+            }
             Body.mass = Kind.empty + Load;
             GetComponent<ItemInfo>().units = contents.Count;
             Label();
@@ -266,7 +323,7 @@ namespace LLASO.Packing
         // For saved games. A lid that is just closing counts as closed.
         public CtbState Write(System.Func<SupplyItem, int> number)
         {
-            CtbState state = new CtbState { kind = Kind.id, cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, robot = ByRobot, scanned = Scanned, at = Storage.BobCrane.PlaceToSave(transform), turn = transform.rotation };
+            CtbState state = new CtbState { kind = Kind.id, cargo = Cargo.group, day = Day, open = IsOpen && lidGoal > 0f, robot = ByRobot, scanned = Scanned, size = Kind.adaptive ? Kind.size : Vector3.zero, at = CtbFlight.PlaceToSave(this), turn = CtbFlight.TurnToSave(this) };
             foreach (Content c in contents)
             {
                 int i = c.item != null ? number(c.item) : -1;
@@ -292,6 +349,11 @@ namespace LLASO.Packing
                 Settle(c, 1f);
             }
             Changed();
+            if (Kind.adaptive)
+            {
+                stretch = Vector3.one;
+                ShowStretch();
+            }
             if (open) return;
             lidAt = lidGoal = 0f;
             PoseLid();

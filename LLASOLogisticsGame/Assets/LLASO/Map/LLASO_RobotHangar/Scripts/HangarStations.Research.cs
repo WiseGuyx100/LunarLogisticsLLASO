@@ -10,11 +10,13 @@ namespace LLASO.RobotHangar
     //   One point for every item in the cargo container. It counts the most items that were ever in there at the same time, so taking
     //   something out and loading it again gives nothing. With all 379 items there are 379 points.
     //   Parts that Alpha fixed can be worth one more ("Who's the alpha?" with "Alpha's Instinct"). They are counted the same way.
+    //   With Bravo's "nah, imma do my own thing" every point in an inspected CTB is worth 1.5. Half a point waits for the next half.
     public partial class HangarStations
     {
         readonly List<string> known = new List<string>();       // the ids of researched upgrades
         int best;                                               // the most items that were ever in the container
         int bonus;                                              // the most fixed parts that were ever in there
+        int inspected;                                          // the most points that were ever in inspected CTBs in there, with that upgrade
         bool unlimited;                                         // the secret word was typed in this saved game
         int gift;                                               // points from LLASO > Give 50 Research Points (test)
         ResearchScreen research;
@@ -27,6 +29,7 @@ namespace LLASO.RobotHangar
         public bool Knows(string id) { return known.Contains(id); }
         public int BestLoad { get { return best; } }
         public int BonusLoad { get { return bonus; } }
+        public int ExtraPoints { get { return bonus + inspected / 2; } }        // on top of one for every item
         public bool Unlimited { get { return unlimited; } }
         public int AllItems { get { return LoadingStation.Instance != null && LoadingStation.Instance.Needed > 0 ? LoadingStation.Instance.Needed : 379; } }
 
@@ -34,7 +37,7 @@ namespace LLASO.RobotHangar
         {
             get
             {
-                int left = best + bonus + gift;
+                int left = best + ExtraPoints + gift;
                 foreach (string id in known) { Upgrade u = ResearchTree.Of(id); if (u != null) left -= u.cost; }
                 return Mathf.Max(0, left);
             }
@@ -62,6 +65,7 @@ namespace LLASO.RobotHangar
             if (LoadingStation.Instance == null) return;
             best = Mathf.Max(best, LoadingStation.Instance.Loaded);
             bonus = Mathf.Max(bonus, LoadingStation.Instance.BonusLoaded);
+            if (Knows("bravo-own")) inspected = Mathf.Max(inspected, LoadingStation.Instance.InspectedLoaded);
         }
 
         // For the team's own testing: click the point at the top of the tree and type the secret word. Again switches it off.
@@ -90,10 +94,11 @@ namespace LLASO.RobotHangar
         }
 
         // Only what is still in the tree. The points of everything else are free again.
-        void SetResearch(int bestLoad, int bestBonus, int extra, List<string> ids)
+        void SetResearch(int bestLoad, int bestBonus, int bestInspected, int extra, List<string> ids)
         {
             best = bestLoad;
             bonus = bestBonus;
+            inspected = bestInspected;
             gift = extra;
             known.Clear();
             if (ids != null) foreach (string id in ids) if (ResearchTree.Of(id) != null && !Knows(id)) known.Add(id);
@@ -104,6 +109,6 @@ namespace LLASO.RobotHangar
         // ---------------------------------------------------------------- for LLASO > ... (test)
 
         public void GivePoints(int more) { gift += more; }
-        public void ForgetResearch() { SetResearch(best, bonus, 0, null); }
+        public void ForgetResearch() { SetResearch(best, bonus, inspected, 0, null); }
     }
 }

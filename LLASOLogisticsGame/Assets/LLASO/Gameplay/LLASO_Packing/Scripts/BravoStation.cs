@@ -24,7 +24,7 @@ namespace LLASO.Packing
     {
         public static BravoStation Instance { get; private set; }
 
-        public const int Version = 2;
+        public const int Version = 3;
         public const string Name = "Bravo";
 
         // ---- the numbers to play with ----
@@ -81,6 +81,10 @@ namespace LLASO.Packing
         int closedFrame = -1;
         float openedAt;
 
+        // The upgrade "nah, imma do my own thing": the player checks every CTB, whatever Bravo learned.
+        public bool AlwaysAsks { get { return CtbUpgrades.OwnThing; } }
+        float blockedFor;
+
         // The same places on the screen every time. The straps go around the front, top, back and bottom.
         public readonly Side[] sides =
         {
@@ -106,9 +110,10 @@ namespace LLASO.Packing
         // How fast the scanner works. Charlie makes it faster when it is close.
         public float Speed { get { return faster * (place != null ? SupportRobot.Boost(place.position) : 1f); } }
 
+        // It knows that size. That it inspects it alone is another question: AlwaysAsks.
         public bool Knows(CtbKind kind) { return knowsAll || LessonOf(kind).known; }
 
-        public RobotLesson LessonOf(CtbKind kind) { return lessons[Array.IndexOf(CtbKinds.All, kind)]; }
+        public RobotLesson LessonOf(CtbKind kind) { return lessons[Array.IndexOf(CtbKinds.All, CtbKinds.Like(kind))]; }     // an Adaptive one counts as the size that is most like it
 
         // How many latches the player locks. The big ones have some on the back too.
         public static int Latches(CtbKind kind) { return kind.Units > 3 ? 4 : 2; }
@@ -200,7 +205,7 @@ namespace LLASO.Packing
         public bool Passes(CtbBag b)
         {
             if (b == bag && step == Step.Done) return Time.time >= until;
-            if (Knows(b.Kind)) return true;
+            if (!AlwaysAsks && Knows(b.Kind)) return true;
             if (b != bag) Ask(b);
             return false;
         }
@@ -333,10 +338,11 @@ namespace LLASO.Packing
         void Finish()
         {
             step = Step.Done;
-            bool wise = SupplyItem.AnyWise(bag), learned = !wrong && last.Good(wise);
+            bool wise = SupplyItem.AnyWise(bag), learned = !AlwaysAsks && !wrong && last.Good(wise);
             until = Time.time + (learned ? SayLearned : SayDone);
-            string size = bag.Kind.name;
+            string size = last.job;
             Say(learned ? RobotLesson.By(wise) + "I can do " + size + " CTBs alone now!" :
+                AlwaysAsks ? "All secure! 1.5x points for this one." :
                 wrong ? "It's safe now. But this one doesn't count." : "All secure! " + size + ": " + last.inARow + " of " + last.need + ".", Tone.Good);
             AIHelper.Report(learned ? "Taught the robot " + Name + " to check " + size + " CTBs (" + Known + " of " + lessons.Count + " sizes)" :
                 "Checked and secured a " + size + " CTB with the robot " + Name + " (" + last.inARow + " of " + last.need + ")");
@@ -373,6 +379,9 @@ namespace LLASO.Packing
             else if (open) ReadKeys();
             else if (closedFrame >= 0 && Time.frameCount > closedFrame + 1) GiveKeysBack();
             if (step == Step.Locking && open) MoveLight();
+            float before = blockedFor;
+            blockedFor = belt.Blocked && (CartRobot.Instance == null || !CartRobot.Instance.ComesForCtbs) ? blockedFor + Time.deltaTime : 0f;
+            if (before < 4f && blockedFor >= 4f && CartStation.Instance != null) CartStation.Instance.Tell(Name + " waits: take away the CTB in front of it first.", 5f);
             sign.Show(Words(), last == null ? 0 : Knows(CtbKinds.Named(last.job)) ? GoodOnes : last.inARow);
         }
 
@@ -388,7 +397,8 @@ namespace LLASO.Packing
         {
             if (step == Step.Done || Time.time < glad) return "Approved!";
             if (bag != null) return "Check this CTB, please!";
-            return belt.Scanning ? "Scanning..." : Knowledge(Known);
+            if (belt.Blocked) return "Take that CTB away, please!";
+            return belt.Scanning ? "Scanning..." : AlwaysAsks ? "You do your own thing" : Knowledge(Known);
         }
 
         static string Knowledge(int sizes) { return "Knows " + sizes + " of " + CtbKinds.All.Length + " sizes"; }

@@ -8,7 +8,7 @@ namespace LLASO.RobotHangar
     public class Upgrade
     {
         public string id;                               // never change it once people have it in their saved game
-        public string robot, name, words;               // whose branch, and the two texts on the screen
+        public string robot, name, words;               // whose branch, and the two texts on the screen. Red(...) and Yellow(...) color a part of it
         public string picture;                          // Resources/Research/<picture>.png, 16 x 16 pixels
         public int cost;                                // in research points. One item in the container is one point
         public string[] needs = new string[0];          // the ids that have to be researched first. They decide its place in the tree
@@ -55,6 +55,7 @@ namespace LLASO.RobotHangar
         static List<Upgrade> Everything()
         {
             List<Upgrade> all = Alpha();
+            all.AddRange(Bravo());
             all.AddRange(Test());                       // for the robots that have no real upgrades yet
             return all;
         }
@@ -92,6 +93,64 @@ namespace LLASO.RobotHangar
             };
         }
 
+        // What these do is in CtbUpgrades.cs (LLASO_Packing), under the same ids.
+        static List<Upgrade> Bravo()
+        {
+            return new List<Upgrade>
+            {
+                new Upgrade { id = "bravo-tight", robot = "Bravo", name = "Air Tight", picture = "tape", cost = 3,
+                    words = "Inspected CTBs are much lighter." },
+                new Upgrade { id = "bravo-nano", robot = "Bravo", name = "Nanomachines, son", picture = "nano", cost = 5,
+                    needs = new[] { "bravo-tight" }, shuts = new[] { "bravo-pizza", "bravo-own" },
+                    words = "Inspected CTBs grant robots unlimited energy while being held." },
+                new Upgrade { id = "bravo-pizza", robot = "Bravo", name = "Pizza Man", picture = "pizza", cost = 5,
+                    needs = new[] { "bravo-tight" }, shuts = new[] { "bravo-nano", "bravo-own" },
+                    words = "Bravo can continue to scan even when the queue is full." },
+                new Upgrade { id = "bravo-own", robot = "Bravo", name = "nah, imma do my own thing", picture = "gear_points", cost = 5,
+                    needs = new[] { "bravo-tight" }, shuts = new[] { "bravo-nano", "bravo-pizza" },
+                    words = "<color=#FFFFFF>" + Red("Disables the ability for Bravo to inspect automatically") + ", but all inspected CTBs give " + Yellow("1.5x research points") + " when loaded. (Stacks with other point multipliers)</color>" },
+                new Upgrade { id = "bravo-vacuum", robot = "Bravo", name = "Vacuum Seal", picture = "bravo_badge", cost = 22,
+                    needsOne = new[] { "bravo-nano", "bravo-pizza", "bravo-own" },
+                    words = "Inspected CTBs no longer weigh holders down, but instead now speed them up by 1.5x." },
+                new Upgrade { id = "bravo-wings", robot = "Bravo", name = "wha...what?", picture = "drone_ctb", cost = 50, max = true,
+                    needs = new[] { "bravo-vacuum" }, shuts = new[] { "bravo-adaptive" },
+                    words = "Inspected CTBs \u2264 2U can now fly toward the cargo container." },
+                new Upgrade { id = "bravo-adaptive", robot = "Bravo", name = "Powering Imagination", picture = "ctb_unknown", cost = 50, max = true,
+                    needs = new[] { "bravo-vacuum" }, shuts = new[] { "bravo-wings" },
+                    words = "Adds a new CTB type called \"Adaptive.\" This CTB type starts out as a 1U, but upon being filled will continue to grow past its limit endlessly, maximizing efficiency to 100%. Robots prefer this type." },
+            };
+        }
+
+        static string Red(string words) { return "<color=#FF5C5C>" + words + "</color>"; }
+        static string Yellow(string words) { return "<color=#FFD23C>" + words + "</color>"; }
+
+        // The biggest letters, up to "most", that show the whole text in a box.
+        public static float Fit(string words, float wide, float high, float most)
+        {
+            var plain = new System.Text.StringBuilder();                // without its colors
+            bool inside = false;
+            foreach (char c in words) { if (c == '<') inside = true; if (!inside) plain.Append(c); if (c == '>') inside = false; }
+            float size = most;
+            while (size > 24f && Lines(plain.ToString(), Mathf.FloorToInt(wide / (size * 0.405f))) * size > high) size -= 2f;       // a letter is 0.4 wide
+            return size;
+        }
+
+        static int Lines(string words, int most)
+        {
+            int lines = 0;
+            foreach (string part in words.Split('\n'))
+            {
+                int at = 0;
+                lines++;
+                foreach (string word in part.Split(' '))
+                {
+                    if (at > 0 && at + 1 + word.Length > most) { lines++; at = word.Length; }
+                    else at += word.Length + (at > 0 ? 1 : 0);
+                }
+            }
+            return lines;
+        }
+
         public static Upgrade Of(string id) { return All.Find(u => u.id == id); }
         public static Branch BranchOf(string robot) { return Array.Find(Branches, b => b.robot == robot); }
 
@@ -102,7 +161,7 @@ namespace LLASO.RobotHangar
             var all = new List<Upgrade>();
             for (int i = 0; i < Branches.Length; i++)
             {
-                if (Branches[i].robot == "Alpha") continue;
+                if (Branches[i].robot == "Alpha" || Branches[i].robot == "Bravo") continue;
                 string robot = Branches[i].robot, start = "test-" + robot.ToLowerInvariant() + "-";
                 Action<int, string, string, int, int[]> add = (number, name, picture, cost, needs) => all.Add(new Upgrade
                 {

@@ -64,13 +64,17 @@ namespace LLASO.Robots
         static RobotLesson NewLesson() { return new RobotLesson { robot = Name, job = "Pack CTBs", need = GoodOnes }; }
 
         // For saved games (LLASO_Save). Load with an empty text makes it forget everything.
-        [System.Serializable] class Memory { public RobotLesson lesson; }
-        public string Save() { return JsonUtility.ToJson(new Memory { lesson = lesson }); }
+        [System.Serializable] class Memory { public RobotLesson lesson; public bool picksSizes; }
+        // It packs everything in Adaptive CTBs once those are researched, unless the player says no on the CTB screen.
+        public bool PicksSizes { get; set; }
+        bool Adaptive { get { return CtbUpgrades.Adaptive && !PicksSizes; } }
+        public string Save() { return JsonUtility.ToJson(new Memory { lesson = lesson, picksSizes = PicksSizes }); }
         public void Load(string text)
         {
             Memory m = string.IsNullOrEmpty(text) ? new Memory { lesson = NewLesson() } : JsonUtility.FromJson<Memory>(text);
             if (m == null || m.lesson == null) return;
             lesson = m.lesson;
+            PicksSizes = m.picksSizes;
             lesson.need = GoodOnes;
             if (!lesson.known) lesson.inARow = Mathf.Clamp(lesson.inARow, 0, GoodOnes - 1);
             StartFresh();
@@ -719,7 +723,7 @@ namespace LLASO.Robots
             bool bestDone = false;
             foreach (Group g in groups)
             {
-                bool done = g.picks.Count >= packing.ToPack(g.day, g.kind) || g.kg >= biggest.limit || g.volume >= biggest.Volume * 0.7f;
+                bool done = g.picks.Count >= packing.ToPack(g.day, g.kind) || !Adaptive && (g.kg >= biggest.limit || g.volume >= biggest.Volume * 0.7f);
                 if (!done && !quiet) continue;
                 if (best != null && (bestDone && !done || (bestDone == done && best.day >= g.day))) continue;
                 best = g;
@@ -777,6 +781,7 @@ namespace LLASO.Robots
                 if (a.cart != b.cart) { int c = near[a.cart].CompareTo(near[b.cart]); return c != 0 ? c : place[a.cart].CompareTo(place[b.cart]); }
                 return Volume(b.item).CompareTo(Volume(a.item));
             });
+            if (Adaptive) { yield return ChooseAdaptive(plan, order); yield break; }
             float most = 0f;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int k = 0; k < CtbKinds.All.Length; k++)
@@ -812,6 +817,32 @@ namespace LLASO.Robots
                     plan.size = k;
                 }
                 if (fits.Count == order.Count) yield break;
+            }
+        }
+
+        // Everything goes in, as long as it still fits on the shelf of a rolling rack. A player may go on without any limit.
+        IEnumerator ChooseAdaptive(Plan plan, List<Pick> order)
+        {
+            Vector3 size = CtbKinds.All[0].size;
+            var spots = new List<Spot>();
+            var sizes = new List<Vector3>();
+            float kg = 0f;
+            plan.size = CtbKinds.All.Length;
+            plan.picks = new List<Pick>();
+            foreach (Pick p in order)
+            {
+                if (p.item == null) continue;
+                var next = new List<Spot>();
+                Vector3 to = CtbGrowth.Add(size, spots, sizes, p.item.size, kg + p.item.Supply.mass, next);
+                if (next.Count > spots.Count && (plan.picks.Count == 0 || to.x <= CtbGrowth.Shelf.x + 0.001f && to.y <= CtbGrowth.Shelf.y + 0.001f && to.z <= CtbGrowth.Shelf.z + 0.001f))
+                {
+                    size = to;
+                    spots = next;
+                    sizes.Add(p.item.size);
+                    kg += p.item.Supply.mass;
+                    plan.picks.Add(p);
+                }
+                yield return null;
             }
         }
 

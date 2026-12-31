@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using LLASO.Carts;
 using LLASO.Loading;
 using LLASO.Orders;
+using LLASO.Packing;
 using LLASO.PlayMode;
 using LLASO.Saving;
 using LLASO.Storage;
@@ -271,7 +272,17 @@ namespace LLASO.Robots
             if (Time.time > nextRoll) { nextRoll = Time.time + 1f; MakeSpots(); }
             if (low == null) return;
             low.pace = Power.Pace(false);
-            high.pace = Power.Pace(true);
+            float kg = 0f, felt = 0f, lifted = 0f;
+            bool inspected = false;
+            foreach (Load l in loads)
+            {
+                kg += l.rack.Load;
+                felt += l.rack.Felt;
+                lifted += l.rack.Load * l.rack.Lifted;
+                inspected |= l.rack.HasInspected;
+            }
+            high.pace = Power.Pace(true) * CtbUpgrades.Pace(felt, kg > 0f ? lifted / kg : 0f, CtbUpgrades.EchoHalf);
+            if (inspected) Power.Holding();
         }
 
         // The team's round body for Echo is wider than Echo itself, and almost twice as high. It got caught on things that Echo fits past or
@@ -621,7 +632,7 @@ namespace LLASO.Robots
                 if (!IsReady(r)) { if (waitsFor == "") waitsFor = "Waiting for a full rack"; continue; }
                 if (later.ContainsKey(r)) { waitsFor = "I can't get under a rack"; continue; }
                 if (!racks.SpotFree(0) && !racks.SpotFree(1)) { waitsFor = SpotsInUse; continue; }
-                if (best == null || r.FirstDay > best.FirstDay || (r.FirstDay == best.FirstDay && r.Load > best.Load)) best = r;
+                if (best == null || r.FirstDay > best.FirstDay || (r.FirstDay == best.FirstDay && (r.HasAdaptive != best.HasAdaptive ? r.HasAdaptive : r.Load > best.Load))) best = r;
             }
             return best;
         }

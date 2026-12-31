@@ -15,7 +15,6 @@ namespace LLASO.Robots
     public partial class CartRobot
     {
         // ---- the numbers to play with ----
-        const float SpeedWithCtbs = 2.2f;
         const float ForOneMore = 9f;                            // seconds that it waits for a second one
         const float RollAfter = 40f;                            // seconds without anything new: then a rack that it filled rolls in
         const float FullEnough = 0.8f;                          // of what a rack can carry: then it rolls in right away
@@ -27,6 +26,10 @@ namespace LLASO.Robots
         bool waitsForBob;                                       // it stands under him now
         float ctbsNotBefore, wantsUntil;
 
+        IEnumerable<CtbBag> OnItsBack { get { foreach (OnBack l in loads) yield return l.bag; } }
+        float CtbPace { get { return loads.Count > 0 ? CtbUpgrades.Pace(OnItsBack, CtbUpgrades.DeltaHalf) : 1f; } }
+        bool HasInspected { get { return loads.Exists(l => l.bag != null && l.bag.Scanned); } }
+
         public int Carries { get { return loads.Count; } }
         // Bob leaves the CTBs on the rollers for Delta while this is true.
         public bool ComesForCtbs { get { return Works && Time.time < wantsUntil; } }
@@ -34,12 +37,12 @@ namespace LLASO.Robots
 
         static bool BobHelps { get { return BobCrane.Instance != null && BobCrane.Instance.Works; } }
 
-        // The first CTB that waits on the rollers and isn't the player's right now.
+        // The best CTB that waits on the rollers and isn't the player's right now.
         static CtbBag OnTheRollers()
         {
             PackingBelt belt = PackingBelt.Instance;
             if (belt == null) return null;
-            foreach (CtbBag b in belt.Waiting) if (belt.StandsStill(b) && BobCrane.Instance.CanLift(b)) return b;
+            foreach (CtbBag b in CtbUpgrades.InOrder(belt.Waiting)) if (belt.StandsStill(b) && BobCrane.Instance.CanLift(b)) return b;
             return null;
         }
 
@@ -219,7 +222,7 @@ namespace LLASO.Robots
         IEnumerator BringCtbs()
         {
             driver.heavy = true;
-            driver.speed = SpeedWithCtbs;
+            driver.speed = SpeedAlone;                          // and CtbPace makes it slower
             driver.stop = () => Off || loads.Count == 0;
             CtbBag first = loads[loads.Count - 1].bag;
             CargoRack rack = first != null ? RackFor(first) : null;

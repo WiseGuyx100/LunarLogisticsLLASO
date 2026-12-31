@@ -180,16 +180,17 @@ namespace LLASO.RobotHangar
                 while (columns.Count <= c) columns.Add(new List<Upgrade>());
                 columns[c].Add(u);
             }
-            int stack = 1;
-            foreach (List<Upgrade> c in columns) stack = Mathf.Max(stack, c.Count);
-            float step = Mathf.Min(MostStep, (ViewWide - TreeX - 8f) / Mathf.Max(1, columns.Count)), high = RowHigh / stack;
-            float tile = Mathf.Floor(Mathf.Min(MostTile, Mathf.Min(step * 0.6f, high - NameHigh - 18f))), max = Mathf.Min(MaxTile, tile + 20f, high - NameHigh - 16f);
+            float step = Mathf.Min(MostStep, (ViewWide - TreeX - 8f) / Mathf.Max(1, columns.Count));
             for (int c = 0; c < columns.Count; c++)
+            {
+                float high = RowHigh / Mathf.Max(1, columns[c].Count);
+                float tile = Mathf.Floor(Mathf.Min(MostTile, Mathf.Min(step * 0.6f, high - NameHigh - 18f))), max = Mathf.Min(MaxTile, tile + 20f, high - NameHigh - 16f);
                 for (int k = 0; k < columns[c].Count; k++)
                 {
                     float s = columns[c][k].max ? max : tile, y = top + RowHigh * (k + 0.5f) / columns[c].Count - NameHigh * 0.5f;
                     places[columns[c][k]] = new Rect(Mathf.Round(TreeX + step * (c + 0.5f) - s * 0.5f), Mathf.Round(y - s * 0.5f), s, s);
                 }
+            }
 
             // Lines first, so they lie under everything. Where two lines share a piece, the brightest one is on top.
             Vector2 start = new Vector2(Card, middle - NameHigh * 0.5f);
@@ -211,7 +212,8 @@ namespace LLASO.RobotHangar
                     Upgrade o = ResearchTree.Of(other);
                     if (o == null || !places.ContainsKey(o) || places[o].y <= places[u].y || Array.IndexOf(o.shuts, u.id) < 0) continue;
                     float x = places[u].center.x, y = (places[u].yMax + NameHigh + places[o].y) * 0.5f + 2f;
-                    Look.Text("Or", f, font, x - 40f, y - 16f, 80f, 32f, "or", 34f, Look.Soft, TextAlignmentOptions.Center);
+                    float room = places[o].y - places[u].yMax - NameHigh;           // three above each other leave less for it
+                    Look.Text("Or", f, font, x - 40f, y - 16f, 80f, 32f, "or", Mathf.Clamp(room + 6f, 22f, 34f), Look.Soft, TextAlignmentOptions.Center);
                 }
             foreach (Upgrade u in mine) DrawUpgrade(f, u, b.color, step);
         }
@@ -265,7 +267,7 @@ namespace LLASO.RobotHangar
                 Look.Text("Cost", t, font, (s - w) * 0.5f, s - 20f * k, w, h, u.cost.ToString(), 38f * k, can ? Look.Black : u.max ? Gold : open ? Color.white : Look.Soft, TextAlignmentOptions.Center);
                 if (!open) Picture("Lock", t, s - 28f * k, -10f * k, 40f * k, 40f * k, "ui_lock", Color.white);
             }
-            Look.Text("Label", f, font, at.center.x - wide * 0.5f + 2f, at.yMax + 14f * k, wide - 4f, NameHigh, u.name, Mathf.Min(34f, Mathf.Floor(wide * 0.128f)),
+            Look.Text("Label", f, font, at.center.x - wide * 0.5f + 2f, at.yMax + 14f * k, wide - 4f, NameHigh, u.name, Mathf.Min(34f, Mathf.Floor(wide * 0.128f), Mathf.Floor((wide - 4f) / (0.4f * u.name.Length))),      // a letter is 0.4 wide: long names get smaller
                 shut ? Off : u.max ? Gold : has || can ? Color.white : Look.Soft, TextAlignmentOptions.Center);
         }
 
@@ -318,7 +320,7 @@ namespace LLASO.RobotHangar
             if (info != null) { info.SetActive(false); UnityEngine.Object.Destroy(info); }
             Branch b = ResearchTree.BranchOf(chosen != null ? chosen.robot : chosenRobot);
             Color color = b == null ? Look.Purple : chosen != null && chosen.max ? Gold : (Color)b.color;
-            const float wide = W - 2f * Edge, tile = 176f, textX = 240f, textWide = 1220f;
+            const float wide = W - 2f * Edge, tile = 176f, textX = 240f, right = wide - 440f, textWide = right - textX - 32f;       // the price and the button start at "right"
             Transform t = Look.Box("Info", frame.transform, Edge, InfoY, wide, InfoHigh, Bar).transform;
             info = t.gameObject;
             Look.Box("Color", t, 0f, 0f, 8f, InfoHigh, color);
@@ -346,13 +348,15 @@ namespace LLASO.RobotHangar
             Look.Text("Title", t, font, textX, 8f, textWide, 58f, one.name, 64f, one.max ? Gold : Color.white);
             bool quoted = one.quote != "";
             if (quoted) Look.Text("Quote", t, font, textX, 66f, textWide, 36f, one.quote, 36f, Red);
-            Look.Text("Words", t, font, textX, quoted ? 102f : 68f, textWide, quoted ? 106f : 132f, one.words, quoted || one.words.Length > 170 ? 34f : 42f, Look.Soft, quoted ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft, true);
+            TextMeshProUGUI words = Look.Text("Words", t, font, textX, quoted ? 102f : 68f, textWide, quoted ? 106f : 132f, "", ResearchTree.Fit(one.words, textWide, quoted ? 106f : 132f, quoted ? 34f : 42f), Look.Soft, quoted ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft, true);
+            words.richText = true;          // some words have their own color
+            words.text = one.words;
             string more = one.robot + (one.max ? "   Max Upgrade" : "");
             if (by != null) more += "   Locked out by " + by.name;
             else if (!open && !has) more += "   Needs: " + string.Join(", ", Array.ConvertAll(one.needs, NameOf)) + string.Join(" or ", Array.ConvertAll(one.needsOne, NameOf));
             else if (!has && one.shuts.Length > 0) more += "   Locks out " + string.Join(", ", ShutWith(one));
-            Look.Text("More", t, font, textX, 208f, textWide, 38f, more, 36f, (open || has) && by == null ? color : Look.Warning);
-            float x = wide - 440f;
+            Look.Text("More", t, font, textX, 208f, wide - textX - 24f, 38f, more, 36f, (open || has) && by == null ? color : Look.Warning);
+            float x = right;
             if (has)
             {
                 Picture("Check", t, x + 24f, 94f, 64f, 64f, "ui_check", Color.white);
@@ -408,7 +412,7 @@ namespace LLASO.RobotHangar
 
         // ---------------------------------------------------------------- while it is open
 
-        string State() { return hangar.Points + " " + hangar.BestLoad + " " + hangar.Unlimited; }
+        string State() { return hangar.Points + " " + hangar.BestLoad + " " + hangar.Unlimited; }        // a new one draws everything again
 
         // A few times each second. Robots go on loading while the player looks at the tree.
         public void Refresh()
@@ -417,7 +421,7 @@ namespace LLASO.RobotHangar
             if (state != State()) { Draw(); return; }
             points.text = hangar.Unlimited ? "Unlimited" : Many(hangar.Points);
             int all = hangar.AllItems, now = Mathf.Min(hangar.BestLoad, all);
-            loaded.text = now + " of " + all + " items loaded" + (hangar.BonusLoad > 0 ? " +" + hangar.BonusLoad : "");
+            loaded.text = now + " of " + all + " items loaded" + (hangar.ExtraPoints > 0 ? " +" + hangar.ExtraPoints : "");
             loadedBar.rectTransform.sizeDelta = new Vector2(all > 0 ? Mathf.Round(440f * now / all) : 0f, 14f);
         }
 

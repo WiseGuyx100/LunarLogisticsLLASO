@@ -14,7 +14,9 @@ namespace LLASO.Packing
         public string model;            // the team's box with this size (Prefabs/CargoBoxes), for the closed bag
         public string like;             // no box of its own: it borrows the model of this size and makes it fit
 
-        public int Units { get { int n; return int.TryParse(name.TrimEnd('U'), out n) ? n : 1; } }       // how many of the 1U it counts for
+        public bool adaptive;           // it has a size of its own, and grows (CtbGrowth)
+
+        public int Units { get { int n; if (adaptive) return Mathf.Max(1, Mathf.RoundToInt(Volume / CtbKinds.All[0].Volume)); return int.TryParse(name.TrimEnd('U'), out n) ? n : 1; } }       // how many of the 1U it counts for
         public float Volume { get { return size.x * size.y * size.z; } }
     }
 
@@ -33,8 +35,26 @@ namespace LLASO.Packing
             new CtbKind { name = "6U", id = 4, container = "6.0 CTB", size = new Vector3(0.897f, 0.533f, 0.819f), limit = 136.1f, empty = 4.98f, model = "CTB_6U" },
         };
 
+        // Bravo's upgrade "Powering Imagination": it starts as a 1U, and grows as far as it has to. Every one has its own copy of this.
+        public const int AdaptiveId = 6;
+        public static CtbKind NewAdaptive()
+        {
+            CtbKind one = All[0];
+            return new CtbKind { name = "Adaptive", id = AdaptiveId, container = "Adaptive CTB", size = one.size, limit = float.PositiveInfinity, empty = one.empty, adaptive = true };
+        }
+
+        // The number of a card on the CTB screen. The one after the last size is Adaptive.
+        public static CtbKind At(int card) { return card >= All.Length ? NewAdaptive() : All[card]; }
+
+        // The normal size that is most like it, for what Bravo learns.
+        public static CtbKind Like(CtbKind kind)
+        {
+            if (!kind.adaptive) return kind;
+            return System.Array.Find(All, k => k.Units == Mathf.Min(kind.Units, 6)) ?? All[All.Length - 1];
+        }
+
         // null for a number that this version doesn't know
-        public static CtbKind ById(int id) { return System.Array.Find(All, k => k.id == id); }
+        public static CtbKind ById(int id) { return id == AdaptiveId ? NewAdaptive() : System.Array.Find(All, k => k.id == id); }
         public static CtbKind Named(string name) { return System.Array.Find(All, k => k.name == name); }
     }
 }

@@ -1,4 +1,5 @@
 using LLASO.Orders;
+using LLASO.Robots;
 using LLASO.Sorting;
 using TMPro;
 using UnityEngine;
@@ -6,10 +7,10 @@ using UnityEngine.UI;
 
 namespace LLASO.Packing
 {
-    // The CTB screen between the packing benches: fourteen days, six sizes, one color for each kind of cargo, one button.
+    // The CTB screen between the packing benches: fourteen days, six sizes (and Adaptive with Bravo's upgrade), one color for each kind of cargo, one button.
     public class PackingScreen
     {
-        const float W = 1680f, H = 1030f, CardW = 257f, CardH = 470f, PerMetre = 230f;
+        const float W = 1680f, H = 1030f, CardH = 470f, PerMetre = 230f;
         const int OnTop = 950;              // the same height as Alpha's screen
 
         class Card { public Image back; public TextMeshProUGUI name; public Image rimTop, rimLeft, rimRight; }
@@ -17,7 +18,10 @@ namespace LLASO.Packing
         class Tab { public Image ring, top; public TextMeshProUGUI name, left; }
 
         readonly GameObject root;
-        readonly Card[] cards = new Card[CtbKinds.All.Length];
+        readonly Card[] cards;
+        readonly Image hotel;
+        readonly TextMeshProUGUI hotelText;
+        public bool HasAdaptive { get; private set; }
         readonly Tab[] tabs = new Tab[CargoKind.All.Length - 1];            // all but water and gas, which never go in a CTB
         int picked;
         readonly Image[] dayBack = new Image[MissionDays.Count + 1];
@@ -33,6 +37,9 @@ namespace LLASO.Packing
         {
             this.station = station;
             PickedDay = MissionDays.Count;
+            HasAdaptive = CtbUpgrades.Adaptive;
+            cards = new Card[CtbKinds.All.Length + (HasAdaptive ? 1 : 0)];
+            float CardW = Mathf.Floor((W - 64f - 14f * (cards.Length - 1)) / cards.Length), small = HasAdaptive ? 32f : 38f;
             root = new GameObject("CTB Screen (made in Play)", typeof(RectTransform));
             root.transform.SetParent(parent, false);
             Canvas canvas = root.AddComponent<Canvas>();
@@ -75,7 +82,7 @@ namespace LLASO.Packing
             for (int i = 0; i < cards.Length; i++)
             {
                 int n = i;
-                CtbKind k = CtbKinds.All[i];
+                CtbKind k = CtbKinds.At(i);
                 Card c = cards[i] = new Card { back = Look.Box("Size " + k.name, panel, 32f + i * (CardW + 14f), 208f, CardW, CardH, Look.Panel) };
                 Clickable(c.back).onClick.AddListener(() => PickSize(n));
                 Transform t = c.back.transform;
@@ -90,9 +97,17 @@ namespace LLASO.Packing
                 c.rimLeft = Look.Box("Rim", t, x + w * 0.14f, y, 10f, h, Look.Purple);
                 c.rimRight = Look.Box("Rim", t, x + w * 0.86f - 10f, y, 10f, h, Look.Purple);
 
-                c.name = Look.Text("Name", t, font, 0f, 262f, CardW, 90f, k.name, 96f, Color.white, TextAlignmentOptions.Center);
-                Look.Text("Size", t, font, 0f, 356f, CardW, 48f, Cm(k.size.x) + " x " + Cm(k.size.z) + " x " + Cm(k.size.y) + " cm", 38f, Color.white, TextAlignmentOptions.Center);
-                Look.Text("Limit", t, font, 0f, 404f, CardW, 48f, "up to " + k.limit.ToString("0.#") + " kg", 38f, Color.white, TextAlignmentOptions.Center);
+                if (k.adaptive)                                                 // nobody knows how it will look: a white edge and a question mark
+                {
+                    foreach (Image rim in new[] { c.rimTop, c.rimLeft, c.rimRight }) rim.enabled = false;
+                    const float bigger = 34f;
+                    Look.Box("Outline", t, x - 4f, y - bigger - 4f, w + 8f, h + bigger + 8f, Color.white);
+                    Look.Box("Shaded", t, x, y - bigger, w, h + bigger, new Color32(40, 44, 58, 255));
+                    Look.Text("What", t, font, x, y - bigger, w, h + bigger, "?", 92f, Color.white, TextAlignmentOptions.Center);
+                }
+                c.name = Look.Text("Name", t, font, 0f, 262f, CardW, 90f, k.name, k.adaptive ? 58f : 96f, Color.white, TextAlignmentOptions.Center);
+                Look.Text("Size", t, font, 0f, 356f, CardW, 48f, k.adaptive ? "Starts as a 1U" : Cm(k.size.x) + " x " + Cm(k.size.z) + " x " + Cm(k.size.y) + (HasAdaptive ? "" : " cm"), small, Color.white, TextAlignmentOptions.Center);
+                Look.Text("Limit", t, font, 0f, 404f, CardW, 48f, k.adaptive ? "never gets full" : "up to " + k.limit.ToString("0.#") + " kg", small, Color.white, TextAlignmentOptions.Center);
             }
 
             for (int i = 0; i < tabs.Length; i++)
@@ -110,6 +125,11 @@ namespace LLASO.Packing
             Button go = Clickable(Look.Box("Go", panel, 1056f, 880f, 592f, 114f, Look.Green));
             Look.Text("Text", go.transform, font, 0f, 0f, 592f, 114f, "Enter  put it on the bench", 52f, Look.Black, TextAlignmentOptions.Center);
             go.onClick.AddListener(station.Confirm);
+            hotel = Look.Box("Hotel", panel, W - 236f - 520f, 16f, 500f, 64f, Look.Black);
+            Clickable(hotel).onClick.AddListener(SwitchHotel);
+            hotelText = Look.Text("Text", hotel.transform, font, 0f, 0f, 500f, 64f, "", 38f, Color.white, TextAlignmentOptions.Center);
+            hotelText.richText = true;
+            hotel.gameObject.SetActive(HasAdaptive && PackRobot.Instance != null);
             says = Look.Text("Says", panel, font, 36f, 948f, 990f, 60f, "", 48f, Look.Warning);
             toPack = Look.Text("To Pack", panel, font, 36f, 872f, 990f, 64f, "", 60f, Color.white);
             Draw();
@@ -136,7 +156,17 @@ namespace LLASO.Packing
 
         public void Say(string text) { says.text = text; }
 
-        public void PickSize(int size) { PickedSize = size; Draw(); }
+        public void PickSize(int size) { if (size < cards.Length) PickedSize = size; Draw(); }
+
+        // Hotel always packs in Adaptive ones, unless somebody says no here.
+        public void SwitchHotel()
+        {
+            if (!HasAdaptive || PackRobot.Instance == null) return;
+            PackRobot.Instance.PicksSizes = !PackRobot.Instance.PicksSizes;
+            Draw();
+        }
+
+        public void Remove() { Object.Destroy(root); }
 
         public void PickCargo(int cargo) { picked = cargo; Draw(); }
 
@@ -162,6 +192,7 @@ namespace LLASO.Packing
         void Draw()
         {
             says.text = "";
+            if (PackRobot.Instance != null) hotelText.text = "H  Hotel: " + (PackRobot.Instance.PicksSizes ? "<color=#FFD23C>normal sizes</color>" : "<color=#0AD600>Adaptive</color>");
             for (int d = 1; d <= MissionDays.Count; d++)
             {
                 dayBack[d].color = d == PickedDay ? Look.Blue : Look.Panel;
