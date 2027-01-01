@@ -21,7 +21,7 @@ namespace LLASO.Robots
     public class RobotPower : MonoBehaviour
     {
         // ---- the numbers to play with ----
-        const float WorkMinutes = 7f;                           // how long a full battery lasts while the robot works
+        const float WorkMinutes = 3.5f;                         // how long a full battery lasts while the robot works
         const float Waiting = 0.25f;                            // how fast it runs down while the robot only stands there
         const float ChargeSeconds = 1.6f;                       // from empty to full
         const float LowAt = 0.15f;                              // then it goes to charge

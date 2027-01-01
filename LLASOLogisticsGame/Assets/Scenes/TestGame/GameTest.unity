@@ -27811,7 +27811,7 @@ MonoBehaviour:
   beltSpeed: 0.8
   gapBetweenItems: 0.12
   maxWaitingOrders: 4
-  damagedShare: 0.1
+  brokenChance: 0.25
 --- !u!4 &212301015
 Transform:
   m_ObjectHideFlags: 0
@@ -74519,6 +74519,7 @@ MonoBehaviour:
   scanTime: 1
   answerTime: 0.9
   aloneTime: 0.4
+  knownTakes: 2
   reach: 3
 --- !u!4 &592495141
 Transform:
