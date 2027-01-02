@@ -211,8 +211,8 @@ namespace LLASO.Robots
 
         List<Block> CartBlocks()
         {
-            var all = new List<Block>();
-            foreach (SupplyCart c in station.Carts) all.Add(BlockOf(c));
+            var all = new List<Block>(RackRobot.PutsDown);
+            foreach (SupplyCart c in station.Carts) if (!station.RobotHolds(c) || c == station.RobotHas) all.Add(BlockOf(c));
             return all;
         }
 
@@ -287,7 +287,7 @@ namespace LLASO.Robots
         bool HitsCart(Pose2 p, SupplyCart except)
         {
             Block me = BodyAt(p);
-            foreach (SupplyCart c in station.Carts) if (c != except && Block.Touch(me, BlockOf(c), 0.06f)) return true;
+            foreach (SupplyCart c in station.Carts) if (c != except && (!station.RobotHolds(c) || c == station.RobotHas) && Block.Touch(me, BlockOf(c), 0.06f)) return true;
             return false;
         }
 
@@ -665,7 +665,7 @@ namespace LLASO.Robots
             return false;
         }
 
-        bool Free(SupplyCart c) { return c != null && c != station.Pushed && c != station.RobotHas && ByTheBenches(c); }
+        bool Free(SupplyCart c) { return c != null && c != station.Pushed && !station.RobotHolds(c) && ByTheBenches(c); }
 
         // Did a cart arrive, or something else change, since it last thought about it?
         bool SomethingNew()

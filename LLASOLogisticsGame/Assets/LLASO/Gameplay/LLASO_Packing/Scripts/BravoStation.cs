@@ -382,7 +382,7 @@ namespace LLASO.Packing
             else if (closedFrame >= 0 && Time.frameCount > closedFrame + 1) GiveKeysBack();
             if (step == Step.Locking && open) MoveLight();
             float before = blockedFor;
-            blockedFor = belt.Blocked && (CartRobot.Instance == null || !CartRobot.Instance.ComesForCtbs) ? blockedFor + Time.deltaTime : 0f;
+            blockedFor = belt.Blocked && !CtbRide.SomebodyComes ? blockedFor + Time.deltaTime : 0f;
             if (before < 4f && blockedFor >= 4f && CartStation.Instance != null) CartStation.Instance.Tell(Name + " waits: take away the CTB in front of it first.", 5f);
             sign.Show(Words(), last == null ? 0 : Knows(CtbKinds.Named(last.job)) ? GoodOnes : last.inARow);
         }

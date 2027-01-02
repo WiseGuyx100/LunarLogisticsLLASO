@@ -13,7 +13,8 @@ namespace LLASO.Packing
         const float Awkward = 3f;               // kg on top of the real weight: even an almost empty 1U is felt
         const float Tight = 0.5f;               // Air Tight: what is left of the weight
         public const float Quick = 1.5f;        // Vacuum Seal: so much faster
-        public const float DeltaHalf = 70f, BobHalf = 300f, EchoHalf = 700f;       // with this many kg they go half as fast
+        public const float DeltaHalf = 70f, BobHalf = 300f, EchoHalf = 700f, EchoCtbHalf = 210f;       // Echo: with racks, and with CTBs on its back.
+        // with this many kg they go half as fast
         const float SlowestRobot = 0.4f;
 
         public static bool AirTight { get { return RobotUpgrades.Has("bravo-tight"); } }

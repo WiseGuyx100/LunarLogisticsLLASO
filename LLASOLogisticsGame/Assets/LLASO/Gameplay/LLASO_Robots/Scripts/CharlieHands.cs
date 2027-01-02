@@ -132,11 +132,11 @@ namespace LLASO.Robots
             return new Vector2(d.x, d.z).magnitude < near;
         }
 
-        // One that waits on the rollers, with a rack for it. Not when Bob and Delta are at it.
+        // One that waits on the rollers, with a rack for it. Not when Bob and Delta or Echo are at it.
         static CtbBag NextCtb()
         {
             PackingBelt belt = PackingBelt.Instance;
-            if (belt == null || (CartRobot.Instance != null && CartRobot.Instance.ComesForCtbs) || (BobCrane.Instance != null && BobCrane.Instance.BringsToDelta)) return null;
+            if (belt == null || CtbRide.SomebodyComes || (BobCrane.Instance != null && BobCrane.Instance.BringsToSomebody)) return null;
             foreach (CtbBag b in CtbUpgrades.InOrder(belt.Waiting))
             {
                 if (!belt.StandsStill(b) || !Covers(b.transform.position) || PlayerAt(b.transform.position, 2f)) continue;

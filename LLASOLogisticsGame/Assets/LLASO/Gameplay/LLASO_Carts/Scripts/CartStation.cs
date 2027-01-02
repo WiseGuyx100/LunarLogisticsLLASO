@@ -20,7 +20,7 @@ namespace LLASO.Carts
     [DefaultExecutionOrder(-195)]       // between PackingStation and LoadingStation, and before FirstPersonPickup
     public class CartStation : MonoBehaviour
     {
-        public const int Version = 8;
+        public const int Version = 9;
 
         public static CartStation Instance { get; private set; }
 
@@ -308,7 +308,9 @@ namespace LLASO.Carts
         {
             if (b.told) return;
             b.told = true;
-            if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + "'s on it.", 3f);
+            bool echo = RackRobot.Instance != null && RackRobot.Instance.Helps;
+            if (echo && !CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + RackRobot.Name + "'s on it.", 3f);
+            else if (CartRobot.Instance != null && CartRobot.Instance.Works) Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. " + CartRobot.Name + "'s on it.", 3f);
             else Tell("The " + SupplyCart.NameOf(b.kind) + " cart is full. Push it to " + (b.kind == SupplyCart.Gear ? (StorageStation.Instance != null && StorageStation.Instance.HasBay ? "Bob's bay." : "the container.") : "packing."), 5f);
         }
 
@@ -395,7 +397,7 @@ namespace LLASO.Carts
             {
                 float d;
                 SupplyItem i;
-                if (!c.Ready || !c.Hit(view, out d, out i) || d > distance) continue;
+                if (!c.Ready || onEcho.Contains(c) || !c.Hit(view, out d, out i) || d > distance) continue;
                 distance = d;
                 found = c;
                 hit = i;
@@ -572,6 +574,7 @@ namespace LLASO.Carts
             {
                 CartState state = c.Write(number);
                 state.inPlace = InPlace(c);
+                if (onEcho.Contains(c)) state.at.y = Floor(c);                  // Echo takes it back on its back (RobotStates)
                 if (state.inPlace || c.Count > 0) m.carts.Add(state);
             }
         }
@@ -580,6 +583,7 @@ namespace LLASO.Carts
         public void Clear()
         {
             pushing = robotHas = null;
+            onEcho.Clear();
             leaving = null;
             leavingFrom = null;
             waiting = action = Do.Nothing;
@@ -679,7 +683,34 @@ namespace LLASO.Carts
         public float LastDrop { get; private set; }                 // when something last fell into a cart
         public SupplyCart RobotHas { get { return robotHas; } }
 
-        bool Held(SupplyCart c) { return c == pushing || c == robotHas; }
+        readonly List<SupplyCart> onEcho = new List<SupplyCart>();  // on its back, or on their way up or down
+
+        bool Held(SupplyCart c) { return c == pushing || RobotHolds(c); }
+        public bool RobotHolds(SupplyCart c) { return c != null && (c == robotHas || onEcho.Contains(c)); }
+
+        // Up it goes. A new one comes to its place at the belt.
+        public bool EchoTakes(SupplyCart c)
+        {
+            if (c == null || Held(c) || !c.Ready) return false;
+            onEcho.Add(c);
+            c.ForgetAll();
+            c.OpenUp(true);                                         // nobody bumps into it up there
+            Bay b = bays.Find(q => q.cart == c);
+            if (b != null) b.cart = null;
+            return true;
+        }
+
+        // It stands on the floor again.
+        public void EchoPuts(SupplyCart c)
+        {
+            if (!onEcho.Remove(c) || c == null) return;
+            Vector3 p = c.transform.position;
+            p.y = Floor(c);
+            c.transform.position = p;
+            c.OpenUp(false);
+        }
+
+        float Floor(SupplyCart c) { return CartRobot.Floor(c.transform.position, bays[0].place.position.y); }
 
         public bool InPlace(SupplyCart c) { return bays.Exists(b => b.cart == c); }
 

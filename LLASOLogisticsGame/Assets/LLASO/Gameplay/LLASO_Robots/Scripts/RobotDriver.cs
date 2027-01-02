@@ -170,6 +170,22 @@ namespace LLASO.Robots
             foreach (RobotDriver d in RobotDriver.all) if (d != this && d != without && !d.away && d.robot != null && d.robot != robot) yield return d;
         }
 
+        // Does any other robot stand there, or drive through there? One that still thinks about its way may do that too.
+        public bool SomebodyPasses(Block b, float gap)
+        {
+            foreach (RobotDriver d in Others())
+            {
+                if (d.At.Distance(b.at) > 14f) continue;
+                if (d.Planning && d.At.Distance(b.at) < 6f) return true;
+                foreach (Block a in d.shape.boxes)
+                {
+                    if (Block.Gap(a.For(d.At), b) < gap) return true;
+                    if (d.follows) for (int k = d.piece; k < d.route.Count; k++) if (Block.Gap(a.For(d.route[k]), b) < gap) return true;
+                }
+            }
+            return false;
+        }
+
         bool LeavesSoon { get { return follows && Going > 0.2f && lengths[lengths.Count - 1] - covered > 2.5f; } }
 
         // The metres between it and another one, when they stand there.

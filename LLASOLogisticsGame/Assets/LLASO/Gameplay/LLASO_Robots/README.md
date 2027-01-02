@@ -14,7 +14,7 @@ as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steere
 - **Posts:** every robot leaves the hangar when the game starts and waits where its work is. It only goes back to charge, for a visit or for a break.
 - **Ways:** a robot plans around the ways the others are driving. When two ways cross, the one without a load waits or steps aside.
 - **Packed CTBs:** `CartRobot.Ctbs.cs`. Bob puts CTBs from the green rollers on Delta's back, up to two, and Delta slides them into a rack at the
-  cargo container. When Delta is busy or on a break, Bob puts them on the rack in his bay, and Echo brings that.
+  cargo container. Echo does the same with up to four. When both are busy or on a break, Bob puts them on the rack in his bay, and Echo brings that.
 - **Lost:** a robot that finds no way at all for 40 seconds, or that is outside of the building, starts again at its station.
 - **Saved games:** `RobotStates.cs`. A robot adds what only it knows with `RobotPower.keep` and `RobotPower.back`.
 
@@ -22,6 +22,22 @@ as before. `DeltaBotRemoteControl` is not changed, and Delta can still be steere
 `RackRobot.cs`. Echo watches the player bring racks into the container. After three good ones in a row it does the job alone: the rack
 stands up on long legs, Echo drives under it and takes it on its back, two at most. At the container the rails pull the racks in.
 The numbers to change are at the top of the script. Echo's model is the team's own, cut into body and plate (Resources/EchoParts).
+
+## Echo does Delta's jobs too (comes with LLASO_EchoDelta_v1)
+`RackRobot.Carts.cs`, `RackRobot.Ctbs.cs`, `CartRobot.Echo.cs`, `CtbRide.cs`. Echo also brings the sorted carts to packing (and Water and Gear to Bob's
+bay), two at once on its back, and packed CTBs from the green rollers to the racks, four at once. Racks still come first.
+- **Learning:** nothing new to teach. Echo copies what Delta has learned: which cart goes first, when, and where it is parked.
+- **Who goes:** Delta takes its first choice, Echo takes the rest. While Delta is on a break, charges or is broken, Echo does it all. Only one of them goes to the rollers at a time.
+- **Numbers:** at the top of the scripts.
+
+| | Delta | Echo |
+|---|---|---|
+| Alone | 2.8 m/s | 2.1 m/s |
+| With a cart, empty to full | 2.1 to 1.4 m/s | 1.6 to 1.05 m/s |
+| With racks | | 1.9 m/s |
+| Carts at once | 1 | 2 |
+| CTBs at once | 2 | 4 |
+| Racks at once | | 2 |
 
 ## Charlie, the support robot (comes with LLASO_Charlie_v1)
 `SupportRobot.cs`. Charlie needs no lessons. It drives to where the others work and stands where it isn't in their way.

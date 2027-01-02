@@ -12,7 +12,8 @@ namespace LLASO.Robots
     // Delta's second job, between two carts: it brings the packed CTBs from the green rollers to the racks in front of the container.
     // It is too low to take them from the rollers, so Bob puts them on its back, up to two at once. At the rack it slides them in.
     // It does that as soon as Delta and Bob both know their first job. Without Bob it doesn't come, and the player carries them.
-    public partial class CartRobot
+    // Echo does the same with four at once (RackRobot.Ctbs). What both need is in CtbRide.
+    public partial class CartRobot : ICtbCarrier
     {
         // ---- the numbers to play with ----
         const float ForOneMore = 9f;                            // seconds that it waits for a second one
@@ -30,26 +31,17 @@ namespace LLASO.Robots
         float CtbPace { get { return loads.Count > 0 ? CtbUpgrades.Pace(OnItsBack, CtbUpgrades.DeltaHalf) : 1f; } }
         bool HasInspected { get { return loads.Exists(l => l.bag != null && l.bag.Scanned); } }
 
+        public string Called { get { return Name; } }
         public int Carries { get { return loads.Count; } }
         // Bob leaves the CTBs on the rollers for Delta while this is true.
         public bool ComesForCtbs { get { return Works && Time.time < wantsUntil; } }
         public CharacterController Body { get { return body; } }
 
-        static bool BobHelps { get { return BobCrane.Instance != null && BobCrane.Instance.Works; } }
-
-        // The best CTB that waits on the rollers and isn't the player's right now.
-        static CtbBag OnTheRollers()
-        {
-            PackingBelt belt = PackingBelt.Instance;
-            if (belt == null) return null;
-            foreach (CtbBag b in CtbUpgrades.InOrder(belt.Waiting)) if (belt.StandsStill(b) && BobCrane.Instance.CanLift(b)) return b;
-            return null;
-        }
-
         bool CtbsWait()
         {
-            if (!BobHelps || Time.time < ctbsNotBefore || LoadingStation.Instance == null || !LoadingStation.Instance.Ready) return false;
-            CtbBag b = OnTheRollers();
+            if (!CtbRide.BobHelps || Time.time < ctbsNotBefore || LoadingStation.Instance == null || !LoadingStation.Instance.Ready) return false;
+            if (RackRobot.Instance != null && RackRobot.Instance.ComesForCtbs) return false;           // Echo gets them
+            CtbBag b = CtbRide.OnTheRollers();
             if (b == null || PlayerAway(b.transform.position) < 2.2f || RackFor(b) == null) return false;
             wantsUntil = Time.time + 1.5f;
             return true;
@@ -112,44 +104,16 @@ namespace LLASO.Robots
 
         // ---------------------------------------------------------------- getting them
 
-        // Under Bob, as close to the rollers as possible, but not where Echo gets the rack.
-        IEnumerator FindPlaceForBob()
-        {
-            underBob = false;
-            CtbBag b = OnTheRollers();
-            if (b == null) yield break;
-            yield return driver.Look();
-            Vector3 from = b.transform.position;
-            CargoRack bay = LoadingStation.Instance.BayRack;
-            float best = float.PositiveInfinity;
-            for (float dx = -6f; dx <= 6f; dx += 0.4f)
-                for (float dz = -6f; dz <= 6f; dz += 0.4f)
-                {
-                    Pose2 p = new Pose2(from.x + dx, from.z + dz, 0f);
-                    float score = new Vector2(dx, dz).magnitude + driver.At.Distance(p) * 0.05f;
-                    if (score >= best || !BobCrane.CanReach(warehouse, p.At(0f))) continue;
-                    if (driver.Map.Room(p.x, p.z) < driver.Alone.Reach + 0.12f) continue;
-                    if (bay != null && Flat(bay.transform.position - p.At(0f)) < 3.6f) continue;
-                    if (PackRobot.Instance != null && PackRobot.Instance.NeedsFree(p, new Vector3(wide, 1f, length))) continue;
-                    best = score;
-                    bobPlace = p;
-                    underBob = true;
-                }
-            bobPlace.turn = Mathf.Round(driver.At.turn / 90f) * 90f;
-            bobPlace.turn = warehouse.eulerAngles.y + Mathf.Round(Mathf.DeltaAngle(warehouse.eulerAngles.y, Toward(bobPlace, LoadingStation.Instance.Container.position)) / 90f) * 90f;       // it leaves in that direction
-        }
-
-        Pose2 bobPlace;
-        bool underBob;
-
         IEnumerator GetCtbs()
         {
             driver.heavy = false;
             driver.stop = () => Off || giveUp || !Wanted();
             doing = "Getting CTBs";
-            yield return FindPlaceForBob();
-            if (!underBob) { ctbsNotBefore = Time.time + 20f; yield break; }
-            yield return driver.GoTo(bobPlace);
+            Pose2 place = new Pose2();
+            bool found = false;
+            yield return CtbRide.FindPlace(driver, warehouse, new Vector3(wide, 1f, length), p => { place = p; found = true; });
+            if (!found) { ctbsNotBefore = Time.time + 20f; yield break; }
+            yield return driver.GoTo(place);
             if (driver.Result == Trip.NoWay) ctbsNotBefore = Time.time + 20f;
             if (driver.Result != Trip.Arrived) yield break;
             doing = "Your turn, " + BobCrane.Name + "!";
@@ -158,12 +122,12 @@ namespace LLASO.Robots
             while (!Off && !giveUp)
             {
                 BobCrane bob = BobCrane.Instance;
-                bool brings = bob != null && bob.BringsToDelta;
+                bool brings = bob != null && bob.BringsTo(this);
                 wantsUntil = Time.time + 1.5f;
                 if (brings) since = Time.time;
                 else
                 {
-                    CtbBag next = BobHelps && loads.Count < 2 ? OnTheRollers() : null;
+                    CtbBag next = CtbRide.BobHelps && loads.Count < 2 ? CtbRide.OnTheRollers() : null;
                     float z;
                     bool more = next != null && RoomFor(next, out z) && RackFor(next) != null;
                     if (!more && Time.time - since > (loads.Count == 0 ? 3f : loads.Count == 1 ? ForOneMore : 0f)) break;
@@ -177,7 +141,7 @@ namespace LLASO.Robots
         }
 
         // Is it still worth the way?
-        bool Wanted() { wantsUntil = Time.time + 1.5f; return BobHelps && OnTheRollers() != null; }
+        bool Wanted() { wantsUntil = Time.time + 1.5f; return CtbRide.BobHelps && CtbRide.OnTheRollers() != null; }
 
         // ---------------------------------------------------------------- the racks at the ramp
 
@@ -226,7 +190,7 @@ namespace LLASO.Robots
             driver.stop = () => Off || loads.Count == 0;
             CtbBag first = loads[loads.Count - 1].bag;
             CargoRack rack = first != null ? RackFor(first) : null;
-            if (rack == null) { doing = "No room on the racks"; yield return Stand(2f); yield break; }
+            if (rack == null) { doing = "No room on the racks"; RollFilled(true); yield return Stand(2f); yield break; }
             doing = loads.Count > 1 ? "Two CTBs for the Moon" : "A CTB for the Moon";
             yield return driver.Look();
             bool there = false;
@@ -268,29 +232,22 @@ namespace LLASO.Robots
         // Up to its shelf and then in.
         IEnumerator Slide(OnBack l, CargoRack rack, int shelf)
         {
+            bool there = false;
             sliding = l.bag;
-            Vector3 from = l.bag.transform.position, half = l.bag.Kind.size * 0.5f;
-            Quaternion turn = l.bag.transform.rotation, straight = rack.transform.rotation;
-            Vector3 cell = new Vector3(rack.Kind.cells[shelf].Middle.x, rack.Kind.cells[shelf].min.y + half.y + 0.02f, CargoRack.Depth * 0.5f + 0.1f);
-            rack.Open(shelf, SlideTime + 1.5f);
-            for (float t = 0f; t < 1f; )
-            {
-                if (l.bag == null || rack == null || Off || !AtRamp(rack)) { sliding = null; yield break; }
-                if (!RobotDriver.Halted) t += Time.deltaTime * Power.Pace(true) * Power.Boost / SlideTime;
-                Vector3 to = rack.transform.TransformPoint(cell), over = from;
-                over.y = Mathf.Max(from.y, to.y) + 0.02f;                               // over the one in front of it
-                l.bag.transform.SetPositionAndRotation(t < 0.45f ? Vector3.Lerp(from, over, Mathf.SmoothStep(0f, 1f, t / 0.45f)) : Vector3.Lerp(over, to, Mathf.SmoothStep(0f, 1f, (t - 0.45f) / 0.55f)), Quaternion.Slerp(turn, straight, t));
-                yield return null;
-            }
-            loads.Remove(l);
+            yield return CtbRide.Slide(l.bag, rack, shelf, SlideTime, 0f, () => Off, () => RobotDriver.Halted ? 0f : Time.deltaTime * Power.Pace(true) * Power.Boost, () => there = true);
             sliding = null;
+            if (!there) yield break;
+            loads.Remove(l);
             new HeavyThing(l.bag.Body).Leave();
-            if (!rack.Put(l.bag.Body, shelf)) yield break;                              // then it stands in front of it, and the player or Bob gets it
-            if (!filled.Contains(rack)) filled.Add(rack);
+            if (rack.Put(l.bag.Body, shelf)) Filled(rack);                              // else it stands in front of it, and the player or Bob gets it
         }
 
+        // For Echo too.
+        public void Filled(CargoRack rack) { if (!filled.Contains(rack)) filled.Add(rack); }
+
         // A rack that Delta filled goes into the container by itself, once Echo has learned from the player how that is done.
-        void RollFilled()
+        // "full": what a robot has on its back doesn't fit on any rack any more.
+        public void RollFilled(bool full = false)
         {
             filled.RemoveAll(r => r == null || !AtRamp(r) || r.Count == 0);
             if (filled.Count == 0 || RackRobot.Instance == null || !RackRobot.Instance.Works) return;
@@ -299,8 +256,8 @@ namespace LLASO.Robots
             {
                 float quiet = Time.time - r.ChangedAt;
                 if (quiet < 4f || PlayerAway(r.transform.position) < 3.5f || l.TooMuch(r) || l.RoomInside <= 0) continue;
-                if (r.Load < FullEnough * CargoRack.Limit && r.Used < FullEnough * CargoRack.Units && (quiet < RollAfter || OnTheRollers() != null || loads.Count > 0)) continue;
-                if (driver.At.Distance(Pose2.Of(r.transform)) < 2.6f) continue;
+                if (r.Load < FullEnough * CargoRack.Limit && r.Used < FullEnough * CargoRack.Units && !full && (quiet < RollAfter || CtbRide.OnTheRollers() != null || loads.Count > 0 || (RackRobot.Instance != null && RackRobot.Instance.Ctbs > 0))) continue;
+                if (driver.At.Distance(Pose2.Of(r.transform)) < 2.6f || (RackRobot.Instance != null && RackRobot.Instance.Blocks(r))) continue;
                 r.Strap(true);
                 l.RollIn(r);
                 filled.Remove(r);

@@ -142,11 +142,11 @@ namespace LLASO.Robots
             return d;
         }
 
-        // All carts, with their handles.
-        public static List<Block> CartBlocks(CartStation station)
+        // All carts on the floor, with their handles. "coming": and the one that Echo is putting down.
+        public static List<Block> CartBlocks(CartStation station, bool coming = true)
         {
-            var all = new List<Block>();
-            foreach (SupplyCart c in station.Carts) all.Add(new Block(Pose2.Of(c.transform).Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut));
+            var all = coming ? new List<Block>(RackRobot.PutsDown) : new List<Block>();
+            foreach (SupplyCart c in station.Carts) if (!station.RobotHolds(c) || c == station.RobotHas) all.Add(new Block(Pose2.Of(c.transform).Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut));
             return all;
         }
     }

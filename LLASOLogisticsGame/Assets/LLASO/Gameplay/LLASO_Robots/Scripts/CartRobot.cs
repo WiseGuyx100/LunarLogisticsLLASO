@@ -19,7 +19,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public partial class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 13;
+        public const int Version = 14;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -249,9 +249,9 @@ namespace LLASO.Robots
 
         List<Block> CartBlocks()
         {
-            var all = new List<Block>();
+            var all = new List<Block>(RackRobot.PutsDown);
             foreach (SupplyCart c in station.Carts)
-                if (c != station.RobotHas && c != without) all.Add(new Block(Pose2.Of(c.transform).Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut));
+                if (!station.RobotHolds(c) && c != without) all.Add(new Block(Pose2.Of(c.transform).Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut));
             return all;
         }
 
@@ -352,7 +352,7 @@ namespace LLASO.Robots
             bool wise = SupplyItem.AnyWise(c);
             if (lesson.Good(wise))
             {
-                station.Tell(RobotLesson.By(wise) + Name + " can move carts now! First " + habits.Order() + ".", 6f);
+                station.Tell(RobotLesson.By(wise) + (RackRobot.Instance != null ? Name + " and " + RackRobot.Name : Name) + " can move carts now! First " + habits.Order() + ".", 6f);
                 AIHelper.Report("Taught the robot " + Name + " to move the sorted carts. It takes " + habits.Order() + ".");
             }
             else AIHelper.Report("The robot " + Name + " watched a good cart trip (" + lesson.inARow + " of " + lesson.need + ")");
@@ -593,7 +593,7 @@ namespace LLASO.Robots
         }
 
         // The hall's floor isn't exactly as high as the warehouse's.
-        static float Floor(Vector3 at, float floor)
+        public static float Floor(Vector3 at, float floor)
         {
             RaycastHit hit;
             at.y = floor + 0.5f;
@@ -711,7 +711,7 @@ namespace LLASO.Robots
             if (later.Count > 0) foreach (SupplyCart c in new List<SupplyCart>(later.Keys)) if (c == null || later[c] < Time.time) later.Remove(c);
             foreach (SupplyCart c in station.Carts)
             {
-                if (c.Count == 0 || !c.Ready || c == station.Pushed || c == station.RobotHas || later.ContainsKey(c)) continue;
+                if (c.Count == 0 || !c.Ready || c == station.Pushed || station.RobotHolds(c) || Echos(c) || later.ContainsKey(c)) continue;
                 if (Time.time < fullUntil[IsGear(c) ? 1 : 0]) continue;
                 float score = habits.Score(KindOf(c), c.Filled);
                 if (station.InPlace(c))
@@ -742,7 +742,7 @@ namespace LLASO.Robots
         IEnumerator Move(SupplyCart c)
         {
             target = c;
-            driver.stop = () => Off || giveUp || c == null || c == station.Pushed;
+            driver.stop = () => Off || giveUp || c == null || c == station.Pushed || (c != station.RobotHas && station.RobotHolds(c));
             yield return driver.Look();
             if (c == null) yield break;
 
@@ -885,22 +885,10 @@ namespace LLASO.Robots
         List<Pose2> Places(SupplyCart c)
         {
             var best = new List<Pose2>();
-            CartHabits.Spot s = Seen(c);
-            if (s == null) return best;
-            Pose2 spot = new Pose2(s.x, s.z, s.turn);
+            if (Seen(c) == null) return best;
             Shape both = WithCart(c, 0f), roomy = new Shape(0.2f, new Block(new Pose2(0f, 0f, 0f), c.Made.Outside.x, c.Made.Outside.z));
             driver.Map.Spread(driver.At.x, driver.At.z, driver.Alone.Slim * 0.95f);
-            var tries = new List<KeyValuePair<float, Pose2>>();
-            for (int turned = 0; turned < 4; turned++)
-                for (int i = -14; i <= 14; i++)
-                    for (int k = -14; k <= 14; k++)
-                    {
-                        Pose2 p = spot.Moved(i * 0.3f, k * 0.3f);
-                        p.turn += turned * 90f;
-                        tries.Add(new KeyValuePair<float, Pose2>(spot.Distance(p) + turned * 1.5f, p));
-                    }
-            tries.Sort((a, b) => a.Key.CompareTo(b.Key));
-            foreach (KeyValuePair<float, Pose2> t in tries)
+            foreach (KeyValuePair<float, Pose2> t in Around(c))
             {
                 Pose2 p = t.Value, hold = Behind(p, c, 0f);
                 if (PackRobot.Instance != null && PackRobot.Instance.NeedsFree(p, c.Made.Outside)) continue;      // it works there
@@ -911,6 +899,25 @@ namespace LLASO.Robots
                 if (best.Count == 6) break;
             }
             return best;
+        }
+
+        // Where the player put such a cart, and everything around that, with how far off it is. The closest first.
+        List<KeyValuePair<float, Pose2>> Around(SupplyCart c)
+        {
+            CartHabits.Spot s = Seen(c);
+            var tries = new List<KeyValuePair<float, Pose2>>();
+            if (s == null) return tries;
+            Pose2 spot = new Pose2(s.x, s.z, s.turn);
+            for (int turned = 0; turned < 4; turned++)
+                for (int i = -14; i <= 14; i++)
+                    for (int k = -14; k <= 14; k++)
+                    {
+                        Pose2 p = spot.Moved(i * 0.3f, k * 0.3f);
+                        p.turn += turned * 90f;
+                        tries.Add(new KeyValuePair<float, Pose2>(spot.Distance(p) + turned * 1.5f, p));
+                    }
+            tries.Sort((a, b) => a.Key.CompareTo(b.Key));
+            return tries;
         }
     }
 }

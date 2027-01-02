@@ -20,18 +20,22 @@ namespace LLASO.Robots
     //   a load on its back doesn't slow it down much, and it can go under a rack from both sides
     // It is too wide for the container's door. It puts the racks on the two loading spots, and the rails pull them in.
     //
+    // It also does everything that Delta does, as soon as Delta has learned it: the sorted carts (RackRobot.Carts) and the packed CTBs
+    // (RackRobot.Ctbs). It is slower than Delta in everything, and takes twice as much at once.
+    //
     // ParkedRobot adds this when the game starts, so there is nothing to set up in the scene. EchoBotRemoteControl stays as it
     // is. While somebody steers Echo from the computer, this script keeps its hands off, and the racks stay on its back.
     [DefaultExecutionOrder(217)]
-    public class RackRobot : MonoBehaviour, ITalkingRobot
+    public partial class RackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Echo";
         public static RackRobot Instance { get; private set; }
 
         // ---- the numbers to play with ----
         const int GoodOnesInARow = 3;
-        const float SpeedAlone = 3.2f, SpeedLoaded = 2.5f, SpeedUnder = 0.9f;       // Delta: 2.8 alone, 2.1 to 1.4 with a cart
+        // Three quarters of Delta's speed. Delta: 2.8 alone and with CTBs, 2.1 to 1.4 with a cart
+        const float SpeedAlone = 2.1f, SpeedLoaded = 1.9f, SpeedUnder = 0.9f;       // SpeedLoaded: with racks
         const float LeftOvers = 60f;                            // seconds without anything new on a rack: then a half empty one goes too
         const float StraightAway = 6f;                          // seconds for one that is full
         const float LegTime = 0.4f, RiseTime = 1.3f;            // the legs slide out, and push the rack up
@@ -80,13 +84,17 @@ namespace LLASO.Robots
 
         public RobotLesson Lesson { get { return memory.lesson; } }
         public string Doing { get { return doing; } }
-        public RobotDriver Driver { get { return Riding > 0 ? high : low; } }
+        public RobotDriver Driver { get { return Loaded ? high : low; } }
         public RobotPower Power { get; private set; }
         public int Riding { get { return loads.Count; } }
         public int Trips { get { return trips; } }              // since the game started, and the racks it brought on them
         public int Carried { get { return carried; } }
         public float Plate { get { return plate; } }
-        public bool Works { get { return Lesson.known && !onBreak && !Off; } }
+        public bool Works { get { return Lesson.known && !onBreak && !Off; } }       // with the racks
+        // It does Delta's job too. It knows it from Delta, so the player shows it only once.
+        public bool Helps { get { return KnowsCarts && !onBreak && !Off; } }
+        static bool KnowsCarts { get { return CartRobot.Instance != null && CartRobot.Instance.Lesson.known; } }
+        bool Loaded { get { return loads.Count > 0 || carts.Count > 0 || bags.Count > 0; } }
         public Breakable Health { get; private set; }           // it breaks down now and then (Breakdowns)
         bool Off { get { return bot.IsControlled || Health.Broken || Health.Lifted; } }       // it can't work now
 
@@ -127,12 +135,12 @@ namespace LLASO.Robots
             size = ParkedRobot.Measure(bot.transform);
             wideness = body.radius;
             tallness = body.height;
-            Power = RobotPower.Add(bot, Name, gameObject, () => loads.Count > 0);
+            Power = RobotPower.Add(bot, Name, gameObject, () => Loaded);
             Power.placed = NotItself;                           // Unity forgets it when a collider was off
-            Power.keep = s => s.onBreak = onBreak;
-            Power.back = s => onBreak = s.onBreak;
+            Power.keep = KeepState;
+            Power.back = BackState;
             home = Power.Station;
-            Health = Breakdowns.Add(new Breakable(Name, bot, body, null, size.center, size.size, () => Works, () => loads.Count > 0 || standing.Count > 0 || Lifting));
+            Health = Breakdowns.Add(new Breakable(Name, bot, body, null, size.center, size.size, () => Works || Helps, () => Loaded || standing.Count > 0 || Lifting));
             GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             sign = new RobotSign(bot.transform, Name, SignHeight(size), GoodOnesInARow, cube.GetComponent<MeshRenderer>().sharedMaterial, font, transform, true);
             cube.SetActive(false);
@@ -181,6 +189,8 @@ namespace LLASO.Robots
         public void StartFresh()
         {
             StopAllCoroutines();
+            ForgetCarts();
+            ForgetCtbs();
             if ((loads.Count > 0 || standing.Count > 0) && !bot.IsControlled)
                 Place(home, bot.transform.position.y);          // racks may come where it stands now
             loads.Clear();
@@ -283,8 +293,8 @@ namespace LLASO.Robots
                 lifted += l.rack.Load * l.rack.Lifted;
                 inspected |= l.rack.HasInspected;
             }
-            high.pace = Power.Pace(true) * CtbUpgrades.Pace(felt, kg > 0f ? lifted / kg : 0f, CtbUpgrades.EchoHalf);
-            if (inspected) Power.Holding();
+            high.pace = Power.Pace(true) * (bags.Count > 0 ? CtbUpgrades.Pace(OnItsBack, CtbUpgrades.EchoCtbHalf) : CtbUpgrades.Pace(felt, kg > 0f ? lifted / kg : 0f, CtbUpgrades.EchoHalf));
+            if (inspected || HasInspected) Power.Holding();
         }
 
         // The team's round body for Echo is wider than Echo itself, and almost twice as high. It got caught on things that Echo fits past or
@@ -322,10 +332,12 @@ namespace LLASO.Robots
         {
             bool steered = bot.IsControlled;
             foreach (Load l in loads) Ride(l);
+            RideCarts();
+            RideCtbs();
             if (steered && bot.hideBodyWhileControlled) { if (model != null) model.gameObject.SetActive(false); }        // its own camera doesn't see it
             else ShowParts(plate > 0.001f);
             if (parts != null) parts.parts["Lift"].localPosition = Vector3.up * (plate / bot.transform.lossyScale.y);
-            sign.Up(SignHeight(size) + (loads.Count > 0 ? CargoRack.Height + Clear : 0f));
+            sign.Up(SignHeight(size) + (loads.Count > 0 ? CargoRack.Height + Clear : carts.Count > 0 ? 1.1f : bags.Count > 0 ? 0.6f : 0f));
             sign.Hide(steered);
             if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : Lesson.inARow, Power);
         }
@@ -383,8 +395,8 @@ namespace LLASO.Robots
 
         // How far away Echo is when the player looks at it.
         public float Distance(Ray view, float reach) { return Off ? float.PositiveInfinity : RobotTalk.Distance(bot.transform, size.center, size.size, view, reach + 0.6f); }
-        public bool Answers { get { return Lesson.known; } }
-        public string Prompt { get { return !Lesson.known ? Name + " is watching. Roll a rack into the container." : onBreak ? "Back to work, " + Name : "Take a break, " + Name; } }
+        public bool Answers { get { return Lesson.known || KnowsCarts; } }
+        public string Prompt { get { return !Answers ? Name + " is watching. Roll a rack into the container." : onBreak ? "Back to work, " + Name : "Take a break, " + Name; } }
         public void Use(bool wantsCart) { onBreak = !onBreak; }
 
         // ---------------------------------------------------------------- its shape, and where things are
@@ -434,7 +446,7 @@ namespace LLASO.Robots
                 around.Expand(new Vector3(20f, 0f, 20f));
                 Bounds far = around;
                 RobotPower.AddPlaces(ref far);
-                Func<List<Block>> carts = () => ParkedRobot.CartBlocks(station);
+                Func<List<Block>> carts = () => { List<Block> all = ParkedRobot.CartBlocks(station, false); if (planned.HasValue) all.Add(planned.Value); return all; };
                 RobotDriver a = new RobotDriver(bot.transform, body, new RobotMap(far, warehouse.position.y, Deck + 0.05f), Itself) { others = carts, ignore = Mine };
                 RobotDriver b = new RobotDriver(bot.transform, body, new RobotMap(around, warehouse.position.y, Deck + CargoRack.Height + Clear + 0.08f), Itself) { others = carts, ignore = Mine, away = true };
                 Power.Driver = a;
@@ -506,6 +518,7 @@ namespace LLASO.Robots
                     else yield return next;
                 }
                 without = null;
+                planned = puts = null;
                 clearing[0] = clearing[1] = asked = false;
                 for (int i = 0; i < 2; i++) if (!standing.Exists(s => s.spot == i)) racks.KeepNot(i);
                 foreach (CargoRack r in racks.Racks)            // the one it was about to lift
@@ -535,6 +548,8 @@ namespace LLASO.Robots
                     yield return Deliver();
                     continue;
                 }
+                if (carts.Count > 0) { yield return WithCarts(); continue; }
+                if (bags.Count > 0) { yield return BringCtbs(); continue; }
                 if (Power.Lost)
                 {
                     Alone();
@@ -562,6 +577,18 @@ namespace LLASO.Robots
                         continue;
                     }
                 }
+                if (Helps)
+                {
+                    SupplyCart cart = NextCart();
+                    if (cart != null)
+                    {
+                        yield return Prepare();
+                        oneMore = true;
+                        yield return FetchCart(cart);
+                        continue;
+                    }
+                    if (CtbsWait()) { yield return GetCtbs(); continue; }
+                }
                 yield return Rest();
             }
         }
@@ -575,12 +602,12 @@ namespace LLASO.Robots
             body.stepOffset = 0.2f;                             // over the door sills
         }
 
-        void Loaded()
+        void WithLoad(float speed)
         {
             Use(high);
             high.heavy = true;                                  // the others let it through
             high.shape = high.Alone;
-            high.speed = SpeedLoaded;
+            high.speed = speed;
             high.stop = () => Off;
             body.stepOffset = 0.2f;
         }
@@ -607,7 +634,7 @@ namespace LLASO.Robots
             }
             Alone();
             doing = !stay ? "Going to my station" : Lesson.known ? "Going to the container" : "Coming to watch";
-            low.stop = () => Off || Power.HasErrand || stay == onBreak || (Works && Choose() != null);
+            low.stop = () => Off || Power.HasErrand || stay == onBreak || (Works && Choose() != null) || SomethingForDelta();
             if (stay) yield return low.GoTo(wait);
             else yield return Power.Park(low);
             body.stepOffset = 0.05f;
@@ -692,7 +719,7 @@ namespace LLASO.Robots
         {
             bool second = Riding > 0;
             RobotDriver d = second ? high : low;
-            if (second) Loaded(); else Alone();
+            if (second) WithLoad(SpeedLoaded); else Alone();
             doing = second ? "One more" : "Getting a rack";
             d.stop = () => Off || r == null || !racks.CanTake(r);
             var ways = new List<Way>();
@@ -748,7 +775,7 @@ namespace LLASO.Robots
             yield return FoldLegs(r);
             yield return PlateTo(0f);
             if (r == null || Off) yield break;
-            Loaded();
+            WithLoad(SpeedLoaded);
             yield return Drive(high, way.before, 1.2f);
         }
 
@@ -887,7 +914,7 @@ namespace LLASO.Robots
 
         IEnumerator Deliver()
         {
-            Loaded();
+            WithLoad(SpeedLoaded);
             doing = Bringing();
             // the one for the later day goes in first, so it is farther in
             var order = new List<Load>(loads);

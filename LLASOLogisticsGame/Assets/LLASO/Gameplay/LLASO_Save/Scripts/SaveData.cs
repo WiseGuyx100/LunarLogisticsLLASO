@@ -62,6 +62,7 @@ namespace LLASO.Saving
         public bool hasCart;                                        // it pushes the cart that stands there, that far off its middle
         public Vector3 cartAt;
         public float side;
+        public List<Vector3> carts = new List<Vector3>();           // and these carts: on Echo's back
         public List<Vector3> ctbs = new List<Vector3>();            // the CTBs on its back are at these places
         public int filled;                                          // the racks at the ramp that it was filling: 1 for the first spot, 2 for the second
     }
