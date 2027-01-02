@@ -229,8 +229,11 @@ namespace LLASO.Robots
             float idle = 2f;
             yield return null;
             yield return Prepare();
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 driver.polite = false;
                 Breakable b = Breakdowns.Broken;
@@ -251,7 +254,7 @@ namespace LLASO.Robots
                     body.stepOffset = 0.05f;
                     continue;
                 }
-                if (load == null && Power.HasErrand)
+                if (load == null && Power.HasErrand && (!Calls(b) || GaveUp))       // a rescue goes first, also in the seconds before it leaves
                 {
                     if (forks != 0f || clamp != 0f) yield return Forks_(0f, 0f);
                     yield return Prepare();

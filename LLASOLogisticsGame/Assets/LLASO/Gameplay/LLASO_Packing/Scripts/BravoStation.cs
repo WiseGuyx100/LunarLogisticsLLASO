@@ -24,7 +24,7 @@ namespace LLASO.Packing
     {
         public static BravoStation Instance { get; private set; }
 
-        public const int Version = 3;
+        public const int Version = 4;
         public const string Name = "Bravo";
 
         // ---- the numbers to play with ----
@@ -217,6 +217,7 @@ namespace LLASO.Packing
             bag = b;
             last = LessonOf(b.Kind);
             wrong = false;
+            missed = 0;
             locked = 0;
             Spoil();
             step = Step.Looking;
@@ -314,14 +315,21 @@ namespace LLASO.Packing
             do green = Random.Range(GreenPart, 1f - GreenPart); while (Mathf.Abs(green - was) < 0.15f);       // never the same place twice
         }
 
+        const float AfterMiss = 0.6f;                           // seconds a latch sticks after a miss
+        const int TooMany = 4;                                  // misses on one CTB: then it is no lesson for Bravo
+        float jammedUntil;
+        int missed;
+
         // Space, Enter or the mouse button: is the light in the green part?
         public void Lock()
         {
-            if (step != Step.Locking) return;
+            if (step != Step.Locking || Time.time < jammedUntil) return;
             if (Mathf.Abs(light - green) > GreenPart * 0.5f)
             {
                 belt.Wrong();
-                Say("Missed! Wait for the green.", Tone.Bad);
+                jammedUntil = Time.time + AfterMiss;
+                if (++missed >= TooMany) wrong = true;
+                Say(missed >= TooMany ? "Missed again! This one won't count as a lesson." : "Missed! Wait for the green.", Tone.Bad);
                 return;
             }
             locked++;

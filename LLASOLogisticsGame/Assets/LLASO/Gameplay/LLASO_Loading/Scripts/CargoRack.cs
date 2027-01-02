@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LLASO.Loading
 {
-    public enum Fit { Yes, NotSorted, NeedsCtb, NoRoom, TooHeavy, TooBig, SmallLocker, NeedsPlatform }
+    public enum Fit { Yes, NotSorted, NeedsCtb, NoRoom, TooHeavy, TooBig, SmallLocker, NeedsPlatform, NotInspected }
 
     // One rolling rack with three bays, open or with lockers (RackKind). The front, where it is filled, is +Z. What stands on it stays a real object, but it
     // can't be bumped off, and it moves with the rack.
@@ -29,6 +29,7 @@ namespace LLASO.Loading
             public SupplyItem supply;
             public Transform before;    // its parent when it was loose
             public int shelf;           // index in Kind.cells
+            public bool carried;        // Golf still has it in its hand
         }
 
         readonly List<Thing> things = new List<Thing>();
@@ -84,6 +85,8 @@ namespace LLASO.Loading
         public bool HasInspected { get { return things.Exists(t => t.ctb != null && t.ctb.Scanned); } }
         public bool HasAdaptive { get { return things.Exists(t => t.ctb != null && t.ctb.Kind.adaptive); } }
         public int Count { get { return things.Count; } }
+        public bool HasGear { get { return things.Exists(t => t.supply != null); } }       // water, a tank, a spacesuit: what never goes in a CTB
+        public int Items { get { int n = 0; foreach (Thing t in things) n += t.ctb != null ? t.ctb.Count : 1; return n; } }
         public float Used { get; private set; }                         // the room that its cargo takes, counted in 1U CTBs
         public int Ctbs { get; private set; }
         public bool Tall { get; private set; }                          // the middle shelf is folded away, for a spacesuit
@@ -152,6 +155,8 @@ namespace LLASO.Loading
             SupplyItem supply = body.GetComponent<SupplyItem>();
             if (supply != null && !supply.Approved) return Fit.NotSorted;
             if (supply != null && supply.Supply.NeedsCtb) return Fit.NeedsCtb;
+            CtbBag bag = body.GetComponent<CtbBag>();
+            if (bag != null && !bag.Scanned && PackingBelt.Instance != null && PackingBelt.Instance.Ready) return Fit.NotInspected;
             Boxed box = Measure(body);
             if (box == null) return Fit.TooBig;
             if (Load + body.mass > Limit) return Fit.TooHeavy;
@@ -174,6 +179,29 @@ namespace LLASO.Loading
             places = alone;
             return Fit.Yes;
         }
+
+        // The smallest boxes that have to leave this shelf before "body" fits there. Null when it would never fit.
+        public List<Rigidbody> InItsPlace(Rigidbody body, int shelf)
+        {
+            Boxed box = Measure(body);
+            if (box == null || (Tall && shelf < 2) || RackSpace.Add(Kind.cells[shelf].size, new List<Boxed>(), box) == null) return null;
+            List<Thing> rest = On(shelf);
+            rest.Sort((a, b) => Volume(a.box).CompareTo(Volume(b.box)));
+            var gone = new List<Rigidbody>();
+            float kg = Load + body.mass;
+            while (RackSpace.Add(Kind.cells[shelf].size, Boxes(rest), box) == null || kg > Limit)
+            {
+                if (rest.Count == 0) return null;
+                gone.Add(rest[0].body);
+                kg -= rest[0].body.mass;
+                rest.RemoveAt(0);
+            }
+            return gone;
+        }
+
+        public static Vector3 SizeOf(Rigidbody body) { Boxed b = Measure(body); return b != null ? b.size : Vector3.zero; }
+
+        static float Volume(Boxed b) { return b.size.x * b.size.y * b.size.z; }
 
         // The place for it that is closest to where the player looks. Nobody has to aim at the right locker.
         // "shelf" comes back as that place, or stays the same when there is none.
@@ -199,7 +227,7 @@ namespace LLASO.Loading
         }
 
         // Takes a loose box and puts it on a shelf. Also for the robots, later on.
-        public bool Put(Rigidbody body, int shelf)
+        public bool Put(Rigidbody body, int shelf, bool carried = false)
         {
             List<Boxed> places;
             bool fold;
@@ -207,7 +235,7 @@ namespace LLASO.Loading
             if (fold) Tall = true;
             if (Tall && shelf == 1) shelf = 0;
             List<Thing> there = On(shelf);
-            Thing thing = new Thing { body = body, ctb = body.GetComponent<CtbBag>(), supply = body.GetComponent<SupplyItem>(), before = body.transform.parent, shelf = shelf };
+            Thing thing = new Thing { body = body, ctb = body.GetComponent<CtbBag>(), supply = body.GetComponent<SupplyItem>(), before = body.transform.parent, shelf = shelf, carried = carried };
             there.Add(thing);
             things.Add(thing);
             for (int i = 0; i < there.Count; i++) there[i].box = places[i];
@@ -217,12 +245,25 @@ namespace LLASO.Loading
             return true;
         }
 
+        // Golf lets go of it: it slides to its place.
+        public void Release(Rigidbody body) { foreach (Thing t in things) if (t.body == body) { t.carried = false; Open(t.shelf, 1.2f); } }
+        public void ReleaseAll() { foreach (Thing t in things) t.carried = false; }
+
+        // The middle of its place on the rack, and how it is turned there.
+        public void PlaceOf(Rigidbody body, out Vector3 middle, out Quaternion turn)
+        {
+            Thing t = things.Find(x => x.body == body);
+            middle = transform.TransformPoint(t != null ? Corner(t.shelf) + t.box.Middle : Vector3.zero);
+            turn = transform.rotation * (t != null ? BagSpace.Turns[t.box.turn] : Quaternion.identity);
+        }
+
         // From now on it is part of the rack.
         void Hold(Rigidbody body)
         {
             SupplyItem.StopGlow(body.GetComponent<ItemInfo>());
             if (!body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
             body.isKinematic = true;
+            body.useGravity = true;                                     // in nobody's hands any more, so it counts
             body.interpolation = RigidbodyInterpolation.None;           // it moves with the rack
             foreach (Collider c in body.GetComponents<Collider>()) c.enabled = false;
             body.transform.SetParent(transform, true);
@@ -370,7 +411,7 @@ namespace LLASO.Loading
         void Update()
         {
             float k = 1f - Mathf.Exp(-MoveSpeed * Time.deltaTime);
-            foreach (Thing t in things) if (t.body != null) Settle(t, k);
+            foreach (Thing t in things) if (t.body != null && !t.carried) Settle(t, k);
             MoveDoors();
             ShowStraps();
             bolted = Parked ? Mathf.MoveTowards(bolted, Locked ? 1f : 0f, Time.deltaTime / BoltTime) : 0f;

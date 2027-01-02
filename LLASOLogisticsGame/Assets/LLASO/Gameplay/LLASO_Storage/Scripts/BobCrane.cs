@@ -26,7 +26,7 @@ namespace LLASO.Storage
     [DefaultExecutionOrder(210)]            // after Delta and Hotel
     public partial class BobCrane : MonoBehaviour, ITalkingRobot, IRemoteRobot, IComputerLinkRobot
     {
-        public const int Version = 8;
+        public const int Version = 9;
         public const string Name = "Bob";
         public static BobCrane Instance { get; private set; }
 
@@ -56,6 +56,8 @@ namespace LLASO.Storage
         [SerializeField] RobotLesson lesson = new RobotLesson { robot = Name, job = Job, need = GoodOnesInARow };
         const string Rescue = "Rescue broken robots";
         [SerializeField] RobotLesson rescue = new RobotLesson { robot = Name, job = Rescue, need = GoodRescues };
+
+        const float WaitsNear = 7f, WaitsFor = 12f;             // metres and seconds: he keeps his hand free for a robot that comes for CTBs
 
         // the machine
         Vector3 tip, speed;
@@ -217,10 +219,10 @@ namespace LLASO.Storage
             return p;
         }
 
-        public static bool CanReach(Transform warehouse, Vector3 at)
+        public static bool CanReach(Transform warehouse, Vector3 at, float over = 0.05f)
         {
             Vector3 p = warehouse.InverseTransformPoint(at), q = Inside(p);
-            return new Vector2(p.x - q.x, p.z - q.z).magnitude < 0.05f;
+            return new Vector2(p.x - q.x, p.z - q.z).magnitude < over;
         }
 
         Vector3 InReach(Vector3 at)
@@ -258,6 +260,7 @@ namespace LLASO.Storage
             else HideMarks();
             if (hoisted != null) Carry();
             DrawSlings();
+            RobotTalk.Remind(this, Name, onBreak);
             sign.Show(Words(), lesson.inARow);
         }
 
@@ -372,6 +375,7 @@ namespace LLASO.Storage
             Vector3 at = rack != null ? InFront(rack, t) : t.Middle, was = t.Middle;
             handGoal = hand + Quarter(t.body.transform.eulerAngles.y - hand);       // his fingers line up with it, whichever way is closest
             yield return Over(at);
+            at = InReach(at);
             at.y = Mathf.Max(t.Top + Rope, floor + LowestTip);
             yield return Down(at, 0f, () => t.Free && (t.Middle - was).magnitude < 0.05f);
             if (went)
@@ -386,7 +390,7 @@ namespace LLASO.Storage
                     t.Take();
                     hang = tip.y - middle.y;
                     slideFrom = middle - (tip + Vector3.down * hang);
-                    slide = fromRack ? 1f : 0f;
+                    slide = fromRack || new Vector2(slideFrom.x, slideFrom.z).magnitude > 0.06f ? 1f : 0f;
                     hoistedTurn = Quaternion.Inverse(Quaternion.Euler(0f, hand, 0f)) * t.body.transform.rotation;
                     hoisted = t;
                     while (slide > 0f) yield return null;
@@ -669,8 +673,11 @@ namespace LLASO.Storage
 
         IEnumerator Life()
         {
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 if (driven) { yield return Drive(); continue; }
                 if (!onBreak && hoisted == null && rescue.known)
@@ -701,7 +708,8 @@ namespace LLASO.Storage
                     idle = 0f;
                     doing = "Getting " + t.Name;
                     yield return Grab(t);
-                    if (hoisted != t) { if (t.body != null) later[t.body] = Time.time + 8f; continue; }
+                    if (hoisted != t) { NotYet(t.body); continue; }
+                    missed.Remove(t.body);
                     if (driven) continue;
                     if (carrier != null)
                     {
@@ -794,8 +802,20 @@ namespace LLASO.Storage
             if (broken != null) all.Add(broken);
             LookForLoose();
             foreach (Rigidbody b in loose) if (HeavyThing.IsLoose(b)) all.Add(new HeavyThing(b));
-            all.RemoveAll(t => !CanReach(warehouse, t.Middle));
+            all.RemoveAll(t => !CanReach(warehouse, t.Middle, t.cart != null ? 0.6f : 0.05f));          // a cart at the edge: its things slide under his hook
             return all;
+        }
+
+        // He didn't get it. Every time he waits longer before he tries that one again, so he never chases one for good.
+        readonly Dictionary<Rigidbody, int> missed = new Dictionary<Rigidbody, int>();
+        void NotYet(Rigidbody b)
+        {
+            if (b == null) return;
+            int n;
+            missed.TryGetValue(b, out n);
+            missed[b] = ++n;
+            later[b] = Time.time + (n < 3 ? 8f : 45f);
+            if (missed.Count > 50) missed.Clear();
         }
 
         readonly List<Rigidbody> loose = new List<Rigidbody>();
@@ -834,6 +854,7 @@ namespace LLASO.Storage
                         carrier = c;
                         return true;
                     }
+            if (SomebodyIsNear(belt)) return false;
             CargoRack rack = LoadingStation.Instance != null ? LoadingStation.Instance.BayRack : null;
             if (rack == null) { rackFull = false; toldFull = false; return false; }
             bool left = false;
@@ -866,6 +887,17 @@ namespace LLASO.Storage
             toldFull = rackFull;
             return job != null;
         }
+
+        // Delta or Echo comes for a CTB that stands on the rollers, and is nearly there. Then he doesn't begin anything else.
+        bool SomebodyIsNear(PackingBelt belt)
+        {
+            CtbBag next = belt != null ? CtbRide.OnTheRollers() : null;
+            bool near = false;
+            if (next != null) foreach (ICtbCarrier c in CtbRide.Carriers) near |= c.ComesForCtbs && Flat(c.Body.transform.position - next.transform.position) < WaitsNear;
+            if (!near) { nearSince = Time.time; return false; }
+            return Time.time - nearSince < WaitsFor;
+        }
+        float nearSince;
 
         // Since when does each of them stand on the green rollers?
         readonly Dictionary<Rigidbody, float> waits = new Dictionary<Rigidbody, float>();

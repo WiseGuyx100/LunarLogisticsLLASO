@@ -148,6 +148,7 @@ namespace LLASO.Carts
         // Keeps a place free for a supply that is on its way, so the cart can't be full when it arrives.
         public bool Keep(SupplyItem item)
         {
+            if (item.Packed) { things.RemoveAll(t => t.item == item); return false; }       // somebody packed it in the meantime. It can't be in two places
             if (things.Exists(t => t.item == item)) return true;
             List<Spot> spots;
             if (!item.Approved || item.damaged || KindOf(item.Supply) != Cargo || Try(things, Made, item, null, out spots) != CartFit.Yes) return false;
@@ -209,7 +210,7 @@ namespace LLASO.Carts
             foreach (PlaceState p in state.things)
             {
                 SupplyItem item = GameSave.At(items, p.item);
-                if (item == null) continue;
+                if (item == null || item.Packed) continue;
                 Thing t = new Thing { item = item, spot = GameSave.Spot(p), coming = true };
                 things.Add(t);
                 if (p.coming) continue;

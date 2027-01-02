@@ -25,7 +25,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(218)]
     public class SupportRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Charlie";
         public static SupportRobot Instance { get; private set; }
 
@@ -385,8 +385,11 @@ namespace LLASO.Robots
         IEnumerator Life()
         {
             yield return null;
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 if (Off || !robot.gameObject.activeInHierarchy) { idle = 0f; yield return null; continue; }
                 if (Power.Lost)

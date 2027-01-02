@@ -269,9 +269,9 @@ namespace LLASO.RobotHangar
             else if (shut) Picture("Shut", t, s - 30f * k, -10f * k, 40f * k, 40f * k, "ui_shut", Color.white);
             else
             {
-                float w = (u.cost > 99 ? 72f : 58f) * k, h = 34f * k;
+                float w = (u.cost > 99 || u.soon ? 72f : 58f) * k, h = 34f * k;
                 Look.Box("Price", t, (s - w) * 0.5f, s - 19f * k, w, h, can ? color : open ? Look.Dim : Dark);
-                Look.Text("Cost", t, font, (s - w) * 0.5f, s - 20f * k, w, h, u.cost.ToString(), 38f * k, can ? Look.Black : u.max ? Gold : open ? Color.white : Look.Soft, TextAlignmentOptions.Center);
+                Look.Text("Cost", t, font, (s - w) * 0.5f, s - 20f * k, w, h, u.soon ? "SOON" : u.cost.ToString(), (u.soon ? 28f : 38f) * k, can ? Look.Black : u.max ? Gold : open ? Color.white : Look.Soft, TextAlignmentOptions.Center);
                 if (!open) Picture("Lock", t, s - 28f * k, -10f * k, 40f * k, 40f * k, "ui_lock", Color.white);
             }
             Look.Text("Label", f, font, at.center.x - wide * 0.5f + 2f, at.yMax + 14f * k, wide - 4f, NameHigh, u.name, Mathf.Min(34f, Mathf.Floor(wide * 0.128f), Mathf.Floor((wide - 4f) / (0.4f * u.name.Length))),      // a letter is 0.4 wide: long names get smaller
@@ -333,7 +333,7 @@ namespace LLASO.RobotHangar
             Look.Box("Color", t, 0f, 0f, 8f, InfoHigh, color);
             if (b == null)
             {
-                Look.Text("Words", t, font, 40f, 0f, wide - 80f, InfoHigh, "Every item in the cargo container is one point. Click an upgrade. Scroll to see the other robots.", 46f, Look.Soft, TextAlignmentOptions.Center);
+                Look.Text("Words", t, font, 40f, 0f, wide - 80f, InfoHigh, "Every item in the cargo container is one point. Teaching robots and approved CTBs give some too. Click an upgrade. Scroll to see the other robots.", 46f, Look.Soft, TextAlignmentOptions.Center);
                 return;
             }
             float tileY = (InfoHigh - tile) * 0.5f;
@@ -380,12 +380,12 @@ namespace LLASO.RobotHangar
                 return;
             }
             Picture("Point", t, x + 20f, 42f, 64f, 64f, "ui_point", Color.white);
-            Look.Text("Cost", t, font, x + 100f, 42f, 320f, 64f, Many(one.cost), 56f, Color.white);
+            Look.Text("Cost", t, font, x + 100f, 42f, 320f, 64f, one.soon ? "Not ready" : Many(one.cost), 56f, Color.white);
             if (hangar.CanResearch(one)) HangarPanel.Press(t, font, x, 128f, 408f, 80f, Look.Purple, "Research", 56f, () => Buy(one));
             else
             {
                 Look.Box("Not Yet", t, x, 128f, 408f, 80f, Look.Dim);
-                Look.Text("Text", t, font, x, 128f, 408f, 80f, by != null ? "Locked out" : open ? Many(one.cost - hangar.Points) + " short" : "Locked", 48f, Look.Soft, TextAlignmentOptions.Center);
+                Look.Text("Text", t, font, x, 128f, 408f, 80f, one.soon ? "Coming soon" : by != null ? "Locked out" : open ? Many(one.cost - hangar.Points) + " short" : "Locked", 48f, Look.Soft, TextAlignmentOptions.Center);
             }
         }
 

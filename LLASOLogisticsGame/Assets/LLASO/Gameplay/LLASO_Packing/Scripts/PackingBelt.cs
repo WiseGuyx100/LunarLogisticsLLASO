@@ -8,8 +8,8 @@ using UnityEngine;
 namespace LLASO.Packing
 {
     // The belt behind the packing benches. A closed CTB rides through the inspection machine, Bravo, which looks at it from all sides.
-    // A size that Bravo doesn't know yet stays there until the player has checked it (BravoStation). Then it waits on the green rollers,
-    // and Bravo waits too, until somebody takes it. With the upgrade "Pizza Man" Bravo goes on, and the next one hops on top of it. "Waiting" has the CTBs that stand there, for whatever comes next.
+    // A size that Bravo doesn't know yet stays there until the player has checked it (BravoStation). Then it waits on the green rollers.
+    // Bravo checks up to three ahead, and then waits until somebody takes one. With the upgrade "Pizza Man" Bravo goes on, and the next one hops on top of it. "Waiting" has the CTBs that stand there, for whatever comes next.
     // PackingStation adds this when the game starts. The belt's line comes from the warehouse's own Path_Packing_To_Pickup.
     [DefaultExecutionOrder(50)]
     public class PackingBelt : MonoBehaviour
@@ -20,6 +20,7 @@ namespace LLASO.Packing
         const float ScanTime = 2.4f, ApprovedTime = 2.6f;       // seconds
         const float Gap = 0.06f;                                // metres between two CTBs
         const float BeforeStart = 0.35f;                        // there is this much belt before the line's first point
+        const int Ahead = 3;                                    // so many approved ones may stand behind Bravo before it waits
         const float Rollers = 0.6f;                             // half the length of the green end
         const float UnderIt = 0.4f;                             // the scanner sees a CTB that is this far from its middle
         const float SlideTime = 0.45f, HopTime = 0.8f;
@@ -61,8 +62,12 @@ namespace LLASO.Packing
         // The player made a mistake at the check: the red lamp.
         public void Wrong() { wrongUntil = Time.time + 1f; }
 
-        // A checked one still waits in front of Bravo, so nothing new is inspected.
-        public bool QueueFull { get { return rides.Exists(r => r.bag != null && r.bag.Scanned); } }
+        // Enough approved ones wait behind Bravo.
+        public bool QueueFull { get { return rides.FindAll(r => r.bag != null && r.bag.Scanned && r.below == null && r.s > scanAt + 0.01f).Count >= Ahead; } }
+
+        // Enough checked ones wait behind Bravo already, so nothing new is inspected. An approved one that somebody laid down in front of
+        // Bravo again doesn't count: it can't get away before the others.
+        bool FullFor(Ride one) { return !CtbUpgrades.PizzaMan && rides.FindAll(r => r.bag != null && r.bag.Scanned && r.below == null && r.s > one.s).Count >= Ahead; }
         public bool Blocked { get; private set; }               // one stands under it and has to wait for that
 
         // Approved CTBs on the green rollers that nothing lies on, the front one first.
@@ -339,7 +344,6 @@ namespace LLASO.Packing
             BravoStation bravo = BravoStation.Instance;
             Ride hop = null;
             Blocked = false;
-            bool full = !CtbUpgrades.PizzaMan && QueueFull;
             foreach (Ride r in rides)
             {
                 if (r.bag == null) continue;
@@ -361,7 +365,7 @@ namespace LLASO.Packing
                 else if (r.rolls = r.s < to) r.s = Mathf.Min(to, r.s + speed * Time.deltaTime);
                 else if (!past && r.s >= scanAt - UnderIt)       // right under it, or nearly when the ones in front of it wait
                 {
-                    if (full && (bravo == null || bravo.Bag != r.bag)) Blocked = true;          // somebody has to take the one in front of it first
+                    if (FullFor(r) && (bravo == null || bravo.Bag != r.bag)) Blocked = true;          // somebody has to take the one in front of it first
                     else
                     {
                         under = r;

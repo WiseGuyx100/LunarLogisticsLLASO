@@ -231,7 +231,7 @@ namespace LLASO.Robots
             for (int i = 0; i < 2; i++)
             {
                 CargoRack r = racks.MayRollIn(i);
-                if (r == null || !Covers(r.transform.position) || !Finished(r)) continue;
+                if (r == null || !Covers(r.transform.position) || !Finished(r) || racks.TooEmpty(r) || racks.StaysOut(r)) continue;
                 r.Strap(true);
                 racks.RollIn(r);
                 return;

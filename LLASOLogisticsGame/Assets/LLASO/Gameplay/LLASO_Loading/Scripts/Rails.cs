@@ -9,7 +9,8 @@ namespace LLASO.Loading
         public int side;                                                // 1 = right, -1 = left, seen from the hall
         public bool back;
         public readonly List<CargoRack> racks = new List<CargoRack>();  // the first one stands at the far end
-        public bool Full { get { return racks.Count >= Rails.PerLane; } }
+        public int Places { get { return back ? Rails.AtTheBack : Rails.AtTheFront; } }
+        public bool Full { get { return racks.Count >= Places; } }
 
         // The earliest day that is in here, 0 when no rack has a day. It has to stay the closest one to the door.
         public int FirstDay
@@ -27,7 +28,8 @@ namespace LLASO.Loading
     // +z is to the right. Everything was measured in GameTest: 12.17 x 2.26 x 2.26 m inside, the door in the middle.
     public static class Rails
     {
-        public const int PerLane = 4;
+        public const int PerLane = 4;                                   // so many fit in a row. Saved games from before January 2, 2027 can have them all
+        public const int AtTheBack = 4, AtTheFront = 1;                 // and so many get a place: the aisle stays free
         public const float Deck = 0.045f;                               // the top of the floor in the container
         public const float Hall = -0.066f;                              // the hall's floor
         public const float SpotX = 3.29f, SpotZ = 1.41f;                // the loading spots, left and right of the ramp

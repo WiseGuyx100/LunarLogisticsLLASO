@@ -15,14 +15,15 @@ namespace LLASO.Robots
     // It watches the player install racks: roll one in, and lock it. After three good ones in a row it does this alone:
     //   it takes a rack behind the door, from the player or from Echo, pushes it to its place and locks it
     //   it locks racks that the player rolled in and left unlocked
+    //   when there is no place for another rack, it carries the boxes of the racks outside in, one by one (GolfRobot.Boxes.cs)
     //   it brings a rack to another row when an earlier day got stuck behind it, or when everything is loaded and one side is too heavy
     // Before that it only keeps out of the way. It gets its power from the rail, so it has no battery.
     //
     // The scene's own Golf hangs outside, at twice the size. LoadingStation starts this, and that one is switched off in Play.
     [DefaultExecutionOrder(-185)]           // after LoadingStation
-    public class GolfRobot : MonoBehaviour, ITalkingRobot
+    public partial class GolfRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 4;
+        public const int Version = 5;
         public const string Name = "Golf";
         public static GolfRobot Instance { get; private set; }
 
@@ -156,6 +157,7 @@ namespace LLASO.Robots
             oopsUntil = gladUntil = leftAlone = notAgain = 0f;
             doing = "";
             person = false;
+            inHand = null;
             goal = Rest(-1);
             rig.Set(goal, 0f);
             if (isActiveAndEnabled) StartCoroutine(Life());
@@ -195,11 +197,13 @@ namespace LLASO.Robots
         {
             if (!RobotDriver.Halted) closed = Mathf.MoveTowards(closed, closeTo, Time.deltaTime * Boost * 5f);
             rig.Set(rig.Now, closed);
+            HoldBox();
             Camera cam = Camera.main;
             Vector3 p = cam != null ? station.Container.InverseTransformPoint(cam.transform.position) : new Vector3(9f, 0f, 0f);
             bool inside = p.x < 1.2f && p.x > -1.3f && Mathf.Abs(p.z) < 6.2f && p.y < 2.6f && p.y > -0.5f;
             signAt.position = inside ? InsideSign(station.Container) : OutsideSign(station.Container);
             sign.Hide(inside && station.InTheMiddle != null);       // it would stand in the rack
+            RobotTalk.Remind(this, Name, onBreak);
             sign.Show(Words(), Time.time < oopsUntil ? -1 : Lesson.inARow);
         }
 
@@ -219,7 +223,7 @@ namespace LLASO.Robots
         public float Distance(Ray view, float reach) { return RobotTalk.Distance(rig.Column, new Vector3(0f, -0.3f, 0.16f), new Vector3(0.5f, 0.9f, 0.6f), view, reach); }
         public bool Answers { get { return Lesson.known; } }
         public string Prompt { get { return !Lesson.known ? Name + " is watching. Roll a rack in and lock it." : onBreak ? "Back to work, " + Name : "Take a break, " + Name; } }
-        public void Use(bool wantsCart) { onBreak = !onBreak; }
+        public void Use(bool wantsCart) { if (RobotTalk.Break(this, Name, onBreak)) onBreak = !onBreak; }
 
         // ---------------------------------------------------------------- where it stands
 
@@ -364,8 +368,11 @@ namespace LLASO.Robots
         IEnumerator Life()
         {
             yield return null;                                  // the racks and the saved game first
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 person = false;
                 hurry = false;
@@ -382,6 +389,10 @@ namespace LLASO.Robots
                     CargoRack r;
                     Lane to;
                     if (open == null && Time.time > notAgain && station.BetterPlace(out r, out to)) { yield return Bring(r, to); continue; }
+                    Rigidbody box;
+                    CargoRack from, into;
+                    int shelf;
+                    if (open == null && station.BoxToCarry(out box, out from, out into, out shelf)) { yield return Carry(box, from, into, shelf); continue; }
                 }
                 GolfPose better;
                 if (comes == null && Crowded(out better)) { yield return Go(better, () => station.ComesTo != null); continue; }

@@ -29,7 +29,7 @@ namespace LLASO.Loading
     {
         public static LoadingStation Instance { get; private set; }
 
-        public const int Version = 10;
+        public const int Version = 11;
 
         [Header("LOADING VERSION 10 (December 30, 2026). Filled in by LLASO > Build Rolling Racks.")]
         public TMP_FontAsset font;
@@ -90,9 +90,9 @@ namespace LLASO.Loading
         public IReadOnlyList<Lane> Lanes { get { return lanes; } }
         public float Left { get; private set; }
         public float Right { get; private set; }
-        // In CTBs of size 1U: what the cargo in the container takes, and what fits when every rack is full.
+        // In CTBs of size 1U: what the cargo in the container takes, and what NASA would count for that many racks.
         public float Used { get; private set; }
-        public int Room { get { return lanes.Length * Rails.PerLane * CargoRack.Units; } }
+        public int Room { get { return Places * RatedUnits; } }
         // 0 = the same on both sides, 1 = everything on one side. For the score.
         public float Tilt { get { return Left + Right > 0f ? Mathf.Abs(Left - Right) / (Left + Right) : 0f; } }
 
@@ -387,7 +387,7 @@ namespace LLASO.Loading
             if (IsParked(rack))
             {
                 action = rack.Locked ? Do.Explain : Do.Lock;
-                prompt = !rack.Locked ? canPull ? "Hold to lock it, or hold R to pull it out" : "Hold to lock it" : canPull ? "Put CTBs in it, or hold R to pull it out" : "Put CTBs in it. Another rack stands in front of it.";
+                prompt = !rack.Locked ? canPull ? "Hold to lock it, or hold R to pull it out" : "Hold to lock it" : canPull ? "Put CTBs in it, or hold R to unlock it and pull it out" : "Put CTBs in it. Another rack stands in front of it.";
                 return;
             }
             if (rack.Count == 0 && rack.Spot == BaySpot) { action = Do.Explain; prompt = "Bob's rack is empty."; return; }
@@ -443,6 +443,7 @@ namespace LLASO.Loading
             {
                 case Fit.NotSorted: return "Alpha hasn't checked this one yet.";
                 case Fit.NeedsCtb: return "This has to go in a CTB first.";
+                case Fit.NotInspected: return "Bravo hasn't checked this CTB yet.";
                 case Fit.NoRoom: return "No room for it on this rack.";
                 case Fit.SmallLocker: return "Too big for the lockers of this rack.";
                 case Fit.NeedsPlatform: return "Too tall for lockers. It needs a stowage platform.";
@@ -576,6 +577,7 @@ namespace LLASO.Loading
         {
             rolling = rack;
             pulling = pull;
+            unlocking = null;
             if (!pull) comesOut = null;
             atDoor = false;
             ghost.Hide();
@@ -606,15 +608,29 @@ namespace LLASO.Loading
             Park(r);
         }
 
+        const float UnlockTime = 1f;                            // seconds of R until the bolts of a locked rack come up
+        CargoRack unlocking;
+        float unlockFor;
+
         void PullOut(CargoRack r)
         {
             comesOut = r;
             if (IsParked(r))
             {
-                CargoRack other = racks.Find(o => o != r && o.Spot >= 0 && o.At >= Rails.ToDoor);
-                if (other != null) { Tell("There is a rack at the door.", 0.3f); return; }
+                CargoRack other = racks.Find(o => o != r && o.At > 0f && !IsParked(o) && (o.Spot >= 0 || byThemselves.Contains(o)));
+                if (other != null || byThemselves.Count > 0) { Tell("Another rack is on its way in. Wait for it.", 0.3f); return; }
                 int spot = FreeSpot();
                 if (spot < 0) { Tell("Both loading spots are in use.", 0.3f); return; }
+                if (r.Locked)                                   // the bolts first
+                {
+                    unlockFor = unlocking == r ? unlockFor + Time.deltaTime : 0f;
+                    unlocking = r;
+                    Tell("Unlocking it...", 0.3f);
+                    if (unlockFor < UnlockTime) return;
+                    unlocking = null;
+                    r.Locked = false;
+                    AIHelper.Report("Unlocked a rack in the container");
+                }
                 if (AtSpot(spot) != null) Drop(AtSpot(spot));
                 r.Lane.racks.Remove(r);
                 r.Locked = false;
@@ -690,6 +706,7 @@ namespace LLASO.Loading
                 Vector3 at = grid.transform.InverseTransformPoint(c.bounds.center);
                 Vector3 before = at - from, after = at - to;
                 before.y = after.y = 0f;
+                if (after.sqrMagnitude < before.sqrMagnitude && box) Aside(c.attachedRigidbody, at);
                 if (after.sqrMagnitude < before.sqrMagnitude) return box ? "A box is in the way." : "A robot is in the way.";
             }
             return null;
@@ -770,7 +787,7 @@ namespace LLASO.Loading
                     if (state.onEcho != 0 && Robots.RackRobot.Instance != null) Robots.RackRobot.Instance.TakeBack(free, state.onEcho, state.turnedOnEcho);
                     continue;
                 }
-                if (parked ? lane == null || lane.Full : state.spot > 1 || AtSpot(state.spot) != null) { lane = null; parked = false; }
+                if (parked ? lane == null || lane.racks.Count >= Rails.PerLane : state.spot > 1 || AtSpot(state.spot) != null) { lane = null; parked = false; }
                 int spot = parked ? -1 : state.spot >= 0 && state.spot < 2 && AtSpot(state.spot) == null ? state.spot : FreeSpot();
                 if (!parked && (spot < 0 || AtSpot(spot) != null)) continue;
                 CargoRack r = NewRack(spot, RackKind.Known(state.kind));
@@ -815,8 +832,8 @@ namespace LLASO.Loading
 
         void Weigh(RackLook.Scale on, float left, float right, float used)
         {
-            on.room.text = "CTB ROOM " + used.ToString("0") + " / " + Room + "     CARGO " + (left + right).ToString("0") + " / " + cargoLimit.ToString("0") + " kg";
-            on.room.color = left + right > cargoLimit ? Red : Color.white;
+            on.room.text = (IsFull ? "CONTAINER FULL" : "RACKS " + RacksIn + " / " + Places) + "     ROOM " + used.ToString("0") + " / " + Room + "     CARGO " + (left + right).ToString("0") + " / " + cargoLimit.ToString("0") + " kg";
+            on.room.color = left + right > cargoLimit ? Red : IsFull ? Green : Color.white;
             float all = left + right, tilt = all > 0f ? Mathf.Abs(left - right) / all : 0f;
             on.left.text = "LEFT\n" + left.ToString("0") + " kg";
             on.right.text = "RIGHT\n" + right.ToString("0") + " kg";

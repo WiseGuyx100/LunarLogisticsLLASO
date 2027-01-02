@@ -18,7 +18,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(210)]
     public partial class PackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 7;
+        public const int Version = 8;
         public const string Name = "Hotel";
         public static PackRobot Instance { get; private set; }
 
@@ -27,6 +27,7 @@ namespace LLASO.Robots
         const float Speed = 2.2f, SpeedLoaded = 1.5f;
         const float CartReach = 7f;                             // metres from a bench: a cart that stands there is there to be packed
         const float WaitForMore = 25f;                          // seconds without a new supply: then it packs what is there
+        const float WaitLonger = 75f;                           // the same when more for that CTB is already in the building
         const float Margin = 0.05f, CartGap = 0.2f, BenchGap = 0.14f;
         const float WayIn = 6.5f;                               // metres of free way from the benches to the open floor
 
@@ -84,6 +85,11 @@ namespace LLASO.Robots
         public void StartFresh()
         {
             bag = null;
+            finds = null;
+            seen.Clear();
+            left.Clear();
+            notNow.Clear();
+            lies.Clear();
             flying.Clear();
             later.Clear();
             pushing = null;
@@ -93,6 +99,7 @@ namespace LLASO.Robots
             lastCount = -1;
             if (driver == null) return;
             StopAllCoroutines();
+            LetGo();
             driver.Reset();
             StartCoroutine(Life());
         }
@@ -120,7 +127,7 @@ namespace LLASO.Robots
             warehouse = w.transform;
             MeasureRobot();
             arms = new RobotArms(bot.transform);
-            Power = RobotPower.Add(bot, Name, gameObject, () => bag != null);
+            Power = RobotPower.Add(bot, Name, gameObject, () => bag != null || finds != null);
             Power.keep = s => s.onBreak = onBreak;
             Power.back = s => onBreak = s.onBreak;
             home = Power.Station;
@@ -365,6 +372,7 @@ namespace LLASO.Robots
             steered = bot.IsControlled;
             body.stepOffset = steered ? 0.05f : 0.2f;               // by itself it may roll over a door sill
             sign.Hide(steered);
+            RobotTalk.Remind(this, Name, onBreak);
             if (!steered) sign.Show(Words(), lesson.inARow, Power);
             driver.pace = Power.Pace(bag != null && bag.Carried().Count > 0);
             arms.pace = Power.Pace(true);
@@ -374,7 +382,9 @@ namespace LLASO.Robots
         {
             if (driver == null) return;
             if (!RobotDriver.Halted) MoveHands(Step);
+            LookAround();
             CarryAlong();
+            CarryFind();
         }
 
         string Words()
@@ -408,7 +418,7 @@ namespace LLASO.Robots
             }
         }
 
-        public void Use(bool wantsCart) { onBreak = !onBreak; }
+        public void Use(bool wantsCart) { if (RobotTalk.Break(this, Name, onBreak)) onBreak = !onBreak; }
 
         // ---------------------------------------------------------------- what it holds
 
@@ -482,6 +492,7 @@ namespace LLASO.Robots
                 if (reaching != null) { if (arms.IsRight(reaching.Value)) r = reaching.Value; else l = reaching.Value; }
                 arms.Reach(l, r);
             }
+            else if (finds != null) arms.Reach(finds.position - sideways * 0.25f, finds.position + sideways * 0.25f);
             else arms.Reach(null, null);
             arms.Move(dt);
         }
@@ -493,6 +504,7 @@ namespace LLASO.Robots
             {
                 bag.ReleaseAll();
                 bag.ByRobot = false;
+                left.Add(bag);                                  // it comes back to it when the player doesn't
                 if (bag.IsOpen && bag.Count == 0) packing.PutAway(bag);
                 else if (!bag.IsOpen && !belt.Has(bag)) bag.Body.isKinematic = false;
             }
@@ -523,8 +535,11 @@ namespace LLASO.Robots
             if (!driver.Map.Ready) yield return driver.Map.Measure();
             yield return driver.Look();
             if (!hasWatch) FindWatchPlace();
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 errand = driver.polite = false;
                 driver.speed = Speed;
@@ -532,6 +547,7 @@ namespace LLASO.Robots
                 if (Off) { yield return null; continue; }
                 if (Power.Lost) { yield return Power.FindBack(driver, Speed, () => Off, s => doing = s); continue; }
                 CtbBag begun = lesson.known ? Begun() : null;
+                if (begun == null && lesson.known && !onBreak && (begun = Forgotten()) != null) begun.ByRobot = true;
                 if (begun == null && Power.HasErrand)
                 {
                     errand = true;
@@ -539,8 +555,10 @@ namespace LLASO.Robots
                     continue;
                 }
                 if (!lesson.known) { yield return Watch(); continue; }
-                if (begun != null)                              // from the saved game
+                if (begun != null)                              // from the saved game, or nobody works on it any more
                 {
+                    left.Remove(begun);
+                    begun.ReleaseAll();
                     bag = begun;
                     yield return Finish();
                     continue;
@@ -553,6 +571,7 @@ namespace LLASO.Robots
                     plan = thought;
                 }
                 if (plan != null) yield return Work(plan);
+                else if (!onBreak && SomethingLies) yield return Fetch(lies[0]);
                 else yield return Rest();
             }
         }
@@ -629,7 +648,7 @@ namespace LLASO.Robots
                 bool work = false;
                 driver.stop = () =>
                 {
-                    if (Time.time > look) { look = Time.time + 1.5f; work = !onBreak && SomethingNew(); }
+                    if (Time.time > look) { look = Time.time + 1.5f; work = !onBreak && (SomethingNew() || SomethingLies || Forgotten() != null); }
                     return Off || work || Power.HasErrand || far != (onBreak || !hasWatch);
                 };
                 yield return driver.GoTo(place);
@@ -720,13 +739,13 @@ namespace LLASO.Robots
 
             // What is complete goes first, or enough for the biggest CTB. The rest waits a little for the next cart. Then day 14 before day 13.
             CtbKind biggest = CtbKinds.All[CtbKinds.All.Length - 1];
-            bool quiet = Time.time - lastChange > WaitForMore;
+            float still = Time.time - lastChange;
             Group best = null;
             bool bestDone = false;
             foreach (Group g in groups)
             {
                 bool done = g.picks.Count >= packing.ToPack(g.day, g.kind) || !Adaptive && (g.kg >= biggest.limit || g.volume >= biggest.Volume * 0.7f);
-                if (!done && !quiet) continue;
+                if (!done && (still < WaitForMore || still < WaitLonger && g.volume < biggest.Volume * 0.35f && MoreOnTheWay(g))) continue;
                 if (best != null && (bestDone && !done || (bestDone == done && best.day >= g.day))) continue;
                 best = g;
                 bestDone = done;

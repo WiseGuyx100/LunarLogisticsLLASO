@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using LLASO.Carts;
 using LLASO.Orders;
 using LLASO.Saving;
 using UnityEngine;
@@ -130,6 +131,8 @@ namespace LLASO.Packing
         public bool Put(SupplyItem item)
         {
             if (!IsOpen || Busy || item.Packed || Ask(item) != Room.Yes) return false;
+            SupplyCart cart = item.GetComponentInParent<SupplyCart>();
+            if (cart != null) cart.Take(item);                                          // never in two places
             contents.Add(new Content { item = item });
             for (int i = 0; i < contents.Count; i++) contents[i].spot = spots[i];       // the others may move up a bit
             item.GoIntoBag(transform, Day);
@@ -343,6 +346,8 @@ namespace LLASO.Packing
             {
                 SupplyItem item = GameSave.At(items, p.item);
                 if (item == null) continue;
+                SupplyCart cart = item.GetComponentInParent<SupplyCart>();
+                if (cart != null) cart.Take(item);                                      // an older save could have it in both
                 Content c = new Content { item = item, spot = GameSave.Spot(p) };
                 contents.Add(c);
                 item.GoIntoBag(transform, Day);

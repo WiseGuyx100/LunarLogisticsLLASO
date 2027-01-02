@@ -20,6 +20,8 @@ namespace LLASO.Robots
         const float RollAfter = 40f;                            // seconds without anything new: then a rack that it filled rolls in
         const float FullEnough = 0.8f;                          // of what a rack can carry: then it rolls in right away
         const float SlideTime = 1.1f, Deck = 0.015f;
+        const float FarEnough = 2.6f;                           // metres from the middle of a rack: then that can roll away
+        const float NotMine = 45f;                              // seconds since somebody else put something on a rack, before it may roll in
 
         class OnBack { public CtbBag bag; public float z; }     // how far ahead of its middle it lies
         readonly List<OnBack> loads = new List<OnBack>();
@@ -130,7 +132,7 @@ namespace LLASO.Robots
                     CtbBag next = CtbRide.BobHelps && loads.Count < 2 ? CtbRide.OnTheRollers() : null;
                     float z;
                     bool more = next != null && RoomFor(next, out z) && RackFor(next) != null;
-                    if (!more && Time.time - since > (loads.Count == 0 ? 3f : loads.Count == 1 ? ForOneMore : 0f)) break;
+                    if (!more && Time.time - since > (loads.Count == 0 ? 3f : loads.Count == 1 && PackingBelt.Instance != null && PackingBelt.Instance.MoreToCheck ? ForOneMore : 1f)) break;
                     if (more && Time.time - since > 30f) break;                         // he has something else to do
                 }
                 yield return null;
@@ -144,6 +146,9 @@ namespace LLASO.Robots
         bool Wanted() { wantsUntil = Time.time + 1.5f; return CtbRide.BobHelps && CtbRide.OnTheRollers() != null; }
 
         // ---------------------------------------------------------------- the racks at the ramp
+
+        const float WalledInAfter = 75f;                        // seconds without any way
+        float stuckFrom, stuckLast = -100f;
 
         public static bool AtRamp(CargoRack r)
         {
@@ -188,9 +193,16 @@ namespace LLASO.Robots
             driver.heavy = true;
             driver.speed = SpeedAlone;                          // and CtbPace makes it slower
             driver.stop = () => Off || loads.Count == 0;
-            CtbBag first = loads[loads.Count - 1].bag;
-            CargoRack rack = first != null ? RackFor(first) : null;
-            if (rack == null) { doing = "No room on the racks"; RollFilled(true); yield return Stand(2f); yield break; }
+            CargoRack rack = null;
+            foreach (OnBack b in loads) if (rack == null && b.bag != null) rack = RackFor(b.bag);
+            if (rack == null)
+            {
+                doing = "No room on the racks";
+                yield return AwayFromTheRamp();                 // the racks can't roll while it stands in front of them, and Echo can't bring one
+                RollFilled(true);
+                yield return Stand(2f);
+                yield break;
+            }
             doing = loads.Count > 1 ? "Two CTBs for the Moon" : "A CTB for the Moon";
             yield return driver.Look();
             bool there = false;
@@ -208,15 +220,33 @@ namespace LLASO.Robots
                 }
                 if (there) break;
             }
-            if (!there) { doing = "I can't get through"; yield return Pause(3f); yield break; }
+            if (!there)
+            {
+                doing = "I can't get through";
+                yield return AwayFromTheRamp();
+                yield return Stand(3f);
+                if (Time.time - stuckLast > 45f || Time.time < stuckLast) stuckFrom = Time.time;       // it did get through in between
+                stuckLast = Time.time;
+                if (Time.time - stuckFrom > WalledInAfter && !Off)              // something stands around it: it starts again from the hangar, with its load
+                {
+                    Power.PutNear(Power.Station, Power.Ground);
+                    driver.Reset();
+                    stuckLast = -100f;
+                    station.Tell(Name + " was walled in. It starts again from the hangar.", 4f);
+                }
+                yield break;
+            }
             doing = "There you go!";
             int brought = 0;
             while (loads.Count > 0 && !Off)
             {
-                OnBack l = loads.Find(x => x.bag != null && x.z >= loads[0].z) ?? loads[0];
+                loads.RemoveAll(x => x.bag == null);
+                if (!AtRamp(rack)) break;
+                OnBack l = null;
                 int shelf = 0;
-                if (l.bag == null) { loads.Remove(l); continue; }
-                if (!AtRamp(rack) || !ShelfFor(rack, l.bag, out shelf)) break;          // the next rack, then
+                foreach (OnBack x in loads)                     // the one in front first. When it doesn't fit, the one behind it
+                    if ((l == null || x.z > l.z) && ShelfFor(rack, x.bag, out shelf)) l = x;
+                if (l == null || !ShelfFor(rack, l.bag, out shelf)) break;              // the next rack, then
                 while (PlayerAway(rack.transform.position) < 1.1f && !Off) { doing = "After you!"; yield return null; }
                 yield return Slide(l, rack, shelf);
                 if (!loads.Contains(l)) brought++;
@@ -225,8 +255,17 @@ namespace LLASO.Robots
             sliding = null;
             driver.heavy = loads.Count > 0;
             if (brought > 0) AIHelper.Report(Name + " brought " + (brought > 1 ? "two CTBs" : "a CTB") + " to the racks at the cargo container");
-            yield return BackOff(0.7f);
-            RollFilled();
+            yield return BackOff(loads.Count > 0 ? 1.6f : 0.7f);
+            RollFilled(loads.Count > 0);
+        }
+
+        // Back, when it stands right in front of a rack at the ramp.
+        IEnumerator AwayFromTheRamp()
+        {
+            LoadingStation l = LoadingStation.Instance;
+            for (int i = 0; i < 2; i++)
+                if (driver.At.Distance(Pose2.Of(l.SpotAt(i), Vector3.forward)) < FarEnough) { yield return BackOff(1.6f); break; }
+            driver.stop = () => Off || loads.Count == 0;
         }
 
         // Up to its shelf and then in.
@@ -234,12 +273,15 @@ namespace LLASO.Robots
         {
             bool there = false;
             sliding = l.bag;
-            yield return CtbRide.Slide(l.bag, rack, shelf, SlideTime, 0f, () => Off, () => RobotDriver.Halted ? 0f : Time.deltaTime * Power.Pace(true) * Power.Boost, () => there = true);
+            float over = 0f;                                    // over the one that lies in front of it
+            foreach (OnBack b in loads) if (b != l && b.bag != null && b.z > l.z) over = Mathf.Max(over, b.bag.transform.position.y + b.bag.Kind.size.y * 0.5f + 0.02f);
+            yield return CtbRide.Slide(l.bag, rack, shelf, SlideTime, over, () => Off, () => RobotDriver.Halted ? 0f : Time.deltaTime * Power.Pace(true) * Power.Boost, () => there = true);
             sliding = null;
             if (!there) yield break;
             loads.Remove(l);
             new HeavyThing(l.bag.Body).Leave();
-            if (rack.Put(l.bag.Body, shelf)) Filled(rack);                              // else it stands in front of it, and the player or Bob gets it
+            if (rack.Put(l.bag.Body, shelf)) Filled(rack);
+            else TakeBack(l.bag);                               // somebody else was faster: it goes on another rack
         }
 
         // For Echo too.
@@ -250,14 +292,16 @@ namespace LLASO.Robots
         public void RollFilled(bool full = false)
         {
             filled.RemoveAll(r => r == null || !AtRamp(r) || r.Count == 0);
-            if (filled.Count == 0 || RackRobot.Instance == null || !RackRobot.Instance.Works) return;
+            if (RackRobot.Instance == null || !RackRobot.Instance.Works) return;
             LoadingStation l = LoadingStation.Instance;
-            foreach (CargoRack r in filled)
+            var some = new List<CargoRack>(filled);
+            if (full) foreach (CargoRack r in l.Racks) if (AtRamp(r) && r.Count > 0 && !some.Contains(r) && Time.time - r.ChangedAt > NotMine) some.Add(r);      // the player's, when it stops everybody
+            foreach (CargoRack r in some)
             {
                 float quiet = Time.time - r.ChangedAt;
-                if (quiet < 4f || PlayerAway(r.transform.position) < 3.5f || l.TooMuch(r) || l.RoomInside <= 0) continue;
-                if (r.Load < FullEnough * CargoRack.Limit && r.Used < FullEnough * CargoRack.Units && !full && (quiet < RollAfter || CtbRide.OnTheRollers() != null || loads.Count > 0 || (RackRobot.Instance != null && RackRobot.Instance.Ctbs > 0))) continue;
-                if (driver.At.Distance(Pose2.Of(r.transform)) < 2.6f || (RackRobot.Instance != null && RackRobot.Instance.Blocks(r))) continue;
+                if (quiet < 4f || PlayerAway(r.transform.position) < 3.5f || l.TooMuch(r) || l.RoomInside <= 0 || l.StaysOut(r)) continue;
+                if (r.Load < FullEnough * CargoRack.Limit && r.Used < FullEnough * CargoRack.Units && !full && (quiet < RollAfter || l.TooEmpty(r) || CtbRide.OnTheRollers() != null || loads.Count > 0 || (RackRobot.Instance != null && RackRobot.Instance.Ctbs > 0))) continue;
+                if (driver.At.Distance(Pose2.Of(r.transform)) < FarEnough || (RackRobot.Instance != null && RackRobot.Instance.Blocks(r))) continue;
                 r.Strap(true);
                 l.RollIn(r);
                 filled.Remove(r);

@@ -14,8 +14,9 @@ using UnityEngine.UI;
 namespace LLASO.Finish
 {
     // The end of the game, and how long it took.
-    //   The sign-off kiosk in the Dispatch Bay (FinishTerminal) only accepts the shipment when every item of the manifest is in the
-    //   container. Then the timer stops and the win screen shows the final time.
+    //   The sign-off kiosk in the Dispatch Bay (FinishTerminal) accepts the shipment when every item of the manifest is in the container,
+    //   or when the container is full. Then the timer stops and the win screen shows the final time and the score:
+    //   up to 90 points for the items of the manifest that are on board, and up to 10 for a load that weighs the same left and right.
     //   The timer runs while the game plays. It is part of the saved mission, so it goes on after loading, and a new mission starts at 0.
     //   It is only shown in the bar at the bottom of the office computer and on the tablet's manifest, in red.
     // GameSave adds this when the game starts, so there is nothing to set up in the scene.
@@ -30,6 +31,27 @@ namespace LLASO.Finish
 
         public double Played { get; private set; }          // seconds of this mission. After winning: the final time
         public bool Won { get; private set; }
+
+        // ---- the numbers to play with ----
+        const int ForCargo = 90, ForBalance = 10;
+        const float Even = 0.10f, Crooked = 0.30f;          // the difference between left and right, as a part of the whole load: all the points, and none
+
+        public int Score { get; private set; }              // of the shipment that was submitted
+        public int Shipped { get; private set; }
+
+        public static int BalancePoints(float tilt) { return Mathf.RoundToInt(ForBalance * Mathf.Clamp01((Crooked - tilt) / (Crooked - Even))); }
+        public static int ScoreOf(int loaded, int needed, float tilt)
+        {
+            if (needed <= 0) return 0;
+            return Mathf.FloorToInt(ForCargo * (float)Mathf.Min(loaded, needed) / needed + 0.0001f) + (loaded > 0 ? BalancePoints(tilt) : 0);
+        }
+
+        // The container is full, and something of the manifest is not on board.
+        static bool WithoutTheRest()
+        {
+            LoadingStation l = LoadingStation.Instance;
+            return l != null && l.Ready && l.Needed > 0 && l.Loaded < l.Needed && l.IsFull;
+        }
 
         public static string TimeText { get { return Clock(Instance != null ? Instance.Played : 0); } }
 
@@ -56,6 +78,7 @@ namespace LLASO.Finish
         {
             terminal = FindFirstObjectByType<FinishTerminal>();
             FinishTerminal.CanSubmit = WhatIsMissing;
+            FinishTerminal.WithoutTheRest = WithoutTheRest;
             FinishTerminal.Submitted += Win;
             if (terminal == null) Debug.LogWarning("Finish: the sign-off kiosk isn't in this scene. Run LLASO > Build Exterior.");
             OnTheComputer();
@@ -69,6 +92,7 @@ namespace LLASO.Finish
             if (Instance != this) return;
             Instance = null;
             FinishTerminal.CanSubmit = null;
+            FinishTerminal.WithoutTheRest = null;
         }
 
         // For LLASO > Transform to Play Mode, when nothing is counted yet.
@@ -82,13 +106,13 @@ namespace LLASO.Finish
 
         // ---------------------------------------------------------------- winning
 
-        // Null when everything is loaded, or else what the kiosk says.
+        // Null when everything is loaded or the container is full, or else what the kiosk says.
         static string WhatIsMissing()
         {
             LoadingStation l = LoadingStation.Instance;
             if (l == null || !l.Ready || l.Needed <= 0) return "The cargo container isn't ready yet";
             int left = l.Needed - l.Loaded;
-            if (left <= 0) return null;
+            if (left <= 0 || l.IsFull) return null;
             return left == 1 ? "1 item is still missing in the container" : left + " items are still missing in the container";
         }
 
@@ -96,9 +120,12 @@ namespace LLASO.Finish
         {
             if (Won) return;
             Won = true;
+            LoadingStation l = LoadingStation.Instance;
+            Shipped = l != null ? Mathf.Min(l.Loaded, l.Needed) : 0;
+            Score = l != null ? ScoreOf(l.Loaded, l.Needed, l.Tilt) : 0;
             screenAt = Time.unscaledTime + UntilScreen;
             if (GameSave.Instance != null) GameSave.Instance.SaveNow();
-            Debug.Log("Finish: the shipment is on its way. Final time " + TimeText + ".");
+            Debug.Log("Finish: the shipment is on its way. Final time " + TimeText + ", score " + Score + " of 100.");
         }
 
         // ---------------------------------------------------------------- the saved game (GameSave calls these)
@@ -107,12 +134,16 @@ namespace LLASO.Finish
         {
             m.seconds = Played;
             m.won = Won;
+            m.score = Won ? Score : 0;
+            m.shipped = Won ? Shipped : 0;
         }
 
         public void Read(Mission m)
         {
             Played = m.seconds > 0 ? m.seconds : 0;             // older saves have no time yet, so they start at 0
             Won = m.won;
+            Score = m.score;
+            Shipped = m.shipped;
             screenAt = -1f;
             CloseScreen();
             if (terminal == null) terminal = FindFirstObjectByType<FinishTerminal>();
@@ -149,7 +180,7 @@ namespace LLASO.Finish
             screenAt = -1f;
             LoadingStation l = LoadingStation.Instance;
             if (screen == null) screen = new WinScreen(transform, AlphaStation.Instance != null ? AlphaStation.Instance.font : null, CloseScreen);
-            screen.Show(TimeText, l != null ? l.Needed : 0);
+            screen.Show(TimeText, Shipped, l != null ? l.Needed : 0, Score, l != null ? BalancePoints(l.Tilt) : 0);
             ScreenOpen = true;
             openedAt = Time.unscaledTime;
             TabletToggle tablet = FindFirstObjectByType<TabletToggle>();

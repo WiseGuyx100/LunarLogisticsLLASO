@@ -19,6 +19,7 @@ namespace LLASO.Exterior
     {
         public static event Action<FinishTerminal> Submitted;
         public static Func<string> CanSubmit;           // null when it's OK, or the reason shown to the player
+        public static Func<bool> WithoutTheRest;        // true when the container is full, but not everything is on board
         public static bool IsSubmitted { get; private set; }
 
         [Header("Wiring (filled by LLASO > Build Exterior)")]
@@ -54,9 +55,11 @@ namespace LLASO.Exterior
             get
             {
                 if (IsSubmitted) return "Shipment submitted";
-                return Time.time < confirmUntil ? "Press again to confirm" : "Submit shipment";
+                return Time.time < confirmUntil ? Early ? "Press again to ship without the rest" : "Press again to confirm" : Early ? "The container is full. Ship it now" : "Submit shipment";
             }
         }
+
+        static bool Early { get { return WithoutTheRest != null && WithoutTheRest(); } }
 
         protected override bool ShowKey { get { return !IsSubmitted; } }
 
@@ -136,6 +139,7 @@ namespace LLASO.Exterior
         {
             if (submitted) return "<color=#0AD600>SUBMITTED</color>\n" + missionName + "\nGOOD WORK, TEAM";
             if (!ready) return "<color=#FFB020>NOT READY</color>\n" + Cargo(has, stored, total);
+            if (Early) return confirming ? "<color=#FFB020>WITHOUT THE REST?</color>\nPRESS E AGAIN" : "<color=#0AD600>CONTAINER FULL</color>\n" + Cargo(has, stored, total) + "\nPRESS E TO SUBMIT";
             return confirming ? "<color=#FFB020>CONFIRM?</color>\nPRESS E AGAIN" : "<color=#0AD600>READY TO SHIP</color>\n" + Cargo(has, stored, total) + "\nPRESS E TO SUBMIT";
         }
 

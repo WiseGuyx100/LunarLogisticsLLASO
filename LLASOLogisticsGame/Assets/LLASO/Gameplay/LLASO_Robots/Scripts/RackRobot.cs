@@ -28,7 +28,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(217)]
     public partial class RackRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 5;
+        public const int Version = 6;
         public const string Name = "Echo";
         public static RackRobot Instance { get; private set; }
 
@@ -339,6 +339,7 @@ namespace LLASO.Robots
             if (parts != null) parts.parts["Lift"].localPosition = Vector3.up * (plate / bot.transform.lossyScale.y);
             sign.Up(SignHeight(size) + (loads.Count > 0 ? CargoRack.Height + Clear : carts.Count > 0 ? 1.1f : bags.Count > 0 ? 0.6f : 0f));
             sign.Hide(steered);
+            RobotTalk.Remind(this, Name, onBreak);
             if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : Lesson.inARow, Power);
         }
 
@@ -397,7 +398,7 @@ namespace LLASO.Robots
         public float Distance(Ray view, float reach) { return Off ? float.PositiveInfinity : RobotTalk.Distance(bot.transform, size.center, size.size, view, reach + 0.6f); }
         public bool Answers { get { return Lesson.known || KnowsCarts; } }
         public string Prompt { get { return !Answers ? Name + " is watching. Roll a rack into the container." : onBreak ? "Back to work, " + Name : "Take a break, " + Name; } }
-        public void Use(bool wantsCart) { onBreak = !onBreak; }
+        public void Use(bool wantsCart) { if (RobotTalk.Break(this, Name, onBreak)) onBreak = !onBreak; }
 
         // ---------------------------------------------------------------- its shape, and where things are
 
@@ -531,8 +532,11 @@ namespace LLASO.Robots
         {
             yield return null;                                  // the racks and the saved game first
             yield return Prepare();
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 doing = "";
                 low.polite = false;
                 if (Off) { yield return null; continue; }
@@ -589,6 +593,7 @@ namespace LLASO.Robots
                     }
                     if (CtbsWait()) { yield return GetCtbs(); continue; }
                 }
+                something = false;                              // what it thought of a moment ago isn't there any more
                 yield return Rest();
             }
         }
@@ -661,7 +666,7 @@ namespace LLASO.Robots
             foreach (CargoRack r in racks.Racks)
             {
                 if (!racks.CanTake(r)) continue;
-                if (room <= 0) { waitsFor = "The container is full"; return null; }
+                if (room <= 0 && !racks.StaysOut(r)) { waitsFor = "The container is full"; continue; }
                 if (!IsReady(r)) { if (waitsFor == "") waitsFor = "Waiting for a full rack"; continue; }
                 if (later.ContainsKey(r)) { waitsFor = "I can't get under a rack"; continue; }
                 if (!racks.SpotFree(0) && !racks.SpotFree(1)) { waitsFor = SpotsInUse; continue; }
@@ -679,7 +684,7 @@ namespace LLASO.Robots
             BobCrane bob = bay ? BobCrane.Instance : null;
             if (bob != null && !bob.NothingToDo) return false;  // he is about to put something on it
             if (r.Load >= GoesAt * 0.95f * CargoRack.Limit || (bob != null && bob.RackFull)) return quiet > StraightAway;
-            return quiet > LeftOvers;
+            return quiet > LeftOvers && !racks.TooEmpty(r);
         }
 
         // ---------------------------------------------------------------- getting a rack
@@ -943,6 +948,30 @@ namespace LLASO.Robots
             }
             doing = !racks.SpotFree(0) && !racks.SpotFree(1) ? SpotsInUse : "I can't get through";
             yield return Pause(2f);
+            if (doing != SpotsInUse && WalledIn()) yield return ComesOut();
+        }
+
+        // ---- something stands around it, and what it has on its back can't get past. Then it is put where it waits, with its load.
+        const float WalledInAfter = 75f;                        // seconds
+        float stuckFrom, stuckLast = -100f;
+
+        // Ask this every time there was no way.
+        bool WalledIn()
+        {
+            if (Time.time - stuckLast > 45f || Time.time < stuckLast) stuckFrom = Time.time;       // it did get through in between
+            stuckLast = Time.time;
+            return hasWait && Time.time - stuckFrom > WalledInAfter;
+        }
+
+        IEnumerator ComesOut()
+        {
+            Power.PutNear(wait, Power.Ground);
+            high.Reset();
+            low.Reset();
+            stuckLast = -100f;
+            noPlace = 0;
+            CartStation.Instance.Tell(Name + " was walled in. It's back at the container.", 4f);
+            yield return Pause(1f);
         }
 
         string Bringing() { return loads.Count > 1 ? "Two racks for the Moon" : "A rack for the Moon"; }

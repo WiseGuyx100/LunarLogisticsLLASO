@@ -17,6 +17,7 @@ namespace LLASO.RobotHangar
         public bool max;                                // a Max Upgrade: golden, and bigger
         public string[] clashes = new string[0];        // it can't work at the same time as these. Whoever has both switches between them
         public bool always;                             // what it locks stays locked, also with Charlie's "Perkaholic"
+        public bool soon;                               // it isn't ready yet: shown, but nobody can buy it
         public string quote = "";                       // a line in red above the words
 
         // What it does. These work for the five robots that drive (Charlie, Delta, Echo, Foxtrot, Hotel). Anything else, and the
@@ -207,7 +208,7 @@ namespace LLASO.RobotHangar
         public static Upgrade Of(string id) { return All.Find(u => u.id == id); }
         public static Branch BranchOf(string robot) { return Array.Find(Branches, b => b.robot == robot); }
 
-        // Only to try the tree out: these cost points and do nothing. A robot that gets its real upgrades leaves this method. Their ids must not
+        // Places for upgrades that come later: they are shown, but nobody can buy them, because they do nothing. A robot that gets its real upgrades leaves this method. Their ids must not
         // start with "test-": then the points that were spent on these come back by themselves.
         static List<Upgrade> Test()
         {
@@ -219,7 +220,7 @@ namespace LLASO.RobotHangar
                 Action<int, string, string, int, int[]> add = (number, name, picture, cost, needs) => all.Add(new Upgrade
                 {
                     id = start + number, robot = robot, name = name, picture = picture, cost = cost, needs = Array.ConvertAll(needs, n => start + n),
-                    words = "A test upgrade. It doesn't change " + robot + " yet."
+                    soon = true, words = "Coming soon. " + robot + "'s real upgrades aren't ready yet, so this one can't be bought."
                 });
                 add(1, "Test Bolt", "bolt", 1, new int[0]);
                 if (i % 3 == 0)                             // three shapes, so every kind of line can be seen

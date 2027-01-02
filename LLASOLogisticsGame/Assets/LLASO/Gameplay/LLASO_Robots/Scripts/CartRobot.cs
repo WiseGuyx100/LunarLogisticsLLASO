@@ -19,7 +19,7 @@ namespace LLASO.Robots
     [DefaultExecutionOrder(200)]
     public partial class CartRobot : MonoBehaviour, ITalkingRobot
     {
-        public const int Version = 14;
+        public const int Version = 15;
         public const string Name = "Delta";
         public static CartRobot Instance { get; private set; }
 
@@ -247,11 +247,16 @@ namespace LLASO.Robots
 
         SupplyCart without;                                     // left out while it thinks about the way with that cart
 
+        Block? setsDown;                                        // a place where it thinks about having a cart
+
+        static Block Round(Pose2 p, SupplyCart c) { return new Block(p.Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut); }
+
         List<Block> CartBlocks()
         {
             var all = new List<Block>(RackRobot.PutsDown);
             foreach (SupplyCart c in station.Carts)
-                if (!station.RobotHolds(c) && c != without) all.Add(new Block(Pose2.Of(c.transform).Moved(0f, SupplyCart.HandleOut * 0.5f), c.Made.Outside.x, c.Made.Outside.z + SupplyCart.HandleOut));
+                if (!station.RobotHolds(c) && c != without) all.Add(Round(Pose2.Of(c.transform), c));
+            if (setsDown.HasValue) all.Add(setsDown.Value);
             return all;
         }
 
@@ -376,6 +381,7 @@ namespace LLASO.Robots
             body.stepOffset = steered ? 0.05f : 0.2f;               // by itself it may roll over a door sill
             sign.Up(high + 0.75f + (loads.Count > 0 ? 0.45f : 0f));
             sign.Hide(steered);
+            RobotTalk.Remind(this, Name, onBreak);
             if (!steered) sign.Show(Words(), Time.time < oopsUntil ? -1 : lesson.inARow, Power);
             driver.pace = Power.Pace(pushes || loads.Count > 0) * CtbPace;
             if (HasInspected) Power.Holding();
@@ -423,7 +429,7 @@ namespace LLASO.Robots
         public void Use(bool wantsCart)
         {
             if (wantsCart) giveUp = true;
-            else onBreak = !onBreak;
+            else if (RobotTalk.Break(this, Name, onBreak)) onBreak = !onBreak;
         }
 
         void LeaveCart()
@@ -448,8 +454,11 @@ namespace LLASO.Robots
                 FindWatchPlace();
                 MarkGearPlace();
             }
+            int turn = -1;
             while (true)
             {
+                if (turn == Time.frameCount) yield return null;         // never twice in one frame: that would freeze the whole game
+                turn = Time.frameCount;
                 giveUp = errand = false;
                 doing = "";
                 driver.polite = false;
@@ -788,7 +797,8 @@ namespace LLASO.Robots
                 if (found) break;                               // else it fits there, but there is no way in
                 yield return driver.Look();
             }
-            if (!found) { NotNow(c); yield break; }
+            if (!found) { NotNow(c); if (IsStuck(c)) yield return SetFree(c, goals); yield break; }
+            stuck.Remove(c);
             if (c == null || c == station.Pushed || Pose2.Of(c.transform).Distance(cart) > 0.05f) yield break;
 
             PassThroughCarts();
@@ -846,6 +856,75 @@ namespace LLASO.Robots
         {
             later[c] = Time.time + 12f;
             NoWay("I can't reach " + KindOf(c));
+        }
+
+        // How often it couldn't reach a cart that stands somewhere on the way.
+        readonly Dictionary<SupplyCart, int> stuck = new Dictionary<SupplyCart, int>();
+
+        bool IsStuck(SupplyCart c)
+        {
+            if (c == null || station.InPlace(c)) return false;
+            int n;
+            stuck.TryGetValue(c, out n);
+            stuck[c] = ++n;
+            return n >= 3 && PlayerAway(c.transform.position) > 5f && c != station.Pushed && !station.RobotHolds(c);
+        }
+
+        // Nobody can get behind it, between the other carts and a wall. It goes to the closest place from where Delta can push it away.
+        IEnumerator SetFree(SupplyCart c, List<Pose2> goals)
+        {
+            without = c;
+            yield return driver.Look();
+            Pose2 was = Pose2.Of(c.transform);
+            Shape both = WithCart(c, 0f), roomy = new Shape(0.06f, new Block(new Pose2(0f, 0f, 0f), c.Made.Outside.x, c.Made.Outside.z));
+            driver.Map.Spread(driver.At.x, driver.At.z, driver.Alone.Slim * 0.95f);
+            var all = new List<KeyValuePair<float, Pose2>>();
+            for (int turned = 0; turned < 4; turned++)
+                for (int i = -16; i <= 16; i++)
+                    for (int k = -16; k <= 16; k++)
+                    {
+                        Pose2 p = was.Moved(i * 0.25f, k * 0.25f);
+                        p.turn += turned * 90f;
+                        all.Add(new KeyValuePair<float, Pose2>(was.Distance(p) + (turned == 0 ? 0f : 0.5f), p));
+                    }
+            all.Sort((a, b) => a.Key.CompareTo(b.Key));
+            var maybe = new List<Pose2>();
+            foreach (KeyValuePair<float, Pose2> t in all)
+            {
+                if (was.Distance(t.Value) < 0.3f || maybe.Exists(m => m.Distance(t.Value) < 0.45f && Mathf.Abs(Mathf.DeltaAngle(m.turn, t.Value.turn)) < 5f)) continue;
+                Pose2 hold = Behind(t.Value, c, 0f), before = hold.Moved(0f, -SupplyCart.HandleOut - 0.3f);
+                if (!driver.Map.Reached(before.x, before.z) || !driver.Alone.Fits(driver.Map, before) || !roomy.Fits(driver.Map, t.Value) || !both.Fits(driver.Map, hold)) continue;
+                maybe.Add(t.Value);
+                if (maybe.Count >= 10) break;
+            }
+            bool free = false;
+            Pose2 goes = was;
+            foreach (Pose2 p in maybe)
+            {
+                Pose2 hold = Behind(p, c, 0f);
+                setsDown = Round(p, c);                         // would it get to the handle there, with the cart in the way?
+                yield return driver.Check(driver.Alone, driver.At, hold.Moved(0f, -SupplyCart.HandleOut - 0.3f));
+                setsDown = null;
+                if (driver.Result == Trip.NoWay) continue;
+                foreach (Pose2 g in goals)
+                {
+                    yield return driver.Check(both, hold, Behind(g, c, 0f));
+                    free = driver.Result != Trip.NoWay;
+                    if (free) break;
+                }
+                goes = p;
+                if (free) break;
+            }
+            without = null;
+            if (free && c != null && !Off && c != station.Pushed && !station.RobotHolds(c) && !station.InPlace(c) && Pose2.Of(c.transform).Distance(was) < 0.05f && PlayerAway(c.transform.position) > 5f && PlayerAway(goes.At(0f)) > 2f)
+            {
+                c.transform.SetPositionAndRotation(goes.At(c.transform.position.y), goes.Rotation);
+                Physics.SyncTransforms();
+                stuck.Remove(c);
+                later.Remove(c);
+                station.Tell("The " + c.Name + " was stuck between the others. It's free again.", 5f);
+            }
+            yield return driver.Look();
         }
 
         // Somebody took the cart, or took Delta.

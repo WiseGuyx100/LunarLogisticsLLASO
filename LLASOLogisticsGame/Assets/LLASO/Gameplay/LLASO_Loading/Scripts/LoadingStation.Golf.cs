@@ -263,23 +263,68 @@ namespace LLASO.Loading
             return next >= Rails.ToCommit && !golf.OutOfTheWay(r.Lane, !FromEcho(r)) ? "Golf steps aside." : null;
         }
 
-        // The player pushed a rack to the door, and let go of it. Golf does the rest. Without Golf an empty one rolls in by itself when the
-        // player is gone, or it would keep everybody else out.
+        // The player pushed a rack to the door, and let go of it. Golf does the rest. One that stopped somewhere on the rails, or an empty one
+        // without Golf, rolls in by itself when the player is gone. It would keep everybody else out. With no place for it, it goes back.
         void LeaveItToGolf()
         {
+            GoesOn();
             bool golf = GolfWorks;                                  // it reaches a rack at the door, not one that stopped on the way there
-            CargoRack left = racks.Find(r => (r.Spot == 0 || r.Spot == 1) && r != rolling && r != comesOut && !FromEcho(r) && (r.At >= Rails.ToDoor - 0.001f ? golf || r.Count == 0 : r.Count == 0 && r.At > 0f));
+            CargoRack left = racks.Find(r => (r.Spot == 0 || r.Spot == 1) && r != rolling && r != comesOut && !FromEcho(r) && r.At > 0f);
             golf = golf && left != null && left.At >= Rails.ToDoor - 0.001f;
             Camera cam = View();
             bool alone = golf || (left != null && (cam == null || Flat(cam.transform.position - left.transform.position) > Near));
             leftFor = left != null && alone && !TooMuch(left) && RoomInside > 0 ? leftFor + Time.deltaTime : 0f;
-            if (leftFor < (golf ? LeftAtDoor : EmptyAtDoor)) return;
+            if (left != null && alone && leftFor <= 0f) { GoesBack(left); return; }
+            if (left == null || leftFor < (golf ? LeftAtDoor : EmptyAtDoor)) return;
             leftFor = 0f;
             RollIn(left);
         }
 
+        // A box that lies on the rails and holds up a rack slides off to the side after a moment.
+        Rigidbody lies;
+        float lay, laySeen;
+
+        void Aside(Rigidbody b, Vector3 at)
+        {
+            if (b == null || b.isKinematic || !b.useGravity) return;
+            if (lies != b || Time.time - laySeen > 2f) lay = Time.time;
+            lies = b;
+            laySeen = Time.time;
+            if (Time.time - lay < 4f) return;
+            bool ramp = at.x > 1.2f;                            // outside: away from the ramp. Inside: to the back wall
+            Vector3 way = grid.transform.TransformDirection(ramp ? new Vector3(0.4f, 0f, at.z >= 0f ? 1f : -1f).normalized : Vector3.left);
+            b.transform.position += way * (Time.deltaTime * 0.6f);
+            b.linearVelocity = Vector3.zero;
+        }
+
+        // The player pulled a rack half way out and left. It goes the rest of the way by itself.
+        float outFor;
+        void GoesOn()
+        {
+            CargoRack r = comesOut;
+            if (r != null && r != rolling && (r.At <= 0f || byThemselves.Contains(r))) { comesOut = null; outFor = 0f; return; }     // it is out, or on its way in again
+            Camera cam = View();
+            if (r == null || r == rolling || IsParked(r) || r.At <= 0f || r == golfHas || gliding != null || (cam != null && Flat(cam.transform.position - r.transform.position) < Near * 1.5f)) { outFor = 0f; return; }
+            outFor += Time.deltaTime;
+            if (outFor < 6f) return;
+            farAway = true;
+            if (Move(r, 0f, -1f)) { r.Lane = null; r.Speed = 0f; r.Strap(false); comesOut = null; Count(); }
+            farAway = false;
+        }
+
+        // There is no place for it in the container, or it is too heavy.
+        void GoesBack(CargoRack r)
+        {
+            if (r.At >= Rails.ToCommit || gliding != null) return;
+            farAway = true;
+            if (Move(r, 0f, -1f)) { r.Lane = null; r.Speed = 0f; r.Strap(false); }
+            farAway = false;
+        }
+
         void ForgetGolf()
         {
+            foreach (CargoRack r in racks) if (r != null) r.ReleaseAll();
+            fits.Clear();
             golfHas = tidying = comesOut = locking = null;
             leftFor = 0f;
             quietSince = Time.time;

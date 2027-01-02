@@ -9,7 +9,7 @@ namespace LLASO.Finish
     // MISSION COMPLETE, with the final time in the middle and confetti in the team's colors.
     public class WinScreen
     {
-        const float W = 1920f, H = 1080f, PanelW = 1120f, PanelH = 720f;
+        const float W = 1920f, H = 1080f, PanelW = 1120f, PanelH = 830f;
         const int OnTop = 1100;                 // above the tablet's pop-up (1000)
         const int Pieces = 90;
 
@@ -17,7 +17,7 @@ namespace LLASO.Finish
 
         readonly GameObject root;
         readonly RectTransform frame;
-        readonly TextMeshProUGUI time, items;
+        readonly TextMeshProUGUI time, items, score, balance;
         readonly List<Piece> confetti = new List<Piece>();
         float openedAt;
 
@@ -66,9 +66,11 @@ namespace LLASO.Finish
             Transform box = Look.Box("Time Box", panel, 140f, 262f, PanelW - 280f, 246f, Look.Panel).transform;
             Look.Text("Final Time", box, font, 0f, 14f, PanelW - 280f, 56f, "FINAL TIME", 54f, Look.Soft, TextAlignmentOptions.Center);
             time = Look.Text("Time", box, font, 0f, 64f, PanelW - 280f, 170f, "", 180f, Look.Green, TextAlignmentOptions.Center);
-            items = Look.Text("Items", panel, font, 0f, 524f, PanelW, 60f, "", 50f, Color.white, TextAlignmentOptions.Center);
+            score = Look.Text("Score", panel, font, 0f, 520f, PanelW, 76f, "", 70f, Look.Green, TextAlignmentOptions.Center);
+            items = Look.Text("Items", panel, font, 0f, 600f, PanelW, 56f, "", 48f, Color.white, TextAlignmentOptions.Center);
+            balance = Look.Text("Balance", panel, font, 0f, 652f, PanelW, 50f, "", 42f, Look.Soft, TextAlignmentOptions.Center);
 
-            Image image = Look.Box("Keep Playing", panel, (PanelW - 420f) / 2f, 602f, 420f, 92f, Look.Blue);
+            Image image = Look.Box("Keep Playing", panel, (PanelW - 420f) / 2f, 716f, 420f, 92f, Look.Blue);
             image.raycastTarget = true;
             Button b = image.gameObject.AddComponent<Button>();
             b.targetGraphic = image;
@@ -85,10 +87,12 @@ namespace LLASO.Finish
             root.SetActive(false);
         }
 
-        public void Show(string finalTime, int needed)
+        public void Show(string finalTime, int shipped, int needed, int points, int forBalance)
         {
             time.text = finalTime;
-            items.text = "All " + needed + " items are packed and loaded";
+            score.text = "SCORE " + points + " / 100";
+            items.text = shipped >= needed ? "All " + needed + " items are packed and loaded" : shipped + " of " + needed + " items are on board";
+            balance.text = forBalance >= 10 ? "Left and right are balanced: +10" : forBalance > 0 ? "Left and right are nearly balanced: +" + forBalance : "One side is too heavy: no balance bonus";
             openedAt = Time.unscaledTime;
             root.SetActive(true);
             Move();

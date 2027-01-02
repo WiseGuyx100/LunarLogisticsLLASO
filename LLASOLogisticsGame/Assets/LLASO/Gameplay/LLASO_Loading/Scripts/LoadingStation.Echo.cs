@@ -72,12 +72,13 @@ namespace LLASO.Loading
             r.Spot = spot;
             r.Lane = null;
             r.At = 0f;
-            r.Strap(true);
+            bool stays = RoomInside <= 0 || StaysOut(r);
+            r.Strap(!stays);
             gliding = r;
             glide = 0f;
             glideFrom = r.transform.position;
             glideTurn = r.transform.rotation;
-            RollIn(r);
+            if (!stays) RollIn(r);                                  // else Golf takes its boxes
         }
 
         // ---------------------------------------------------------------- the loading spots
@@ -94,7 +95,7 @@ namespace LLASO.Loading
         {
             CargoRack r = AtSpot(i);
             if (!ready || r == null || r.Count == 0 || r.Carried || r.At > 0f || r == pushed || r == rolling || r == gliding || r == leavingFrom || byThemselves.Contains(r)) return null;
-            return (waiting != Do.Nothing && rack == r) || TooMuch(r) || RoomInside <= 0 ? null : r;
+            return (waiting != Do.Nothing && rack == r) || TooMuch(r) || RoomInside <= 0 || StaysOut(r) ? null : r;
         }
 
         // The empty rack folds away, and no new one comes before Echo has put down what it brings.
@@ -131,8 +132,8 @@ namespace LLASO.Loading
             get
             {
                 int n = -byThemselves.Count - (tidying != null ? 1 : 0);
-                foreach (Lane l in lanes) n += Rails.PerLane - l.racks.Count;
-                return n;
+                foreach (Lane l in lanes) n += Mathf.Max(0, l.Places - l.racks.Count);       // an old saved game can have more
+                return Mathf.Max(0, n);
             }
         }
 

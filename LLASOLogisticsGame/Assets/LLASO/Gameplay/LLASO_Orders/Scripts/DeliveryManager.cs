@@ -327,12 +327,29 @@ namespace LLASO.Orders
             if (exits != null && afterAlpha && (!item.inspected || load.track != (load.cold ? layout.cold : layout.red)))
             {
                 line.Remove(load);                      // Alpha hasn't seen it, or its cart is on the other side
-                return false;
+                return !item.inspected && InFrontOfAlphaAgain(item);
             }
             item.JoinBelt();
             offBelt.Remove(item);
             return true;
         }
+
+        // One that Alpha hasn't checked goes back in the line in front of it, as soon as there is a gap. It slides there.
+        public bool InFrontOfAlphaAgain(SupplyItem item)
+        {
+            if (layout == null || docks.Count == 0 || item == null || item.inspected) return false;
+            for (float s = layout.trunk.Length / 2f - 0.9f; s > 0.3f; s -= 0.2f)
+            {
+                BeltLoad load = NewLoad(item);
+                if (!line.TryJoin(load, layout.trunk.Point(s))) continue;
+                if (load.track == layout.trunk) { item.JoinBelt(); offBelt.Remove(item); return true; }
+                line.Remove(load);
+            }
+            return false;
+        }
+
+        // Where a robot brings such a one.
+        public Vector3 BeforeAlpha { get { return layout != null ? layout.trunk.Point(Mathf.Max(0.3f, layout.trunk.Length / 2f - 1.2f)) : transform.position; } }
 
         void Move(BeltTrack track)
         {

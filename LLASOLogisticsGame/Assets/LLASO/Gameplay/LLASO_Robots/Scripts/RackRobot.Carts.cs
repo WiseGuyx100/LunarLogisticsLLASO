@@ -331,6 +331,7 @@ namespace LLASO.Robots
                 doing = tries.Count == 0 ? CartRobot.Instance.Full(c) : "I can't get through";
                 high.Blocked();
                 if (noPlace == 3) yield return WaitOutside();   // Hotel and Delta can't make room while it stands between them
+                if (WalledIn()) { yield return ComesOut(); yield break; }
                 high.polite = true;
                 for (float t = 0f; t < 3f && !Off; t += Time.deltaTime) { if (high.Asked) yield return high.MakeRoom(); yield return null; }
                 high.polite = false;

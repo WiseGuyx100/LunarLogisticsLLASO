@@ -140,7 +140,7 @@ namespace LLASO.Robots
                     bool more = false;
                     Vector2 spot;
                     if (bags.Count < CtbsAtOnce) foreach (CtbBag b in CtbRide.Waiting()) more |= RoomFor(b, out spot);
-                    if (!more && Time.time - since > (bags.Count == 0 ? 3f : bags.Count < CtbsAtOnce ? ForOneMore : 0f)) break;
+                    if (!more && Time.time - since > (bags.Count == 0 ? 3f : bags.Count < CtbsAtOnce && PackingBelt.Instance != null && PackingBelt.Instance.MoreToCheck ? ForOneMore : 1f)) break;
                     if (more && Time.time - since > 30f) break;                         // he has something else to do
                 }
                 yield return null;
@@ -159,7 +159,7 @@ namespace LLASO.Robots
             WithLoad(SpeedAlone);                               // and their weight makes it slower (Update)
             CargoRack rack = null;
             foreach (Bag b in bags) if (rack == null && b.bag != null) rack = CartRobot.RackFor(b.bag);
-            if (rack == null) { doing = "No room on the racks"; foreach (CargoRack r in racks.Racks) if (r != null && Blocks(r)) { yield return BackOff(0.6f); break; } CartRobot.Instance.RollFilled(true); yield return Pause(2f); yield break; }
+            if (rack == null) { doing = "No room on the racks"; foreach (CargoRack r in racks.Racks) if (r != null && Blocks(r)) { yield return BackOff(1.2f); break; } CartRobot.Instance.RollFilled(true); yield return Pause(2f); yield break; }
             doing = bags.Count > 1 ? bags.Count + " CTBs for the Moon" : "A CTB for the Moon";
             bool there = false;
             foreach (float farther in new[] { 0f, 0.3f, 0.6f })
@@ -178,7 +178,7 @@ namespace LLASO.Robots
                 }
                 if (there) break;
             }
-            if (!there) { doing = "I can't get through"; yield return Pause(3f); yield break; }
+            if (!there) { doing = "I can't get through"; yield return BackOff(1.2f); yield return Pause(3f); if (WalledIn()) yield return ComesOut(); yield break; }
             doing = "There you go!";
             int brought = 0;
             while (!Off && CartRobot.AtRamp(rack))
@@ -200,7 +200,8 @@ namespace LLASO.Robots
                 if (!done) break;
                 bags.Remove(next);
                 new HeavyThing(next.bag.Body).Leave();
-                if (rack.Put(next.bag.Body, shelf)) CartRobot.Instance.Filled(rack);    // else it stands in front of it, and the player or Bob gets it
+                if (rack.Put(next.bag.Body, shelf)) CartRobot.Instance.Filled(rack);
+                else { TakeCtbBack(next.bag); break; }          // somebody else was faster: it goes on another rack
                 brought++;
             }
             CtbsBrought += brought;

@@ -12,7 +12,7 @@ namespace LLASO.Orders
     // What is for sale comes from the item catalog (CSV), the texts next to the picture from Resources/SupplyDescriptions.txt.
     public class SupplyShop : MonoBehaviour
     {
-        public const int Version = 6;       // shown in the Console, so everybody can see which one is running
+        public const int Version = 7;       // shown in the Console, so everybody can see which one is running
 
         [Header("Desktop pieces")]
         public GameObject mainPanels;
@@ -341,6 +341,11 @@ namespace LLASO.Orders
                 statusText.text = "DAY " + day + " ONLY NEEDS " + selected.days[day] + " OF THESE";
                 return;
             }
+            if (amount > 0 && useBudget && IsExtra(selected) && budget - CartPrice() - selected.price < StillToPay())
+            {
+                statusText.text = "YOU HAVE ENOUGH OF THESE. THE MONEY IS NEEDED FOR THE REST";
+                return;
+            }
             int n = Mathf.Max(0, InCart(selected) + amount);
             if (n > 0) cart[selected] = n;
             else cart.Remove(selected);
@@ -352,6 +357,17 @@ namespace LLASO.Orders
             }
             RefreshRow(selected);
             RefreshOrder();
+        }
+
+        // Is one more of these more than the mission needs?
+        bool IsExtra(Supply s) { return (DeliveryManager.Instance != null ? DeliveryManager.Instance.Ordered(s.id) : 0) + InCart(s) >= s.needed; }
+
+        // What everything costs that is neither ordered nor in the truck yet. Nothing can be sold back, so that much has to stay.
+        long StillToPay()
+        {
+            long sum = 0;
+            foreach (Supply s in supplies) sum += (long)s.price * Mathf.Max(0, s.needed - InCart(s) - (DeliveryManager.Instance != null ? DeliveryManager.Instance.Ordered(s.id) : 0));
+            return sum;
         }
 
         void RefreshOrder()

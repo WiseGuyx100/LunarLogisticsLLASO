@@ -36,6 +36,7 @@ namespace LLASO.Saving
         public int budget;
         public double seconds;                                      // how long the player has been playing (MissionFinish)
         public bool won;                                            // the shipment was submitted, and "seconds" is the final time
+        public int score, shipped;                                  // of that shipment: points out of 100, and how many items were on board
         public List<ItemState> items = new List<ItemState>();       // everything below points at a place in this list
         public List<OrderCount> ordered = new List<OrderCount>();
         public int orderedCount, inspectedCount;

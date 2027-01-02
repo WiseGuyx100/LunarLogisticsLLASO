@@ -51,8 +51,8 @@ namespace LLASO.Loading
             }
         }
 
-        // The container holds only so many. Empty ones don't count.
-        bool MoreRacks { get { return racks.FindAll(r => r.Count > 0 || IsParked(r)).Count < lanes.Length * Rails.PerLane; } }
+        // The container holds only so many. Empty ones don't count. With Golf more racks come, because it puts their boxes on the ones inside.
+        bool MoreRacks { get { return racks.FindAll(r => r.Count > 0 || IsParked(r)).Count < Places || (GolfWorks && Used < 0.94f * RacksIn * CargoRack.Units); } }
 
         void RefillBay()
         {

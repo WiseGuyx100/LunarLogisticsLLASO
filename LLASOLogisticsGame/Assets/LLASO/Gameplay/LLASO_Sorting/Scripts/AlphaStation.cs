@@ -19,7 +19,7 @@ namespace LLASO.Sorting
     {
         public static AlphaStation Instance { get; private set; }
 
-        public const int Version = 12;
+        public const int Version = 13;
 
         [Header("VERSION 10 (December 30, 2026). These fill in by themselves.")]
         public TextAsset catalog;
@@ -310,9 +310,12 @@ namespace LLASO.Sorting
         }
 
         // The buttons on the screen, and the keys 1 to 5. Can also be called from other scripts.
+        const float AfterWrong = 1.5f;                          // seconds it doesn't listen after a wrong answer, so guessing takes longer than looking
+        float thinksUntil;
+
         public void Pick(string choice)
         {
-            if (step != Step.Asking || says == StationPower.Words || lessons.tried.Contains(choice)) return;
+            if (step != Step.Asking || says == StationPower.Words || lessons.tried.Contains(choice) || Time.time < thinksUntil) return;
             Lesson lesson = lessons.Current;
             bool learned;
             Answer answer = lessons.Try(choice, out learned);
@@ -326,6 +329,7 @@ namespace LLASO.Sorting
                 if (learned) AIHelper.Report("Taught the robot Alpha: " + lesson.name + " (" + lessons.Known + " of " + lessons.lessons.Count + " lessons done)");
                 return;
             }
+            thinksUntil = Time.time + AfterWrong;
             Say(answer == Answer.WrongGroup ? "That doesn't look right." :
                 answer == Answer.NotDamaged ? "I can't see any damage." : "Look at it again. Is it okay?", Tone.Bad);
         }

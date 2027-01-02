@@ -20,6 +20,7 @@ namespace LLASO.Robots
         // ---- the numbers to play with ----
         const float WorkMinutes = 5f;                           // how long a full battery lasts while the robot works
         const float Waiting = 0.15f;                            // how fast it runs down while the robot only waits
+        const float TellAgain = 75f;                            // seconds: an empty one says it again
         const float LowAt = 0.2f;                               // then it says so
 
         public class Cell
@@ -30,6 +31,7 @@ namespace LLASO.Robots
             public Func<Vector3> at;
             public Func<Ray, float, float> distance;            // how far away it is when the player looks at it
             public bool toldLow, toldEmpty;
+            public float toldAt;
             public bool Empty { get { return level <= 0f; } }
             public bool Low { get { return level <= LowAt; } }
             public void Fill() { level = Mathf.Max(1f, level); toldLow = toldEmpty = false; }
@@ -93,7 +95,7 @@ namespace LLASO.Robots
                 c.level = Mathf.Max(0f, c.level - Time.deltaTime * (c.busy() ? 1f : Waiting) / (WorkMinutes * 60f));
                 if (c.level > LowAt) c.toldLow = false;
                 if (!c.Empty) c.toldEmpty = false;
-                if (c.Empty && !c.toldEmpty) { c.toldEmpty = c.toldLow = true; Tell(c.name + " is out of power! Bring it a battery from the hangar."); }
+                if (c.Empty && (!c.toldEmpty || Time.time - c.toldAt > TellAgain || Time.time < c.toldAt)) { c.toldEmpty = c.toldLow = true; c.toldAt = Time.time; Tell(c.name + " is out of power! Bring it a battery from the hangar."); }
                 else if (c.Low && !c.toldLow) { c.toldLow = true; Tell(c.name + " runs low. It needs a battery from the hangar soon."); }
             }
         }
